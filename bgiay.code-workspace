@@ -1,0 +1,26 @@
+{
+  "folders": [
+    {
+      "name": "Backend (Express + Prisma)",
+      "path": "backend"
+    },
+    {
+      "name": "Frontend (Next.js)",
+      "path": "frontend"
+    },
+    {
+      "name": "Cloud Infra & Load Tests",
+      "path": "infra"
+    },
+    {
+      "name": "Root Repo",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.next": true,
+      "**/dist": true
+    }
+  }
+}

@@ -1,0 +1,120 @@
+# Production Compose tuned for Cloud VPS: 1 vCPU, 2 GB RAM, 20 GB SSD.
+# - PostgreSQL has NO host port binding (isolated inside Docker private network).
+# - Backend & Frontend bind to 127.0.0.1 ONLY; host Nginx Reverse Proxy handles 80/443 + SSL + Rate Limit.
+# - Images are pre-built on GitHub-hosted Runners (zero CPU/RAM build load on VPS).
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: sneakerstore-postgres
+    restart: unless-stopped
+    mem_limit: 400m
+    memswap_limit: 600m
+    cpus: 0.40
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-sneakerstore}
+    volumes:
+      - sneakerstore_pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-sneakerstore}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - sneaker_internal
+
+  backend:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_REPO:?IMAGE_REPO is required}-backend:${APP_TAG:-latest}
+    container_name: sneakerstore-backend
+    restart: unless-stopped
+    mem_limit: 350m
+    memswap_limit: 512m
+    cpus: 0.50
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      APP_VERSION: ${APP_TAG:-latest}
+      NODE_OPTIONS: "--max-old-space-size=256"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sneakerstore}?schema=public&connection_limit=15&pool_timeout=10
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-${NEXT_PUBLIC_APP_URL}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-240}
+      SIMULATE_UNHEALTHY: ${SIMULATE_UNHEALTHY:-false}
+      UPLOAD_DIR: /app/uploads
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - /var/www/sneakerstore/uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4000/api/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - sneaker_internal
+
+  frontend:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_REPO:?IMAGE_REPO is required}-frontend:${APP_TAG:-latest}
+    container_name: sneakerstore-frontend
+    restart: unless-stopped
+    mem_limit: 450m
+    memswap_limit: 650m
+    cpus: 0.50
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      APP_VERSION: ${APP_TAG:-latest}
+      NODE_OPTIONS: "--max-old-space-size=320"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+      BACKEND_INTERNAL_URL: http://backend:4000
+      BACKEND_FETCH_TIMEOUT_MS: 4500
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/frontend-health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - sneaker_internal
+
+volumes:
+  sneakerstore_pgdata:
+
+networks:
+  sneaker_internal:
+    driver: bridge

@@ -1,81 +1,70 @@
-# SneakerStore — Full-Stack E-Commerce Platform
+# SneakerStore — Cloud-Ready Separated E-Commerce Platform
 
-**SneakerStore** là nền tảng thương mại điện tử bán giày sneaker, giày chạy bộ và giày thời trang nam nữ được xây dựng hoàn chỉnh gồm **Website mua sắm cho khách hàng** và **Dashboard quản trị cho Admin**.
+**SneakerStore** là nền tảng thương mại điện tử bán giày sneaker và thể thao được tách biệt hoàn toàn thành 2 workspace độc lập (**Backend REST API** và **Frontend Next.js Standalone**), tối ưu để triển khai trên **Cloud VPS (1 vCPU, 2 GB RAM, 20 GB SSD)** kèm **Nginx Reverse Proxy, Cloudflare, Bảo mật Linux, CI/CD tự động có Health Check & Rollback, Backup/Restore và Load Testing k6**.
 
-## 1. Công nghệ sử dụng
+> Xem hướng dẫn triển khai VPS chi tiết và **kịch bản demo bật/tắt** tại: [`docs/CLOUD_DEPLOYMENT_AND_DEMO.md`](docs/CLOUD_DEPLOYMENT_AND_DEMO.md)
 
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Motion (`motion/react`), React Hook Form + Zod, Zustand, Sonner, Recharts.
-- **Backend:** Next.js Route Handlers (REST API), Server Components, Zod validation, Rate Limiting.
-- **Database:** PostgreSQL 17 + Prisma ORM (`prisma@6`, 22 bảng quan hệ có migration & seed).
-- **Authentication & Security:**
-  - Hệ thống xác thực tự quản lý lưu session bảo mật trong bảng `sessions` (PostgreSQL) kèm cookie `HttpOnly`, `SameSite=Lax`, `Secure` (production) thay cho `next-auth@beta` để đảm bảo tương thích tuyệt đối với Next.js 16.5 & React 19.3.
-  - Mật khẩu băm bằng **Argon2id** (`@node-rs/argon2`).
-  - Phân quyền `CUSTOMER` và `ADMIN` kiểm tra chặt chẽ ở Backend & Server Layouts.
-- **Testing:** Vitest (unit + database integration tests).
+## 1. Cấu trúc Workspace
 
-## 2. Yêu cầu môi trường
+- [`backend/`](backend/) — **Express.js + TypeScript + Prisma ORM + PostgreSQL 17** (port `4000`): Toàn bộ REST API (`/api/*`), xác thực Session DB + Argon2id, chống Race Condition tồn kho bằng Prisma Transaction, upload ảnh, Health Checks (`/api/health/live`, `/api/health`) và Vitest unit/integration tests.
+- [`frontend/`](frontend/) — **Next.js 16 (`output: "standalone"`) + React 19 + Tailwind CSS v4 + Zustand + Recharts** (port `3000`): Giao diện khách hàng & Admin Dashboard, **không cài Prisma / không kết nối trực tiếp DB**, hỗ trợ hiển thị fallback thân thiện khi Backend tạm ngưng và `/frontend-health`.
+- [`infra/`](infra/) — Cấu hình **Nginx Reverse Proxy** (có công tắc bật/tắt Rate Limit & Gzip/Cache), tối ưu **PostgreSQL** cho VPS 2 GB RAM, **Fail2ban**, **Logrotate** và các script vận hành VPS (`setup-vps.sh`, `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `toggle-demo.sh`, `monitor.sh`).
+- [`loadtest/`](loadtest/) — 4 kịch bản kiểm thử tải & Rate Limit bằng **k6**.
+- [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) — Pipeline CI/CD trên GitHub Actions (build & test trên Runner, push Docker image lên GHCR, SSH deploy + Health Check + Auto Rollback).
 
-- Node.js >= 20 (khuyến nghị Node 24)
-- PostgreSQL 16+ (cài đặt trực tiếp hoặc chạy qua `docker compose up -d`)
+## 2. Chạy trên máy sau khi clone
 
-## 3. Hướng dẫn cài đặt & chạy Localhost
+Cài Git, Node.js 24 và Docker Desktop. Nếu repo GitHub ở chế độ riêng tư, tài khoản dùng để clone cần có quyền truy cập. Sau khi clone, mở Docker Desktop, đợi Docker Engine khởi động rồi chạy từ thư mục gốc của repo:
 
 ```bash
-# 1. Cài đặt dependencies
-npm install
-
-# 2. Tạo file biến môi trường từ mẫu
-cp .env.example .env
-# Cập nhật DATABASE_URL nếu cần (mặc định: postgresql://postgres:postgres@localhost:5432/sneakerstore?schema=public)
-
-# 3. (Tùy chọn) Khởi chạy PostgreSQL bằng Docker nếu chưa cài Postgres trên máy
-docker compose up -d
-
-# 4. Chạy migration và tạo dữ liệu mẫu (24 sản phẩm giày demo + biến thể + banner + mã giảm giá)
-npx prisma migrate dev
-npm run db:seed
-
-# 5. Khởi chạy môi trường development
-npm run dev
+npm run setup:local
 ```
 
-Truy cập:
-- Website khách hàng: http://localhost:3000
-- Trang quản trị Admin: http://localhost:3000/admin
+Lệnh này cài dependencies, tạo file cấu hình từ mẫu, khởi động PostgreSQL, chạy migration và nạp **24 mẫu giày có ảnh, màu, size và tồn kho** cùng tài khoản demo vào cơ sở dữ liệu mới. Khi chạy lại, lệnh giữ nguyên các file cấu hình hiện có và bỏ qua bước nạp mẫu nếu cơ sở dữ liệu đã có dữ liệu cửa hàng.
 
-## 4. Tài khoản thử nghiệm (Demo Seed)
+Nếu dùng PostgreSQL cài sẵn, tạo `backend/.env` từ `backend/.env.example` nếu cần, cấu hình `DATABASE_URL` trỏ đến cơ sở dữ liệu local rồi chạy `npm run setup:local -- --skip-docker`. Trên PowerShell, có thể dùng `npm.cmd` thay cho `npm`.
+
+Sau khi thiết lập xong, mở `bgiay.code-workspace` trong VS Code hoặc chạy ở hai terminal tại thư mục gốc của repo:
+
+```bash
+# Terminal 1: Backend API (http://localhost:4000)
+npm run dev:backend
+
+# Terminal 2: Frontend Storefront & Admin (http://localhost:3000)
+npm run dev:frontend
+```
+
+Mở [cửa hàng](http://localhost:3000/products) để xem các sản phẩm. Đăng nhập bằng tài khoản admin mẫu bên dưới rồi vào [Quản lý sản phẩm](http://localhost:3000/admin/products) để thêm giày.
+
+### Lưu ý về dữ liệu và cấu hình
+
+- Mỗi máy có cơ sở dữ liệu riêng sau khi clone. GitHub lưu mã nguồn, migration, dữ liệu seed và ảnh mẫu đi kèm repo. Muốn chuyển sản phẩm đã thêm, tài khoản hoặc đơn hàng từ máy khác, hãy sao lưu và khôi phục PostgreSQL. Với ảnh tải lên khi chạy local, sao chép thêm thư mục `backend/uploads/`.
+- Khi dùng Docker, PostgreSQL lưu dữ liệu trong volume `sneakerstore_pgdata` của dự án Compose. Dùng `docker compose stop postgres` để dừng và `docker compose up -d --wait postgres` để chạy lại. Tránh dùng `docker compose down -v` khi còn cần dữ liệu vì tùy chọn `-v` xóa các volume của dự án.
+- Ưu tiên `npm run setup:local` khi thiết lập máy mới. Lệnh `npm run db:seed` chạy riêng có thể cập nhật thông tin, ảnh và tồn kho của sản phẩm trùng đường dẫn với mẫu, đồng thời tạo lại banner demo.
+- Khi đưa code lên GitHub, giữ các file `.env.example` để người clone có thể tạo cấu hình. Giữ các file cấu hình thực như `backend/.env`, `frontend/.env.local` và bản sao lưu ở ngoài Git. Các tài khoản demo bên dưới chỉ dùng cho môi trường local.
+
+### Xử lý lỗi thường gặp
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| PowerShell báo chặn `npm.ps1` | Dùng `npm.cmd`, ví dụ `npm.cmd run setup:local`. |
+| Docker báo lỗi `dockerDesktopLinuxEngine` | Mở Docker Desktop, đợi Engine khởi động rồi thử lại. Xem trạng thái PostgreSQL bằng `docker compose ps postgres`. |
+| Cổng `5432` đã được sử dụng | Nếu đang dùng PostgreSQL cài sẵn, cấu hình `DATABASE_URL` và dùng `--skip-docker` như hướng dẫn trên. Nếu dùng Docker, kiểm tra dịch vụ đang chiếm cổng trước khi chạy lại. |
+| Cửa hàng báo mất kết nối đến backend | Kiểm tra backend đang chạy ở cổng `4000` và mở [API health check](http://localhost:4000/api/health). Nếu PostgreSQL chưa chạy, khởi động lại PostgreSQL trước. |
+| Cửa hàng kết nối được nhưng danh sách giày trống | Kiểm tra `DATABASE_URL` và đầu ra của `setup:local`. Lần chạy đầu trên cơ sở dữ liệu trống sẽ nạp mẫu. Với cơ sở dữ liệu đã có dữ liệu, có thể thêm giày từ trang quản trị. |
+
+## 3. Tài khoản thử nghiệm (Demo Seed)
 
 | Vai trò | Email | Mật khẩu |
 | --- | --- | --- |
 | **Admin** | `admin@sneakerstore.vn` | `Admin@Sneaker2026!` |
-| **Customer (Demo)** | `customer@sneakerstore.vn` | `Customer@123!` |
+| **Customer** | `customer@sneakerstore.vn` | `Customer@123!` |
 
-> **Lưu ý bảo mật Production:** Trước khi đưa lên Internet, hãy thay đổi `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `AUTH_SECRET` mạnh (tối thiểu 32 ký tự ngẫu nhiên) và không sử dụng mật khẩu mặc định.
-
-### Mã giảm giá mẫu để thử nghiệm
-- `WELCOME10`: Giảm 10% (tối đa 250.000₫) cho đơn từ 1.000.000₫.
-- `SNEAKER200K`: Giảm trực tiếp 200.000₫ cho đơn từ 2.000.000₫.
-- `EXPIRED50`: Mã đã hết hạn (dùng kiểm thử lỗi).
-
-## 5. Các lệnh kiểm tra chất lượng
+## 4. Lệnh kiểm tra chất lượng toàn dự án
 
 ```bash
-npm run typecheck   # Kiểm tra TypeScript
-npm run lint        # Kiểm tra ESLint
-npm test            # Chạy Vitest unit + integration tests
-npm run build       # Kiểm tra build production
+npm run typecheck   # TypeScript check cả backend & frontend
+npm run lint        # ESLint cả backend & frontend
+npm test            # Vitest unit + API/DB integration tests (backend)
+npm run build       # Build production cả backend & frontend standalone
 ```
-
-## 6. Cấu hình dịch vụ mở rộng (Tùy chọn)
-
-- **Email Quên mật khẩu (SMTP):** Thiết lập `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` trong `.env`. Khi chưa cấu hình, hệ thống sẽ báo rõ trạng thái chưa cấu hình SMTP thay vì giả lập gửi thành công.
-- **Cổng thanh toán trực tuyến (VNPay / MoMo):** Hiện kích hoạt mặc định thanh toán khi nhận hàng (**COD**). VNPay và MoMo được thiết kế sẵn trong schema & backend và chỉ kích hoạt khi có đủ cấu hình khóa tích hợp trong `.env`.
-- **Upload ảnh:** Hỗ trợ upload ảnh thực tế lưu vào `/public/uploads` (kiểm tra định dạng JPG/PNG/WEBP/SVG và dung lượng tối đa 5MB), có thể mở rộng sang Cloudinary bằng biến môi trường `CLOUDINARY_*`.
-
-## 7. Chuẩn bị đưa lên Production
-
-1. Triển khai PostgreSQL managed (Neon, Supabase, RDS hoặc VPS PostgreSQL).
-2. Cấu hình biến môi trường production (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `SMTP_*`).
-3. Chạy `npx prisma migrate deploy` để áp dụng migration.
-4. Build và khởi chạy bằng `npm run build && npm start` (hoặc deploy lên Vercel / Docker).
-5. Đổi mật khẩu tài khoản Admin ngay sau lần đăng nhập đầu tiên.

@@ -4,13 +4,76 @@ services:
     container_name: sneakerstore-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: sneakerstore
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-sneakerstore}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - sneakerstore_pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-sneakerstore}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sneaker_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sneakerstore-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-sneakerstore}?schema=public
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      AUTH_SECRET: ${AUTH_SECRET:-local-dev-secret-change-me-32-chars-minimum}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-240}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - sneakerstore_uploads:/app/uploads
+    networks:
+      - sneaker_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+    container_name: sneakerstore-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      BACKEND_INTERNAL_URL: http://backend:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - sneaker_internal
 
 volumes:
   sneakerstore_pgdata:
+  sneakerstore_uploads:
+
+networks:
+  sneaker_internal:
+    driver: bridge
