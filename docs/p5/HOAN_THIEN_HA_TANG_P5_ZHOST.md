@@ -1,6 +1,6 @@
 # Hoàn thiện hạ tầng P5 trên VPS Zhost dùng chung
 
-**SneakerStore · Phần 2 triển khai Cloud VPS và phần 3 bảo mật · 14/12/2026**
+**SneakerStore · Phần 2 triển khai Cloud VPS và phần 3 bảo mật · 14/12/2026, sửa theo review 15/12/2026**
 Nhánh `feat/zhost-p5-infra` dựa trên `e44af40`. Bằng chứng từ staging local và hồ sơ khảo sát trước đó. Chưa SSH, chưa triển khai VPS, chưa thay đổi lab, DNS, Tailscale hay Cloudflare.
 
 [Thực hành với MobaXterm](HUONG_DAN_TRIEN_KHAI_P5_MOBAXTERM.md) · [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md)
@@ -9,10 +9,10 @@ Nhánh `feat/zhost-p5-infra` dựa trên `e44af40`. Bằng chứng từ staging 
 
 | Việc | Kết luận và căn cứ |
 |---|---|
-| Duyệt mã hạ tầng | **Sẵn sàng để review local.** D0–D7 đạt trong một lượt cuối. D6 giữ mốc v1 khi gửi lại v2. D7 phục hồi Frontend treo và từ chối vượt giới hạn. Các nhánh đề xuất được xét riêng. |
-| Bắt đầu thực hành phần 2–3 | **Làm bước 0.1 và giai đoạn 1 chỉ đọc.** Hồ sơ cũ thiếu 57–95 MiB RAM so với ngưỡng cài thận trọng. Đĩa chỉ dư khoảng 67 MiB trên dự toán một bản. Xem mục 7 trước khi quyết định. |
-| Cài kín | **Chưa duyệt theo số liệu hiện có.** Đo lại nền, xác nhận cửa sổ với chủ lab, kiểm bản phát hành, điều kiện tài nguyên và preflight. Giữ profile tunnel tắt và chỉ dùng loopback. |
-| Cập nhật, công khai, bán hàng | **Chưa đủ bằng chứng.** Chưa kiểm GHCR, CI thật, DNS, TLS, connector và tải lab đồng thời. Đối chứng `ctl1` dừng sớm. k6 auth/checkout trượt cả ba lượt. Không cam kết số người dùng đồng thời hoặc không gián đoạn. |
+| Duyệt mã hạ tầng | **Sẵn sàng để review local.** Đợt 15/12 sửa ba lỗi review: backup mã hóa dưới `ProtectHome=yes`, ngưỡng tài nguyên theo pha, deploy chạy tiếp khi mất SSH. D0–D9 đạt trong một lượt; B1 kiểm backup trong sandbox của unit. Hai lỗi workflow chuyển thành viên 4 (mục 12). Các nhánh đề xuất được xét riêng. |
+| Bắt đầu thực hành phần 2–3 | **Làm bước 0.1 và giai đoạn 1 chỉ đọc.** Theo ngân sách tính lại, hồ sơ cũ thiếu **249–287 MiB RAM** (1.088–1.126 so với 1.375) và **1.213 MiB đĩa** (5.427 so với 6.640) để cài mà vẫn cập nhật được. Xem mục 7 trước khi quyết định. |
+| Cài kín | **Chưa duyệt theo số liệu hiện có.** `preflight.sh --install` sẽ từ chối máy như hồ sơ cũ. Đo lại nền, xác nhận cửa sổ với chủ lab, kiểm bản phát hành. Không xóa gì của lab để đạt ngưỡng. Giữ profile tunnel tắt và chỉ dùng loopback. |
+| Cập nhật, công khai, bán hàng | **Chưa đủ bằng chứng.** Chưa kiểm GHCR, CI thật, DNS, TLS, connector và tải lab đồng thời. CD chưa bật. Đối chứng `ctl1` dừng sớm. k6 auth/checkout trượt cả ba lượt. Không cam kết số người dùng đồng thời hoặc không gián đoạn. |
 
 ## 1. Phạm vi phải bảo toàn
 
@@ -64,7 +64,8 @@ Quản trị → SSH qua Tailscale → 127.0.0.1:8188 → Nginx gateway riêng
 
 ## 5. Bảo mật và quy trình thay đổi
 
-- Bảo vệ thư mục cha bằng quyền root, dùng file bí mật 0400 đúng UID. Môi trường sản xuất và manifest hiện hành chỉ quản trị viên đọc. Token đọc GHCR đi qua stdin, không được ghi vào manifest. Dùng config Docker tạm, dọn theo trap khi thoát.
+- Bảo vệ thư mục cha bằng quyền root, dùng file bí mật 0400 đúng UID. Môi trường sản xuất và manifest hiện hành chỉ quản trị viên đọc. Token đọc GHCR đi qua stdin, không được ghi vào manifest. Phần nhận lệnh chuyển token cho worker qua một tệp 0600 trên tmpfs `/run/sneakerstore`, worker đọc rồi xóa ngay khi khởi động. Dùng config Docker tạm, dọn theo trap khi thoát.
+- Deploy tách hai phần. Lệnh SSH hoặc MobaXterm chỉ kiểm manifest, giao lượt chạy cho worker tách rời (unit tạm `sneakerstore-deploy-<run>` của systemd) rồi hiển thị log. Mất kết nối chỉ làm dừng phần hiển thị. Worker giữ khóa vận hành suốt lượt chạy, ghi `/var/lib/sneakerstore/deploy/<run>.{env,log,pid,rc}` quyền 0600, tự khôi phục bản đang chạy khi lỗi. Lượt bị giết không để lại `rc` thì các lượt sau bị từ chối cho tới khi quản trị viên kiểm tra và chạy `--ack-interrupted`. Tài khoản CI vẫn chỉ gọi được `--manifest-stdin`.
 - Chỉ nhận ba image đúng vai trò thuộc `ghcr.io/gruntttttt/sneakerstore-…`, digest SHA-256 và APP_VERSION. Không nhận khóa lặp. Cần kiểm nguồn build và tính tương thích schema trước khi duyệt digest. Xác minh digest không chứng minh nguồn phát hành đáng tin.
 - Chỉ đổi SSH sau khi kiểm khóa ở phiên thứ hai, quyền sudo, đường cứu hộ và quyền truy cập lab. Fail2ban dùng jail sshd chung nên không ghi đè chính sách cũ. CI được tách thành đề xuất người 4.
 - Không đưa bí mật vào ảnh. Bản sao lưu dùng public key GPG nếu có, khóa riêng giữ trên PC. Đối chiếu checksum đủ cả hai tệp và phục hồi thử ở môi trường tách biệt.
@@ -177,22 +178,33 @@ Khoảng lỗi đo từ mẫu lỗi đầu tới mẫu cuối. Một mẫu đơn
 
 Mỗi lượt có dump PG, tar uploads, checksum, thử GPG, phục hồi vào DB rỗng và khôi phục live trên dữ liệu thử. Ví dụ r1 đối chiếu 24 sản phẩm, 71 đơn và 16 tệp ảnh. PostgreSQL có snapshot riêng, tar uploads thực hiện sau đó. Cần ngừng ghi khi cần nhất quán giữa DB và ảnh. D2/D3/D6 dùng backup local không mã hóa để diễn tập chuyển bản.
 
-### 6.7. Diễn tập D0–D7
+Sau sửa lỗi 1 (15/12), hai bài chạy lại trong lượt diễn tập cuối:
 
-Lượt cuối ngày 14/12/2026 từ 16:01:40 UTC, kết thúc kiểm tra lúc 16:08:29 UTC. Dùng project `p5dep`, registry tạm tại 127.0.0.1:5055 và cổng vận hành 127.0.0.1:8188. Không dùng registry bên ngoài. `raw/deploy-drill/drill.log` có `DEPLOY_DRILL_OK`, mã thoát 0. `drill-6-drill.log` giữ bằng chứng D6/D7 hỏng trước sửa.
+| Bài | Kết quả |
+|---|---|
+| B1, sandbox của `sneakerstore-backup.service` (WSL Ubuntu 22.04, `systemd-run` với các thuộc tính [Service] của unit) | Bản 710972e: rc 2, `gpg: Fatal: can't create directory '/root/.gnupg': Read-only file system`, thư mục backup rỗng. Bản sửa: rc 0, `db.dump.gpg` 28.332 byte, `uploads.tgz.gpg`, `.sha256`, đều 0600, không còn thư mục tạm. Giải mã bằng khóa operator ngoài unit, checksum đạt, restore verify 23 bảng, 24 sản phẩm, 178 biến thể |
+| B2, bài backup/restore đầy đủ với script đã sửa (Git Bash) | Backup rõ 5,0 s, restore verify đạt. Backup mã hóa (chỉ có khóa công khai), giải mã nơi khác, checksum và verify đạt. Restore live sau khi cố ý làm hỏng dữ liệu 19,0 s, API 200, `ss_app` vẫn không chạm được bảng migration. Giữ 7 bộ |
+
+Bằng chứng: `raw/deploy-drill/backup-protecthome.log`, `backup-restore.log`. Lượt B1 đầu đặt khóa thử dưới `/var/tmp`, bị `PrivateTmp=yes` che nên cho kết quả giả. Đã loại và lưu ở `backup-protecthome-8-invalid-privatetmp.log` (mục 9).
+
+### 6.7. Diễn tập D0–D9
+
+Lượt cuối ngày 14/12/2026 (UTC) từ 17:19:16 tới 17:29:15, chạy với mã của ba commit sửa lỗi. Dùng project `p5dep`, registry tạm tại 127.0.0.1:5055 và cổng vận hành 127.0.0.1:8188. Không dùng registry bên ngoài. `raw/deploy-drill/drill.log` có `DEPLOY_DRILL_OK`, mã thoát 0, teardown `left: containers=[] registry=[] images=[]`. Lượt trên 710972e: `710972e-drill.log`. Các lượt hỏng giữ theo số: `drill-6` (D6/D7 trước sửa), `drill-7` (thư mục riêng trên NTFS), `drill-8` (B1 giả, phần nhận lệnh không tự thoát), `drill-9` (gpg-agent của B2).
 
 | Ca | Kết quả cuối | Thời gian và gián đoạn quan sát được |
 |---|---|---|
 | D0 | Đạt. Từ chối 7 manifest sai và rollback khi chưa có lịch sử. Không tạo container ứng dụng | Khóa lạ, tag, version sai, repo lạ, khóa trùng, sai vai trò, thiếu migrate |
-| D1 | Đạt. Bản v1 trên DB trống, chưa có previous. Nạp dữ liệu chỉ ở staging rồi kiểm lại | 42 s. API và frontend cùng v1 |
-| D2 | Đạt. Backup 23 bảng, migrate v2, giữ v2/v1, đủ 6 tham chiếu, dọn image cũ | 35 s. API 2/62 mẫu lỗi, trang 0/62 |
-| D3 | Đạt tình huống lỗi chủ đích. Dùng backend thay frontend, Compose báo unhealthy, deploy trả 1 và tự dựng lại v2. Previous vẫn v1 | 93 s. API 4/200 lỗi, trang 0/200. Các mẫu lỗi cách nhau tới khoảng 67,5 s, không phải mất dịch vụ liên tục 67,5 s |
-| D4 | Đạt. Operator quay v2 về v1, mốc trước thành v2 | 13 s. API 2/22 lỗi, trang 0/22 |
-| D5 | Đạt. Rollback lần hai về v2, mốc trước là v1 | 13 s. Không có chuỗi probe riêng |
-| D6 | **Đạt.** Gửi lại v2 qua stdin, đảo thứ tự khóa. So từng manifest và kiểm đủ 6/6 digest của hai bản sau cleanup. Current v2, previous v1 | 22 s. API 0/49 lỗi, trang 0/49. Vẫn có backup và bước migrate |
-| D7 | **Đạt.** Cả docker-init và next-server chuyển sang trạng thái T. Chưa có lịch sử, watchdog khởi động lại một lần, StartedAt thay đổi. Thêm hai mốc giả lập rồi treo lần nữa, watchdog từ chối lần thứ tư | Lần đầu unhealthy sau 46 s. Lệnh restart chờ khoảng 20 s, sau đó 6 s tới healthy. Lần sau unhealthy sau 53 s. Chủ động SIGCONT, 16 s về healthy và verify v2 đạt |
+| D1 | Đạt. Bản v1 trên DB trống, chưa có previous. Nạp dữ liệu chỉ ở staging rồi kiểm lại | 34 s. API và frontend cùng v1 |
+| D2 | Đạt. Backup 23 bảng, migrate v2, giữ v2/v1, đủ 6 tham chiếu, dọn image cũ | 29 s. API 2/62 mẫu lỗi (một 000, một 503), trang 0/62 |
+| D3 | Đạt tình huống lỗi chủ đích. Dùng backend thay frontend, Compose báo unhealthy, deploy trả 1 và tự dựng lại v2. Previous vẫn v1 | 96 s. API 2/209 lỗi (000), trang 0/209. Hai mẫu lỗi cách nhau khoảng 65 s, không phải mất dịch vụ liên tục |
+| D4 | Đạt. Operator quay v2 về v1, mốc trước thành v2 | 15 s. API 1/29 lỗi, trang 0/29 |
+| D5 | Đạt. Rollback lần hai về v2, mốc trước là v1 | 15 s. Không có chuỗi probe riêng |
+| D6 | **Đạt.** Gửi lại v2 qua stdin, đảo thứ tự khóa. So từng manifest và kiểm đủ 6/6 digest của hai bản sau cleanup. Current v2, previous v1 | 24 s. API 0/53 lỗi, trang 0/53. Vẫn có backup và bước migrate |
+| D7 | **Đạt.** Cả docker-init và next-server chuyển sang trạng thái T. Watchdog khởi động lại một lần, StartedAt thay đổi. Thêm hai mốc giả lập rồi treo lần nữa, watchdog từ chối lần thứ tư | Unhealthy sau 55 s, healthy 6 s sau restart. Lần sau unhealthy sau 54 s. Chủ động SIGCONT, 14 s về healthy và verify v2 đạt |
+| D8 | **Đạt.** Client đọc 3 dòng rồi đóng pipe giữa lúc nâng cấp v2 → v1. Phần nhận lệnh thoát lúc 17:26:03, lượt vẫn chạy; worker tự backup (17:26:05), migrate, đổi container, verify. Current v1, previous v2 | Kết quả rc 0 sau 26 s nữa. API 1/61 lỗi (000), trang 0/61 |
+| D9 | **Đạt.** Client đóng pipe khi gửi bản hỏng. Phần nhận lệnh thoát, worker phát hiện bản v3 không verify được, tự dựng lại v1. Manifest giữ v1/v2 | Kết quả rc 1 sau 96 s nữa. API 5/182 lỗi (một 000, bốn 503), trang 0/182 |
 
-Trong D2, D3, D4 có tổng cộng 4 lần curl không hoàn tất (000) và 4 lần 503 ở API. Trang sản phẩm có thể được cache che gián đoạn. Verify yêu cầu X-Cache BYPASS trên năm đường dẫn, kiểm DB cùng phiên bản live của API và frontend. D7 gọi script trực tiếp. Timer thật có thể chờ thêm một chu kỳ hai phút. Không lấy RestartCount làm bằng chứng duy nhất vì lệnh restart thủ công không tăng bộ đếm trong lượt này.
+Trong D2, D3, D4, D8, D9 có tổng cộng 6 lần curl không hoàn tất (000) và 5 lần 503 ở API. Trang sản phẩm có thể được cache che gián đoạn. Verify yêu cầu X-Cache BYPASS trên năm đường dẫn, kiểm DB cùng phiên bản live của API và frontend. D7 gọi script trực tiếp. Timer thật có thể chờ thêm một chu kỳ hai phút. Không lấy RestartCount làm bằng chứng duy nhất vì lệnh restart thủ công không tăng bộ đếm. D8/D9 trên Git Bash dùng nhánh nohup và chạy không khóa (chỉ cho staging P5). Nhánh systemd-run và khóa thật được kiểm ở `raw/deploy-detach/detach-test.log` (mục 6.8).
 
 ### 6.8. Kiểm tra cấu hình và giới hạn
 
@@ -202,8 +214,10 @@ Trong D2, D3, D4 có tổng cộng 4 lần curl không hoàn tất (000) và 4 l
 | Fail2ban và systemd | 3/3 dòng mẫu khớp, nftables 8686. Có cảnh báo allowipv6 mặc định auto. Verify unit rc 0 kèm cảnh báo file slice có bit thực thi khi thử. Hướng dẫn cài 0644. Backup 03:30 Asia/Ho_Chi_Minh, có độ trễ ngẫu nhiên tối đa 10 phút. |
 | Quyền bí mật | `make-secrets-test.log` kiểm UID, quyền, hành vi giữ file cũ và từ chối JSON sai. Git Bash báo release.env 644 trên Windows, cần xác minh 0600 khi cài Linux. |
 | Bash, ShellCheck | Tám script qua ShellCheck mức warning, xem `raw/config-tests/shellcheck-final.txt`. Git Bash thiếu flock nên chỉ cho phép bỏ khóa ở staging P5. |
-| Cổng điều kiện | `raw/config-tests/host-gates.txt` ghi 9 tình huống giả lập, gồm thiếu RAM/đĩa, swap và dư địa migration. Ubuntu cô lập kiểm khóa đang bận, parser nhận đúng repo và từ chối owner khác. Không chạy systemd hay GHCR thật. |
-| Dọn staging | `raw/deploy-drill/cleanup.txt`, không còn container, volume, network P5 hoặc tham chiếu registry tạm. Cgroup mô phỏng không có tiến trình và đã gỡ. Giữ nguyên image nguồn localhost/p5 và các lab khác. |
+| Cổng điều kiện | `raw/config-tests/host-gates.txt`: 19 ca ngưỡng theo bốn pha (biên đạt và biên trượt 1 MiB của RAM và đĩa, swap, dư địa migration, cảnh báo rollback, thử lại sau lần cài lỗi, ngưỡng cũ 1.183/5.360 nay bị từ chối). Ubuntu 24.04 cô lập, `--network none`, docker giả. Kiểm thêm: khóa đang bận, parser nhận đúng repo và từ chối owner khác, lượt mất kết quả bị chặn tới khi `--ack-interrupted`. Bản 710972e: `host-gates-710972e.txt`. |
+| Deploy tách rời | `raw/deploy-detach/detach-test.log`, Ubuntu 22.04 WSL có systemd, chạy root, `systemd-run` và `flock` thật, docker giả có bước chậm. A–G đạt: worker là unit riêng trong system.slice, giữ khóa khi client đã rời; ca A, C, G chỉ đóng pipe, phần nhận lệnh tự thoát trong 1 s; token đọc 31 byte rồi xóa, không có trong log; bản hỏng tự khôi phục; hai lượt tuần tự; kill -9 không để lại kết quả, khóa được nhả, lượt mới bị chặn tới khi xác nhận; nhánh setsid. Các file lượt chạy 0600. Không còn unit hay thư mục tạm. |
+| Backup trong sandbox unit | B1 `raw/deploy-drill/backup-protecthome.log`: thuộc tính [Service] của `sneakerstore-backup.service` (trừ ExecStart, Slice) qua `systemd-run` trên WSL. /root rỗng, chỉ đọc, HOME không đặt. Bản 710972e rc 2 với `can't create directory '/root/.gnupg'`, không để lại file. Bản sửa tạo bộ `.gpg` 0600, không để lại thư mục tạm; giải mã ngoài unit, checksum và restore verify đạt. |
+| Dọn staging | `raw/deploy-drill/cleanup.txt` sau lượt cuối: không còn container, volume, network `p5dep` hay tham chiếu `localhost:5055`. Giữ 10 tag nguồn `localhost/p5:*` và các lab khác. WSL không còn unit `sneakerstore-deploy-*` hay thư mục tạm. Bản 710972e: `710972e-cleanup.txt`, kèm cgroup mô phỏng đã gỡ. |
 
 ## 7. Ngân sách tài nguyên trên Zhost
 
@@ -218,8 +232,23 @@ Hai tài liệu khảo sát tại kho chính, `docs/DANH_GIA_VPS_THUC_TE_VA_TAI_
 | CPU | Tổng shop tối đa 0,85 vCPU theo chu kỳ, CPUWeight 80, IOWeight 50. Quota riêng của PG/API/FE/gateway/connector lần lượt 0,60/0,75/0,75/0,40/0,40. Không cộng thành công suất. 15% còn lại không bảo đảm độ trễ của lab. Không build trên VPS. |
 | RAM | PG 160 + API 256 + frontend 192 + gateway 48 = 656 MiB trong chế độ kín. Thêm connector 96 thành 752 MiB. MemorySwapMax 0, TasksMax 768. Giữ trần 752 ngay cả khi chưa công khai. Migrate tối đa 192 MiB và job trong slice cùng chia sẻ trần. |
 | Dự phòng lab | Hồ sơ ước lượng 366,3 MiB nếu lab6 tăng tới tổng giới hạn. Làm tròn 367. Không cộng lại RAM lab đã tiêu trong MemAvailable. Cộng 64 MiB dự phòng công việc host lúc chạy thường, 256 MiB khi tải image. Cần đo lại vì Docker daemon không nằm trong slice. |
-| Cài đầu | Tải lạnh trước khi shop chạy cần dự trù 367 + 256 = 623 MiB. Khi chạy cần 752 + 367 + 64 = **1.183 MiB**. Lấy pha lớn hơn. Thiếu 95 MiB ở mức 1.088, thiếu 57 MiB ở mức 1.126. |
-| Cập nhật | Trước pull khi shop đang chạy, yêu cầu MemAvailable ≥ **1.375 − A MiB**, A là `anon` của slice đã chi, làm tròn xuống MiB. Cần `memory.current` không quá 496 MiB để chừa 192 cho migrate và 64 cho phần tăng khác. Ví dụ A = 200 thì cần 1.175 MiB trống. Nếu schema hoặc bảng dữ liệu tăng, cần đánh giá riêng. |
+| Quy đổi | MemAvailable đo khi shop đang chạy đã bị trừ phần shop chiếm. Preflight so **MemAvailable + A** với ngưỡng, A là `anon` của slice (MiB, làm tròn xuống). Bộ nhớ kernel của shop không được cộng lại nên phép so nghiêng về chặt. Mọi ngưỡng dưới đây vì vậy là ngưỡng của máy khi chưa tính shop. |
+
+Bảng 7.2b tính lại cho bốn pha ngày 15/12/2026. Bản 710972e đặt ngưỡng cài 1.183 MiB nhưng ngưỡng cập nhật quy đổi ra 1.375 MiB, nên máy vừa đạt ngưỡng cài sẽ bị chặn ở mọi lần cập nhật sau (chỉ còn `--rollback`). Ngưỡng cài nay là mức lớn nhất của các pha mà shop phải làm được sau khi cài. Không hạ ngưỡng nào.
+
+| Pha (`preflight.sh`) | RAM | Đĩa trống trên / và Docker root | Hậu quả khi trượt |
+|---|---|---|---|
+| Cài mới `--install` | MemAvailable + A ≥ 752 + 367 + 256 = **1.375** | 4.080 + 1.280 + 640 + 640 = **6.640** | Không cài |
+| Cập nhật (mặc định khi đã có release hoặc container) | MemAvailable + A ≥ **1.375**, `memory.current` ≤ 496 cho migrate 192 + 64 | 4.080 + 640 = **4.720** khi đã giữ bản trước, **5.360** khi chưa có (lần cập nhật đầu, thử lại sau lần đầu lỗi) | Không cập nhật, bản đang chạy giữ nguyên |
+| Vận hành `--operate` | FAIL dưới **367** (ngưỡng dừng). WARN khi MemAvailable + A < 752 + 367 + 64 = 1.183 | FAIL dưới **1.536**. WARN dưới 4.720 (lần cập nhật sau sẽ bị chặn) | Dừng shop theo hướng dẫn mục 9, không thay đổi |
+| Rollback `--rollback` | Như vận hành. Không tải image, worker kiểm đủ image của mốc trước trước khi dừng dịch vụ | Như vận hành | Không đổi bản, cứu bằng restore hoặc dừng shop |
+
+Chuỗi đĩa nhất quán: cài ở 6.640 thì còn ít nhất 5.360 sau khi tải bộ chạy 1.280, đủ cho lần cập nhật đầu. Lần đó giữ thêm một bản (640), còn 4.720 cho mỗi lần sau, vì sau mỗi lần cleanup chỉ còn bản hiện tại và bản trước. Thử nghiệm ranh giới từng pha: `raw/config-tests/host-gates.txt` (19 ca ngưỡng, gồm ngưỡng cũ 1.183/5.360 nay bị từ chối). Bản 710972e: `host-gates-710972e.txt`.
+
+| Hồ sơ khảo sát cũ | Cài mới cần | Thiếu |
+|---|---|---|
+| MemAvailable 1.088–1.126 MiB | 1.375 MiB | **249–287 MiB** (trước đây ghi 57–95 MiB) |
+| Đĩa trống khoảng 5.427 MiB | 6.640 MiB | **1.213 MiB** (trước đây ghi dư 67 MiB cho một bản) |
 
 Các ngưỡng trên thay mức 900 MiB cảnh báo của bản nháp. Đỉnh lấy mẫu cao nhất 466,1 MiB với edge giả lập không chứng minh trần đủ trong lúc pull, migrate, backup, restore và khi cloudflared thật hoạt động. Không chạy đồng thời job nặng. Kiểm tra restore tạm trên máy riêng. Không dùng swap của lab làm ngân sách shop.
 
@@ -246,9 +275,9 @@ Các ngưỡng trên thay mức 900 MiB cảnh báo của bản nháp. Đỉnh l
 | Biên đĩa dành cho host và lab | 1.536 | Ngừng khi sắp xâm phạm biên |
 | **Tổng ngoài image** | **4.080** | Ước lượng, không phải quota cưỡng chế cho dữ liệu hay backup |
 
-- **Cài một bản.** Làm tròn bộ 1.130 lên 1.280 MiB. Cần 4.080 + 1.280 = **5.360 MiB**, dư khoảng 67 MiB so với mức cũ. Dùng `df -B1`, kiểm inode và mount trước khi quyết định. Dung lượng cũ đã làm tròn, không cam kết vừa.
+- **Chạy một bản.** Làm tròn bộ 1.130 lên 1.280 MiB. Chạy được ở 4.080 + 1.280 = 5.360 MiB, nhưng đó không còn là ngưỡng cài: cài ở mức này thì lần cập nhật đầu đã bị chặn. Ngưỡng cài là **6.640 MiB** theo bảng 7.2b. Dùng `df -B1`, kiểm inode và mount trước khi quyết định.
 - **Hai bản.** Cặp c+i thực đo tăng 193,5 MiB. Dự trù chung 1.536 MiB cho hai bản tương tự, tổng từ máy trống shop **5.616 MiB**, thiếu 189 MiB. Nếu không chia sẻ layer ứng dụng, dự trù thêm 640 trên 1.280, tổng **6.000 MiB**, thiếu 573 MiB. Trong lúc chuyển có thể giữ cả ba bản trước khi cleanup.
-- **Trên máy đã có shop**, preflight kiểm lượng trống hiện thời tối thiểu **4.720 MiB** cho một lần cập nhật, gồm 4.080 dự phòng bảo thủ và tối đa 640 tăng thêm khi giữ nguyên bộ nền. Không cộng lại image đang chiếm chỗ. Ngưỡng này dự trù lại cả vùng dữ liệu có thể tăng, có thể chặn khi số liệu hiện tại thấp. Nếu đổi base, PG, gateway, connector hay giữ thêm image lỗi, phải kiểm lại delta thực. Không xóa lab để đạt ngưỡng.
+- **Trên máy đã có shop**, preflight kiểm lượng trống hiện thời tối thiểu **4.720 MiB** cho một lần cập nhật khi đã giữ bản trước, **5.360 MiB** khi chưa, gồm 4.080 dự phòng bảo thủ và tối đa 640 tăng thêm khi giữ nguyên bộ nền. Không cộng lại image đang chiếm chỗ. Ngưỡng này dự trù lại cả vùng dữ liệu có thể tăng, có thể chặn khi số liệu hiện tại thấp. Nếu đổi base, PG, gateway, connector hay giữ thêm image lỗi, phải kiểm lại delta thực. Không xóa lab để đạt ngưỡng.
 
 ### 7.4. Điều kiện tiếp tục và dừng
 
@@ -270,19 +299,38 @@ Các ngưỡng trên thay mức 900 MiB cảnh báo của bản nháp. Đỉnh l
 | Nội dung cũ trả 200, robots bị cache | Verify yêu cầu BYPASS trên HTML, JSON và robots. So version theo chuỗi cố định trên hai dịch vụ. D1 DB trống, sau seed và D3. |
 | Tự quay nhầm về bản trước nữa | Chỉ công bố manifest sau verify. D3 khôi phục current v2, D4–D5 hoán đổi v1 và v2. Hai tệp được đổi riêng, cần đối chiếu khi mất điện giữa hai lần ghi. |
 | D6 ghi đè previous rồi xóa image v1 | Chỉ dịch mốc khi manifest chuẩn hóa đổi. Dọn theo repo@digest, giữ đủ cả hai bộ. D6 kiểm tệp và image. |
+| Review 15/12, lỗi 1: unit backup đặt `ProtectHome=yes`, gpg không tạo được `/root/.gnupg` nên mọi backup theo lịch có mã hóa thoát 2 | gpg dùng thư mục home tạm 0700 trong thư mục tạm riêng của lượt backup, dọn khi thoát. B1 chạy đúng sandbox của unit trên Ubuntu có systemd: bản 710972e lỗi, bản sửa tạo bộ mã hóa, giải mã và restore verify đạt. B2 lặp bài backup/restore đầy đủ. |
+| Review 15/12, lỗi 2: ngưỡng cài 1.183/5.360 không bảo đảm cập nhật được (cập nhật quy đổi 1.375 MiB RAM, 6.000–6.640 MiB đĩa) | Preflight chia bốn pha, ngưỡng cài lấy mức lớn nhất 1.375/6.640. Không hạ ngưỡng nào. `host-gates.txt` 19 ca ngưỡng. Mục 7.2b. |
+| Review 15/12, lỗi 3: mất SSH giữa lúc deploy làm script chết ở lần ghi log kế tiếp, có thể dừng sau migrate hoặc giữa lúc đổi container mà không quay lui | Tách phần nhận lệnh và worker tách rời, khóa ở worker, log và kết quả theo lượt, chặn lượt mới khi lượt trước mất kết quả. `raw/deploy-detach/detach-test.log` 7 ca A–G (systemd-run, flock thật), D8/D9 với container thật. |
+| Đợt sửa 15/12, diễn tập 8: B1 đặt khóa thử dưới `/var/tmp`. `PrivateTmp=yes` của unit che thư mục này nên bản 710972e chạy không mã hóa và trả rc 0, tức kết quả giả | Harness đặt thư mục thử dưới `/var/lib`, khẳng định unit nhìn thấy khóa và thư mục backup, buộc bản cũ phải lỗi đúng thông điệp `/root/.gnupg`. Log hỏng giữ ở `backup-protecthome-8-invalid-privatetmp.log`. |
+| Diễn tập 8: client đóng pipe mà không có SIGHUP thì phần nhận lệnh vẫn theo log tới hết lượt, vì EPIPE của `cat` bị bỏ qua. D8/D9 khi đó không chứng minh worker chạy một mình | Phần nhận lệnh thoát ngay khi không ghi được cho client. Bài detach cắt pipe không tín hiệu ở ca A, C, G (tự thoát trong 1 s, lượt vẫn chạy). D8/D9 nay bắt buộc lượt còn đang chạy khi phần nhận lệnh đã thoát. Log hỏng: `drill-8-d0-d9.log`. |
+| Probe trên WSL: `gpgconf --kill all` treo ở bước KILLDIRMNGR khi có agent | Trap của backup.sh chỉ dừng `gpg-agent`, giới hạn 10 s. Probe cho thấy mã hóa bằng `--recipient-file` không khởi động agent. |
+| Teardown diễn tập: bộ lọc `localhost:5055/*` không khớp qua dấu `/`, báo `images=[]` dù còn một tham chiếu `repo@digest` | Lọc theo tên repo, thêm lượt gỡ thứ hai theo digest. Tham chiếu sót được gỡ theo `repo@digest`, image nguồn `localhost/p5:*` giữ nguyên. |
+| Diễn tập 9: B2 sinh khóa thử trong TMPDIR dạng `C:/`, gpg-agent của Git Bash không chạy được | B2 dùng `TMPDIR=/tmp` cho khóa thử. Không liên quan backup.sh. Log: `drill-9-backup-b2-gpg-agent.log`. |
 | D7 chỉ dừng tini, lần đầu đọc lịch sử chưa có làm awk lỗi | Harness gửi tín hiệu trong namespace của Frontend và qua Docker cho init. Watchdog khởi tạo tệp và lọc cửa sổ một giờ trước khi đếm, bỏ lượt khi khóa bận. |
 
 ## 10. Việc chưa xác minh
 
-Không có thử nghiệm reboot VPS, restart Docker chung, kết nối thật của cloudflared, TLS và gia hạn thật, Tailscale CI, GHCR hoặc ảnh nghiệm thu VPS. Chưa chạy lại ctl1, chưa chạy k6 customers. Rollback chỉ đổi image và phiên bản, không hoàn tác schema hoặc cấu hình host. Không tự khôi phục live sau lỗi. Nếu migration không tương thích, giữ bản sao và xử lý trong cửa sổ được duyệt.
+Không có thử nghiệm reboot VPS, restart Docker chung, sshd thật cắt phiên deploy (kênh SSH được mô phỏng bằng đóng pipe và SIGHUP; systemd-run thử trên Ubuntu 22.04 WSL, không phải 24.04 của VPS), mất điện giữa lượt deploy trên máy thật, kết nối thật của cloudflared, TLS và gia hạn thật, Tailscale CI, GHCR hoặc ảnh nghiệm thu VPS. Chưa chạy lại ctl1, chưa chạy k6 customers. Nếu `systemd-run` không khởi được worker, lượt đó không có kết quả và lượt sau bị chặn tới khi operator kiểm rồi `--ack-interrupted`: an toàn nhưng cần thao tác tay, chưa thử. Rollback chỉ đổi image và phiên bản, không hoàn tác schema hoặc cấu hình host. Không tự khôi phục live sau lỗi. Nếu migration không tương thích, giữ bản sao và xử lý trong cửa sổ được duyệt.
 
 ## 11. Git và phương án tích hợp
 
-| Nhánh | Commit tại thời điểm thử hoặc thay đổi | Đề nghị duyệt |
+| Nhánh | Commit | Đề nghị duyệt |
 |---|---|---|
-| `feat/zhost-p5-infra` | Từ `e44af40` qua `b2d7edc`. Bổ sung `341d97e` xác minh, `e1bca40` preflight, `f02357e` deploy/lib, `b6b5f60` watchdog, `c3b3271` hướng dẫn và checklist | Duyệt riêng 2–3, kiểm cấu hình host và bản phát hành trước khi tích hợp |
-| `proposal/p5-nguoi1-app-resilience` | Bộ ứng dụng thử ở `8feeb9d` | Thành viên 1 xét API/SSR/upload. Cần đối chiếu nếu không nhận bản đã dùng cho r1–r3 |
-| `proposal/p5-nguoi4-cicd` | Trước đồng bộ `fecda63` | Thành viên 4 duyệt workflow, target, quyền và điều kiện deploy. Chưa bật CI |
-| `proposal/p5-nhom57-loadtest` | Trước đồng bộ `ea445ba` | Nhóm 5–7 duyệt hai biến thể, phân tích lỗi và ngưỡng. Giữ nguyên kịch bản gốc |
+| `feat/zhost-p5-infra` | Từ `e44af40` qua `b2d7edc`. Bổ sung `341d97e` xác minh, `e1bca40` preflight, `f02357e` deploy/lib, `b6b5f60` watchdog, `c3b3271` hướng dẫn và checklist, `710972e` báo cáo. Sửa theo review 15/12: `3fc6fed` backup gpg, `d24d3a4` ngưỡng theo pha, `e735f15` worker tách rời, sau đó commit tài liệu | Duyệt riêng 2–3, kiểm cấu hình host và bản phát hành trước khi tích hợp |
+| `proposal/p5-nguoi1-app-resilience` | Bộ ứng dụng thử ở `8feeb9d`, đã dựng lại trên đỉnh hạ tầng mới, nội dung không đổi | Thành viên 1 xét API/SSR/upload. Cần đối chiếu nếu không nhận bản đã dùng cho r1–r3 |
+| `proposal/p5-nguoi4-cicd` | Trước đồng bộ `fecda63`, đã dựng lại trên đỉnh hạ tầng mới, nội dung không đổi | Thành viên 4 duyệt workflow, target, quyền và điều kiện deploy, cùng lỗi 4–5 ở mục 12. Chưa bật CI/CD |
+| `proposal/p5-nhom57-loadtest` | Trước đồng bộ `ea445ba`, đã dựng lại trên đỉnh hạ tầng mới, nội dung không đổi | Nhóm 5–7 duyệt hai biến thể, phân tích lỗi và ngưỡng. Giữ nguyên kịch bản gốc |
 
-Danh mục `P5/BAN_GIAO_P5.md` bên cạnh ZIP ghi SHA cuối kể cả commit báo cáo, lý do theo từng file, đường dẫn worktree và thứ tự kiểm tra. `P5_INFRA.diff` so với e44af40. Ba file `PATCH_*.diff` chỉ chứa thay đổi của từng đề xuất. Từ kho chính dùng `git branch -vv --list '*p5*'` và `git diff --stat e44af40..feat/zhost-p5-infra`. Không áp dụng cả patch lẫn commit cho cùng một thay đổi. Chưa push, merge hoặc triển khai thật.
+Trước khi dựng lại ba đề xuất đã lưu mốc dự phòng: nhánh local `backup/p5-pre-fix-2/infra` (`710972e`), `backup/p5-pre-rebase-2/{nguoi1,nguoi4,nhom57}` (`7e3646c`, `e897e11`, `dc323fa`) và `P5/proposals-before-rebase-2.bundle`. Danh mục `P5/BAN_GIAO_P5.md` bên cạnh ZIP ghi SHA cuối kể cả commit tài liệu, lý do theo từng file, đường dẫn worktree và thứ tự kiểm tra. `P5_INFRA.diff` so với e44af40. Ba file `PATCH_*.diff` chỉ chứa thay đổi của từng đề xuất. Từ kho chính dùng `git branch -vv --list '*p5*'` và `git diff --stat e44af40..feat/zhost-p5-infra`. Không áp dụng cả patch lẫn commit cho cùng một thay đổi. Chưa push, merge hoặc triển khai thật.
+
+## 12. Chuyển thành viên 4, chưa bật CD
+
+Hai lỗi review sau thuộc workflow, để thành viên 4 xử lý trên nhánh của mình. Đợt sửa 15/12 không đổi `.github/workflows/ci-cd.yml` ở nhánh nào. CD vẫn tắt: không đặt secret deploy, không chạy Actions.
+
+| # | Mức | Vấn đề | Việc đề nghị |
+|---|---|---|---|
+| 4 | Trung bình | Nhánh hạ tầng vẫn mang workflow của `e44af40`. Job `deploy-vps` chép compose bằng scp rồi gọi `infra/scripts/deploy.sh` (nay thoát 2), không build image migrate. Nếu hạ tầng lên `main` trước đề xuất người 4 khi các secret `VPS_*` đã đặt, job sẽ đỏ hoặc cố ghi đè compose trên máy | Đưa đề xuất người 4 lên `main` cùng lúc hoặc trước hạ tầng, hoặc tắt `deploy-vps` trước. Kiểm không còn secret `VPS_*` cũ |
+| 5 | Thấp | Bước kiểm công khai qua Cloudflare trượt khi tunnel còn tắt (mặc định shop kín), pipeline đỏ dù deploy kín đạt | Chỉ chạy bước này khi biến repo xác nhận đã công khai, hoặc dựa vào `verify.sh` mà worker đã chạy qua 127.0.0.1:8188 |
+
+Thay đổi do lỗi 3 không đổi giao diện CI. Forced command vẫn là `deploy.sh --manifest-stdin`, stdin vẫn là manifest cộng `GHCR_TOKEN` tùy chọn, mã thoát vẫn là kết quả lượt chạy. Khác biệt cần biết: khi job bị hủy hoặc mất kết nối, deploy trên máy vẫn chạy tới cùng. Không tự chạy lại ngay. Dòng đầu log có `run <id>`, quản trị viên đọc `/var/lib/sneakerstore/deploy/<id>.rc` để biết kết quả. Lượt mới chờ khóa tối đa 30 phút.
