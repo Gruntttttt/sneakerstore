@@ -16,12 +16,7 @@ backend/uploads/
 
 # Environment secrets (NEVER commit)
 .env
-.env.local
-.env.prod
-backend/.env
-backend/.env.local
-frontend/.env
-frontend/.env.local
+.env.*
 
 # OS & IDE
 .DS_Store
