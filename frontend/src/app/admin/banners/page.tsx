@@ -123,7 +123,7 @@ export default function AdminBannersPage() {
           <Input placeholder="URL hình ảnh *" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} required />
           <label className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 px-3 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 cursor-pointer">
             <Upload className="h-4 w-4" /> Upload
-            <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUpload} className="hidden" />
           </label>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
