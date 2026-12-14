@@ -1,0 +1,64 @@
+# SneakerStore · Làm gì trước và bàn giao cho ai?
+
+**Website** `https://sneakerstore.duonghieuduc.id.vn` · **SSH** 8686 · **Giữ nguyên** `duonghieuduc.id.vn`, các lab, Tailscale và dịch vụ đang chạy.
+
+**Bạn có thể làm ngay bước 1–3 trong [hướng dẫn VPS](HUONG_DAN_VPS_BAO_MAT_2_3.md) song song với phần 1.** Chỉ khảo sát ở lượt đầu, giữ nguyên phiên root. Chờ nhận đúng commit, kết quả test, cách tạo admin và hai image cùng tag trước khi tạo cấu hình phát hành và chạy migration.
+
+## 1. Gửi gì vào ChatGPT Web?
+
+1. Mở cuộc trò chuyện mới. Đính kèm chính file này và `HUONG_DAN_VPS_BAO_MAT_2_3.md` trong thư mục `docs`. Dán toàn bộ [PROMPT_CHATGPT_WEB_2_3.txt](PROMPT_CHATGPT_WEB_2_3.txt) làm tin đầu tiên. Có thể dùng gói tệp đã chọn lọc nếu giao diện đọc được ZIP. Nếu không, giải nén rồi đính kèm hai tài liệu trên.
+2. Ở lượt khảo sát, chỉ gửi phiên bản Ubuntu, CPU/RAM/đĩa còn trống, cổng SSH nhận thật, tên tiến trình giữ cổng, trạng thái firewall và việc có console cứu hộ hay không. Chỉ cần nói đích SSH có trùng IP Tailscale hay không. Che địa chỉ IP, tên thiết bị, email, token, cookie và dữ liệu cá nhân.
+3. Ở lượt cần đối chiếu, gửi đúng file theo bảng. Nếu phần 1 hoặc 4 vừa sửa mã, gửi bản mới từ commit thực tế. Không tải cả repo.
+4. Không gửi `.env.prod`, các file env thật, khóa SSH riêng, token DNS/GHCR, ảnh GitHub Secrets, database, bản backup hoặc output đầy đủ của `docker inspect`, `nginx -T` hay `docker compose config`. Dùng `config --quiet`, `config --services` và `config --images` sau khi đã có biến thật trên VPS.
+
+| Khi làm đến | File nguồn có thể gửi sau khi rà bí mật |
+|---|---|
+| Bước 1–3, khảo sát SSH 8686 | `infra/scripts/setup-vps.sh` để đọc, `infra/fail2ban/jail.local`. Không chạy setup tổng trên VPS dùng chung |
+| Bước 4–5, Docker và GHCR | `docker-compose.prod.yml`, `frontend/Dockerfile`, `backend/Dockerfile`, `.github/workflows/ci-cd.yml`, `infra/scripts/deploy.sh` |
+| Bước 6–8, DNS và TLS | `infra/nginx/sneakerstore.conf`, `infra/nginx/snippets/`, mô tả proxy cũ và bản ghi sneakerstore đã che IP |
+| Bước 9 và kiểm thử | `backend/src/app.ts`, `backend/src/lib/rate-limit.ts`, `backend/src/routes/health.ts`, `frontend/src/app/frontend-health/route.ts`, `frontend/src/lib/api.ts` |
+
+## 2. Thứ tự thực hiện và điều kiện chuyển bước
+
+| Mốc | Ai làm | Việc cần làm | Khi nào chuyển tiếp |
+|---|---|---|---|
+| A · Ngay hôm nay | Bạn + 1 + 4 | Chốt hostname, nhánh, người duyệt PR, đường SSH và thời gian bảo trì. Chưa cho CD chạy tự động vào máy thật | 1 biết tiêu chí bàn giao, 4 xác nhận chỉ build trước. Nếu đã lưu SSH secrets, phần 4 phải có cơ chế dừng deploy trước khi push main |
+| B · Song song | Bạn | Khảo sát VPS, kiểm tra console, xác định Tailscale/NAT, cổng, reverse proxy, DNS, wildcard, tài nguyên, tên container và dữ liệu cũ | Có sơ đồ thực tế, xác nhận hostname chưa bị chiếm. Nếu trùng site hoặc dịch vụ, giải quyết trước |
+| C · Song song | Bạn + người giữ VPS | Tạo user sudo bằng key, thử phiên mới trên 8686, kiểm tra sudo. Sau khi chuyển hết phụ thuộc root mới khóa root và mật khẩu. Rà firewall, Fail2ban và chính sách Tailscale. Chuẩn bị Docker, thư mục và quyền user CI | Vào lại bằng key, lab cũ chạy, có đường khôi phục. Chưa cần image hay mật khẩu DB |
+| D · Bàn giao ứng dụng | 1 → bạn và 4 | Hoàn thành bảng phần 1 bên dưới. Chốt SHA, migration, admin, dữ liệu và test | Có commit đã push, đủ kết quả, không còn phụ thuộc mật khẩu mẫu hoặc URL local trong production |
+| E · Phát hành image | 4 → bạn | Build từ SHA đã duyệt với GitHub Variable đúng URL. Push cả hai image lên GHCR, kiểm tra quyền pull và kiến trúc | Bạn nhận hai tên image, cùng tag đã tồn tại, link run và public key CI. Không nhận private key của CI |
+| F · Triển khai nội bộ | Bạn + 4 + 6 | Sao lưu khi có dữ liệu. Tạo `/opt/sneakerstore/.env.prod` quyền 600, kiểm tra Compose, pull, đợi postgres healthy, migration, chạy backend và frontend. Chọn một người chạy lần đầu | Ba health trả 200, DB up, API sản phẩm truy vấn được. Phần 4 xác nhận tag tốt sau kiểm tra |
+| G · Dữ liệu đầu tiên | 1 + bạn | Bạn chạy thủ tục tạo admin và nhập danh mục đã duyệt. Phần 1 kiểm tra quyền, dữ liệu và ảnh. Nếu cần giao diện HTTPS, chờ bước H mới đăng nhập | Không có mật khẩu demo, có sản phẩm và biến thể còn hàng |
+| H · Công khai shop | Bạn | Cấp TLS cho subdomain, thêm site riêng vào proxy hiện hữu, kiểm tra origin, tạo bản ghi A tên sneakerstore với Proxied, HTTPS Full (strict), thử gia hạn | Mở từ mạng ngoài, HTTP chuyển HTTPS, website gốc và lab cũ vẫn hoạt động |
+| I · Nghiệm thu | Bạn + 1 + 4 + 5 + 6 + 7 | Phần 1 thử mua hàng. Phần 4 thử release tiếp và rollback trên staging. Phần 5 theo dõi tài nguyên. Phần 6 thử restore tách biệt. Phần 7 kiểm thử 429 có giới hạn đúng lịch | Điền 14 dòng minh chứng trong hướng dẫn. Reboot chỉ khi các lab đồng ý và có console |
+
+## 3. Giao cụ thể cho người làm phần 1
+
+**A. Những việc cần giải quyết trước khi cho khách truy cập**
+
+| Việc phần 1 cần làm | Vị trí kiểm tra | Đầu ra đưa cho phần 2–4 |
+|---|---|---|
+| Tách tạo quản trị viên khỏi seed demo | `backend/prisma/seed.ts` hiện có tài khoản mặc định, in thông tin đăng nhập và thay dữ liệu. `backend/Dockerfile` bỏ dev dependencies nên không dựa vào tsx trong image chạy thật | Cung cấp lệnh chạy một lần trong image production, nhập bí mật kín, không in mật khẩu, không nâng quyền hoặc đặt lại tài khoản đã có khi chạy lại. Seed demo chỉ dành cho local/CI |
+| Chuẩn bị dữ liệu danh mục đầu tiên | `backend/prisma/seed.ts`, `backend/prisma/migrations/`, `frontend/public/images/` | Migration đã commit, thử trên DB trống. Cung cấp cách nhập sản phẩm, danh mục, ảnh, màu, size và tồn kho an toàn hoặc nhập qua admin. Không xóa banner, đơn và khách hàng cũ |
+| Xác nhận URL và phiên đăng nhập | `frontend/src/app/layout.tsx`, `frontend/src/lib/api.ts`, `backend/src/app.ts`, `backend/src/lib/auth.ts` | Trình duyệt gọi /api cùng origin, không gọi localhost, SSR dùng backend:4000. Kiểm tra URL công khai từ biến build, cookie Secure/HttpOnly, CORS chỉ cho shop. Không cần hardcode domain vào mã |
+| IP qua proxy và rate limit | `backend/src/lib/rate-limit.ts`, `backend/src/app.ts`, `frontend/src/lib/api.ts` | Phối hợp với bạn về proxy tin cậy. Không lấy IP tùy ý từ header chưa xác thực. Kiểm tra hai khách khác nhau và lưu ý SSR gọi thẳng backend. Không tắt limiter để che lỗi |
+| Upload ảnh | `backend/src/routes/upload.ts` | Thử quyền admin, từ chối người thường, kiểm tra nội dung tệp thay vì chỉ tin MIME. Chặn SVG chưa làm sạch hoặc có biện pháp xử lý an toàn trước khi phục vụ cùng origin. Kiểm tra ảnh còn sau khi tạo lại container |
+| Xác nhận phạm vi chức năng | `backend/src/lib/email.ts` chưa gắn bộ gửi thật | Nếu demo quên mật khẩu, hoàn thiện bộ gửi và test. Nếu chưa thuộc phạm vi, ghi rõ giới hạn. Không yêu cầu bạn điền SMTP rồi coi đã xong |
+
+**B. Những việc đã có, chỉ sửa nếu kiểm thử thất bại**
+
+- Giữ `GET /frontend-health`, `GET /api/health/live` và `GET /api/health`. Liveness không phụ thuộc DB, readiness cần `database=up`. Giữ tên field mà deploy đang kiểm tra.
+- Đã có Dockerfile, migration, cấu hình SSR và tuyến API. Phần 1 xác nhận chúng chạy đúng với bản build production và cung cấp kết quả. Không viết lại frontend, backend hoặc đổi công nghệ chỉ để deploy.
+- Chạy trong workspace local hoặc CI có PostgreSQL **riêng cho test**. Từ root repo, dùng `npm run setup:local` khi khởi tạo DB local mới, sau đó `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Không chạy setup local với DB production. Giữ bộ dữ liệu CI đáp ứng test hiện tại yêu cầu ít nhất 20 sản phẩm.
+- Kiểm thử thủ công ít nhất một luồng đăng ký → đăng nhập → tìm giày → chọn size → giỏ hàng → đặt đơn → admin đổi trạng thái → kiểm tra tồn kho. Thử thêm sản phẩm có ảnh, truy cập admin bằng khách và đơn vượt tồn kho. Ghi kết quả, không đưa mật khẩu hoặc cookie vào ảnh.
+
+**C. Tin nhắn gửi phần 1**
+
+> Bạn chốt giúp mình commit phần 1 có frontend, backend và migration. Ưu tiên tách lệnh tạo admin an toàn và nhập sản phẩm khỏi seed demo, bỏ log mật khẩu, kiểm tra IP qua proxy và upload. Gửi SHA, kết quả lint/typecheck/test/build, lệnh migration và tạo admin dùng được trong image production, danh sách tên biến bắt buộc, cách nhập sản phẩm và kết quả thử đặt đơn. Website dùng https://sneakerstore.duonghieuduc.id.vn, API cùng origin. Mình giữ env thật trên VPS. Khi phần 4 build image xong, mình sẽ triển khai và nhờ bạn test lại trên HTTPS.
+
+## 4. Bàn giao tiếp cho phần 4 và nghiệm thu
+
+- Gửi **tên user triển khai**, host quản trị qua kênh riêng, port 8686 và fingerprint host đã đối chiếu qua console. Phần 4 tự lưu private key riêng và gửi bạn public key. Không dùng hostname Cloudflare của shop để SSH.
+- Yêu cầu phần 4 kiểm tra `VPS_PORT=8686`, `NEXT_PUBLIC_APP_URL=https://sneakerstore.duonghieuduc.id.vn`, quyền đọc GHCR, điều kiện chặn CD trước lần chạy chính thức, pin host key và phương án runner vào mạng quản trị. Rà `--remove-orphans` và thao tác dọn image toàn máy trong deploy trước khi bật.
+- Nếu workflow báo thành công nhưng bỏ qua SSH, xem log từng bước và xác minh version qua health. Không lấy trạng thái CI làm bằng chứng VPS đã cập nhật.
+- Khi phát hiện lỗi web, kiểm tra từ trong ra ngoài theo thứ tự PostgreSQL → API nội bộ → Next.js → Nginx với hostname và chứng chỉ → Cloudflare → trình duyệt. Nếu cần quay lui, chỉ hoàn tác site, DNS và bản phát hành của SneakerStore. Đổi tag không phục hồi DB.

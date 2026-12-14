@@ -2,7 +2,7 @@
 
 **SneakerStore** là nền tảng thương mại điện tử bán giày sneaker và thể thao được tách biệt hoàn toàn thành 2 workspace độc lập (**Backend REST API** và **Frontend Next.js Standalone**), tối ưu để triển khai trên **Cloud VPS (1 vCPU, 2 GB RAM, 20 GB SSD)** kèm **Nginx Reverse Proxy, Cloudflare, Bảo mật Linux, CI/CD tự động có Health Check & Rollback, Backup/Restore và Load Testing k6**.
 
-> Xem hướng dẫn triển khai VPS chi tiết và **kịch bản demo bật/tắt** tại: [`docs/CLOUD_DEPLOYMENT_AND_DEMO.md`](docs/CLOUD_DEPLOYMENT_AND_DEMO.md)
+> Triển khai trên VPS dùng chung qua SSH 8686 cho `sneakerstore.duonghieuduc.id.vn`. Bắt đầu với [phân công và bàn giao](docs/BAN_GIAO_SNEAKERSTORE.md), [quy trình phần 2 và 3](docs/HUONG_DAN_VPS_BAO_MAT_2_3.md) và [prompt ChatGPT Web](docs/PROMPT_CHATGPT_WEB_2_3.txt). Xem [kịch bản demo](docs/CLOUD_DEPLOYMENT_AND_DEMO.md) cho môi trường thử riêng.
 
 ## 1. Cấu trúc Workspace
 
