@@ -16,15 +16,17 @@
 
 ## 2. Chạy trên máy sau khi clone
 
+Đọc [cấu hình thật, sơ đồ kiến trúc, lệnh kiểm thử và việc độc lập của phần 2–3](docs/ENV_KIEN_TRUC_VA_CHAY_THU.md). Trên máy đã thiết lập, dùng `npm run env:local` để kiểm tra file và chạy lại dịch vụ theo hướng dẫn.
+
 Cài Git, Node.js 24 và Docker Desktop. Nếu repo GitHub ở chế độ riêng tư, tài khoản dùng để clone cần có quyền truy cập. Sau khi clone, mở Docker Desktop, đợi Docker Engine khởi động rồi chạy từ thư mục gốc của repo:
 
 ```bash
 npm run setup:local
 ```
 
-Lệnh này cài dependencies, tạo file cấu hình từ mẫu, khởi động PostgreSQL, chạy migration và nạp **24 mẫu giày có ảnh, màu, size và tồn kho** cùng tài khoản demo vào cơ sở dữ liệu mới. Khi chạy lại, lệnh giữ nguyên các file cấu hình hiện có và bỏ qua bước nạp mẫu nếu cơ sở dữ liệu đã có dữ liệu cửa hàng.
+Lệnh này tạo cấu hình local với bí mật ngẫu nhiên cho máy mới, khởi động PostgreSQL, cài thư viện trong từng workspace bằng `npm install --no-save`, chạy migration và nạp **24 mẫu giày có ảnh, màu, size và tồn kho** cùng tài khoản demo vào cơ sở dữ liệu mới. Khi chạy lại, lệnh giữ nguyên các file cấu hình hiện có và bỏ qua bước nạp mẫu nếu cơ sở dữ liệu đã có dữ liệu cửa hàng.
 
-Nếu dùng PostgreSQL cài sẵn, tạo `backend/.env` từ `backend/.env.example` nếu cần, cấu hình `DATABASE_URL` trỏ đến cơ sở dữ liệu local rồi chạy `npm run setup:local -- --skip-docker`. Trên PowerShell, có thể dùng `npm.cmd` thay cho `npm`.
+Nếu dùng PostgreSQL cài sẵn, tạo `backend/.env` với `DATABASE_URL` của DB local riêng đã có. Chạy `npm run setup:local -- --skip-docker`. Không dùng database đang bán hàng. Trên PowerShell, có thể dùng `npm.cmd` thay cho `npm`.
 
 Sau khi thiết lập xong, mở `bgiay.code-workspace` trong VS Code hoặc chạy ở hai terminal tại thư mục gốc của repo:
 
@@ -43,7 +45,7 @@ Mở [cửa hàng](http://localhost:3000/products) để xem các sản phẩm. 
 - Mỗi máy có cơ sở dữ liệu riêng sau khi clone. GitHub lưu mã nguồn, migration, dữ liệu seed và ảnh mẫu đi kèm repo. Muốn chuyển sản phẩm đã thêm, tài khoản hoặc đơn hàng từ máy khác, hãy sao lưu và khôi phục PostgreSQL. Với ảnh tải lên khi chạy local, sao chép thêm thư mục `backend/uploads/`.
 - Khi dùng Docker, PostgreSQL lưu dữ liệu trong volume `sneakerstore_pgdata` của dự án Compose. Dùng `docker compose stop postgres` để dừng và `docker compose up -d --wait postgres` để chạy lại. Tránh dùng `docker compose down -v` khi còn cần dữ liệu vì tùy chọn `-v` xóa các volume của dự án.
 - Ưu tiên `npm run setup:local` khi thiết lập máy mới. Lệnh `npm run db:seed` chạy riêng có thể cập nhật thông tin, ảnh và tồn kho của sản phẩm trùng đường dẫn với mẫu, đồng thời tạo lại banner demo.
-- Khi đưa code lên GitHub, giữ các file `.env.example` để người clone có thể tạo cấu hình. Giữ các file cấu hình thực như `backend/.env`, `frontend/.env.local` và bản sao lưu ở ngoài Git. Các tài khoản demo bên dưới chỉ dùng cho môi trường local.
+- Không đưa cấu hình thật hoặc bản sao lưu lên GitHub. Các tài khoản demo bên dưới chỉ dùng cho môi trường local.
 
 ### Xử lý lỗi thường gặp
 
