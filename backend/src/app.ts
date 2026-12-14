@@ -23,8 +23,10 @@ import adminRoutes from "./routes/admin.js";
 export function createApp() {
   const app = express();
 
-  // Trust Nginx / Cloudflare proxy headers for real client IP & HTTPS detection
-  app.set("trust proxy", 1);
+  // Only the production network has Nginx and Next.js normalizing the visitor IP.
+  if (process.env.TRUST_SHOP_PROXY === "true") {
+    app.set("trust proxy", "loopback, uniquelocal");
+  }
 
   app.use(
     helmet({
@@ -71,7 +73,7 @@ export function createApp() {
             service: "backend",
             ip: getClientIp(req),
             method: req.method,
-            path: req.originalUrl,
+            path: req.path,
             status: res.statusCode,
             ms,
           })

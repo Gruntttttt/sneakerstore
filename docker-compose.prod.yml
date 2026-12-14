@@ -45,6 +45,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
+      TRUST_SHOP_PROXY: "true"
       HOST: 0.0.0.0
       APP_VERSION: ${APP_TAG:-latest}
       NODE_OPTIONS: "--max-old-space-size=256"
@@ -90,6 +91,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      TRUST_SHOP_PROXY: "true"
       HOSTNAME: 0.0.0.0
       APP_VERSION: ${APP_TAG:-latest}
       NODE_OPTIONS: "--max-old-space-size=320"

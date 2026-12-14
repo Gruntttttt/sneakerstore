@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { isIP } from "node:net";
 
 interface RateLimitBucket {
   count: number;
@@ -53,14 +54,10 @@ export function checkRateLimit(
 }
 
 export function getClientIp(req: Request): string {
-  // Respect Cloudflare real client IP first, then Nginx X-Forwarded-For / X-Real-IP
-  const cfIp = req.header("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
-  const forwarded = req.header("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  const realIp = req.header("x-real-ip");
-  if (realIp) return realIp.trim();
-  return req.ip || "127.0.0.1";
+  // Both authorized ingress paths send a single normalized address.
+  const ip = req.ip;
+  if (ip && isIP(ip) && !req.get("x-forwarded-for")?.includes(",")) return ip;
+  return req.socket.remoteAddress ?? "127.0.0.1";
 }
 
 export function createRateLimiter(options: {

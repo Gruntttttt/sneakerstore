@@ -1,4 +1,5 @@
-import { cookies } from "next/headers";
+import { cookies, headers as requestHeaders } from "next/headers";
+import { isIP } from "node:net";
 import type { AuthUser } from "./types";
 
 const BACKEND_INTERNAL_URL =
@@ -22,6 +23,12 @@ export async function backendFetch<T>(
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
+
+  if (process.env.TRUST_SHOP_PROXY === "true") {
+    // Nginx overwrites X-Real-IP on every incoming page request.
+    const ip = (await requestHeaders()).get("x-real-ip");
+    if (ip && isIP(ip)) headers["X-Forwarded-For"] = ip;
+  }
 
   if (options?.forwardCookies !== false) {
     try {
