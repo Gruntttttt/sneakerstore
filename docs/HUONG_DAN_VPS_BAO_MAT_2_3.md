@@ -15,7 +15,7 @@
 | SSH | UFW trong `setup-vps.sh` đã dùng 8686. Script kiểm tra phiên sudo, listener, dấu hiệu Tailscale và máy chủ web | Chỉ dành cho máy riêng. Trên VPS này làm thủ công theo bước 1–3 |
 | Fail2ban | Jail sshd đã dùng 8686 và journal. Hai jail HTTP tắt trong cấu hình dự án | Xác minh cổng nội bộ và tạo file riêng cho sshd. Không ghi đè jail của các lab |
 | GitHub Actions | SSH và SCP dùng chung `VPS_PORT` mặc định 8686. Cổng khác bị từ chối khi có cấu hình deploy | Phần 4 đặt `VPS_PORT=8686` và `NEXT_PUBLIC_APP_URL=https://sneakerstore.duonghieuduc.id.vn`. Kiểm tra cả biến cũ đã lưu |
-| Site và DNS | Hai server block chỉ khai báo `sneakerstore.duonghieuduc.id.vn`, không thêm www. Mẫu env và URL build dự phòng đã đồng bộ | Kiểm tra chính xác tên này, wildcard, upstream, port và chứng chỉ trước khi cài. Không sửa bản ghi @ |
+| Site và DNS | Hai server block chỉ khai báo `sneakerstore.duonghieuduc.id.vn`, không thêm www. URL build dự phòng đã đồng bộ với tên miền đã chọn | Kiểm tra chính xác tên này, wildcard, upstream, port và chứng chỉ trước khi cài. Không sửa bản ghi @ |
 | VPS thật | Chưa có phiên quản trị VPS trong lần phân tích này | Cần kiểm tra Ubuntu, tài nguyên còn trống, cổng nội bộ SSH, chủ cổng 80/443, Tailscale, DB và site cũ |
 
 ### Bàn giao giữa các thành viên
@@ -38,10 +38,10 @@
 
 | Nơi lưu | Người phụ trách đề xuất | Cách dùng trong repo |
 |---|---|---|
-| `.env` ở gốc trên máy lập trình | Phần 1 | Backend có thể đọc dự phòng. Không sao chép lên VPS |
+| `.env` ở gốc trên máy lập trình | Phần 1 | Docker Compose local đọc thông tin DB và khóa ký. Backend có thể đọc dự phòng. Giữ trên máy Windows |
 | `backend/.env` | Phần 1 | Cấu hình backend local. `backend/src/lib/env.ts` đọc trước file gốc, không ghi đè biến đã có |
-| `frontend/.env.local` | Phần 1 | Cấu hình Next.js local. `scripts/setup-local.mjs` chuẩn bị hai file local trong backend và frontend |
-| Các file khai báo biến mẫu đã có trong Git | Phần 1 và bạn giữ đồng bộ tên biến | Chỉ tham khảo cấu trúc. Không dùng mật khẩu, URL hoặc tên image mặc định trên production |
+| `frontend/.env.local` | Phần 1 | Cấu hình Next.js local. `scripts/setup-local.mjs` tạo ba file local cho chế độ Docker |
+| `npm.cmd run env:local` | Phần 1 | Tạo cấu hình riêng tại máy dùng Docker. Đọc [sơ đồ và hướng dẫn](ENV_KIEN_TRUC_VA_CHAY_THU.md). |
 | `/opt/sneakerstore/.env.prod` | **Bạn, phần 2 và 3** | Tạo một lần trên VPS nếu chưa tồn tại, chỉ tài khoản triển khai đọc và ghi. Script deploy tự sửa `APP_TAG`. Git đã bỏ qua file này |
 | GitHub Actions Secrets | Phần 4, phối hợp với bạn | `VPS_HOST`, `VPS_PORT`, `VPS_USER`, `VPS_SSH_KEY`, tùy quyền package cần `GHCR_READ_TOKEN`. Không đặt các biến SSH này trong file của Compose |
 | GitHub Actions Variables | Phần 4 | `NEXT_PUBLIC_APP_URL` là URL công khai. Image đã build sai tên miền phải build lại |
@@ -315,7 +315,7 @@ if test -f .env.prod; then
 fi
 ```
 
-**Chỉ với môi trường mới hoàn toàn**, sau khi xác nhận subdomain dùng được và thấy đủ hai image trên GHCR, khối Bash bên dưới tạo file riêng bằng cách nhập tag thật. Nó không dùng file mẫu, không in mật khẩu, không thay thế file có sẵn. Không thực thi nếu phát hiện volume PostgreSQL của dự án đã tồn tại.
+**Chỉ với môi trường mới hoàn toàn**, sau khi xác nhận subdomain dùng được và thấy đủ hai image trên GHCR, khối Bash bên dưới tạo file riêng bằng cách nhập tag thật. Nó không dùng file mẫu, không in mật khẩu, không thay thế file có sẵn. Đăng nhập GHCR trước nếu package cần quyền đọc. Khối lệnh dùng đúng repo `gruntttttt/sneakerstore`, kiểm tra hai manifest và dừng khi thấy tên volume khớp. Tự đối chiếu cả DB có tên riêng hoặc mount khác trước khi chạy. Không thực thi nếu đã có dữ liệu của shop.
 
 ```bash
 (
@@ -323,9 +323,27 @@ fi
   set +x
   umask 077
   cd /opt/sneakerstore
-  test ! -e .env.prod || { echo 'Đã có file. Dừng để kiểm tra.'; exit 1; }
+  test -f docker-compose.prod.yml
+  test ! -e .env.prod && test ! -L .env.prod || { echo 'Đã có file. Dừng để kiểm tra.'; exit 1; }
+  volumes=$(docker volume ls --format '{{.Name}}')
+  if grep -qi 'sneaker.*pgdata' <<< "$volumes"; then
+    echo 'Có volume PostgreSQL của shop. Dừng để đối chiếu cấu hình và sao lưu.'
+    exit 1
+  fi
+  for name in IMAGE_REGISTRY IMAGE_REPO APP_TAG POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD NEXT_PUBLIC_APP_URL CORS_ORIGINS COOKIE_SECURE AUTH_SECRET RATE_LIMIT_ENABLED API_RATE_LIMIT SIMULATE_UNHEALTHY; do
+    if [[ -v "$name" ]]; then
+      echo "Biến $name đã được đặt trong shell. Kiểm tra nguồn trước khi tiếp tục."
+      exit 1
+    fi
+  done
   read -rp 'Tag chung đã phát hành trên GHCR: ' release
   [[ "$release" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] && [[ "$release" != latest ]] || exit 1
+  for service in backend frontend; do
+    docker manifest inspect "ghcr.io/gruntttttt/sneakerstore-$service:$release" >/dev/null || {
+      echo "Chưa xác minh được image $service. Kiểm tra tag và quyền đọc GHCR."
+      exit 1
+    }
+  done
   db_password=$(openssl rand -hex 32)
   auth_secret=$(openssl rand -hex 32)
   set -C
