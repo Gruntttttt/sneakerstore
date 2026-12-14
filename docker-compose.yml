@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run env:local first}
       POSTGRES_DB: ${POSTGRES_DB:-sneakerstore}
     ports:
       - "127.0.0.1:5432:5432"
@@ -33,11 +33,11 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-sneakerstore}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Run npm run env:local first}@postgres:5432/${POSTGRES_DB:-sneakerstore}?schema=public
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      AUTH_SECRET: ${AUTH_SECRET:-local-dev-secret-change-me-32-chars-minimum}
+      AUTH_SECRET: ${AUTH_SECRET:?Run npm run env:local first}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       API_RATE_LIMIT: ${API_RATE_LIMIT:-240}
       UPLOAD_DIR: /app/uploads
