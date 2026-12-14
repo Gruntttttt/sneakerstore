@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# READ-ONLY checks before installing or deploying the shop on the shared Zhost VPS.
-# Changes nothing: no restart, no firewall, no Docker cleanup. Exit 1 if a hard requirement fails.
+# READ-ONLY checks before installing, deploying, rolling back or while operating the shop on the shared
+# Zhost VPS. Changes nothing: no restart, no firewall, no Docker cleanup. Exit 1 if a hard requirement fails.
+#   preflight.sh             phase chosen automatically: --install (no shop yet) or --update
+#   preflight.sh --install   first deployment on a host without the shop
+#   preflight.sh --update    new release while the shop runs (deploy.sh, also after a failed first deploy)
+#   preflight.sh --operate   periodic check while the shop runs (24 h observation, before maintenance)
+#   preflight.sh --rollback  operator rollback to the kept previous release (deploy.sh --rollback)
 set -Eeuo pipefail
 SS_SCRIPT=preflight
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -9,38 +14,85 @@ ok()   { printf '  OK    %s\n' "$*"; }
 warn() { printf '  WARN  %s\n' "$*"; soft=$((soft + 1)); }
 bad()  { printf '  FAIL  %s\n' "$*"; hard=$((hard + 1)); }
 
-echo "== host"
+phase="${1:-auto}"
+case "$phase" in
+  auto|--deploy)
+    if [[ -f "$SS_RELEASE_FILE" || -n "$(docker ps -aq --filter "label=com.docker.compose.project=${SS_PROJECT}" 2>/dev/null)" ]]; then
+      phase=update; else phase=install; fi ;;
+  --install|--update|--operate|--rollback) phase="${phase#--}" ;;
+  *) ss_die "usage: preflight.sh [--install|--update|--operate|--rollback]" ;;
+esac
+
+# ---- Budget (MiB), docs/p5/HOAN_THIEN_HA_TANG_P5_ZHOST.md section 7 --------------------------------
+# RAM is checked against the host WITHOUT the shop: MemAvailable + anon of the slice (the shop's resident
+# anonymous memory, the part it already holds; kernel memory of the shop is not added back = stricter).
+SLICE=752         # whole shop cgroup cap: PG 160 + API 256 + frontend 192 + gateway 48 + connector 96
+LAB=367           # lab growth up to its own limits, never taken from the labs
+HOST_RUN=64       # host work outside the slice in normal operation
+HOST_PULL=256     # dockerd/containerd outside the slice while pulling and unpacking layers
+MIGRATE_ROOM=256  # inside the slice during an update: migrate job 192 + 64
+RAM_FLOOR=367     # stop condition: below this the shop is stopped, not changed (section 7.4)
+# Disk: reserve outside images 4,080 (pull temp, PG+WAL, uploads, logs, backups, host/lab margin);
+# running set (one release + PG/Nginx/cloudflared) rounded 1,280; one more release rounded 640.
+DISK_RESERVE=4080; DISK_RUNNING=1280; DISK_RELEASE=640; DISK_FLOOR=1536
+
+ram_update=$((SLICE + LAB + HOST_PULL))          # 1375: pull while the shop may grow to its cap
+ram_operate=$((SLICE + LAB + HOST_RUN))          # 1183
+case "$phase" in
+  # Installing must leave the shop updatable: the update gates below must hold right after install
+  # (install = running set + room for the previous release that every later update keeps + the next).
+  install)  ram_need=$ram_update;  disk_need=$((DISK_RESERVE + DISK_RUNNING + 2 * DISK_RELEASE)) ;;   # 1375 / 6640
+  # Next release + reserve; while no previous release is kept yet, also the slot it will take.
+  update)   ram_need=$ram_update;  disk_need=$((DISK_RESERVE + DISK_RELEASE))
+            [[ -f "${SS_APP_DIR}/release.prev.env" ]] || disk_need=$((disk_need + DISK_RELEASE)) ;;    # 4720 / 5360
+  # Same caps as normal operation, no download: hard stop floors, warning below the operating budget.
+  operate|rollback) ram_need=$RAM_FLOOR; disk_need=$DISK_FLOOR ;;
+esac
+
+echo "== host (phase: ${phase})"
 . /etc/os-release; [[ "${VERSION_ID}" == 24.04 ]] && ok "Ubuntu ${VERSION_ID}" || warn "OS ${PRETTY_NAME} (tested: 24.04)"
 [[ "$(uname -m)" == x86_64 ]] && ok "amd64" || bad "arch $(uname -m), images are linux/amd64"
 [[ -f /sys/fs/cgroup/cgroup.controllers ]] && ok "cgroup v2" || bad "cgroup v1: slice limits not supported as designed"
-# Reserve the lab's growth (367 MiB) and host work outside the slice.
-# Re-check before each pull. Count only resident anonymous shop memory as already paid.
 cg=/sys/fs/cgroup/sneakerstore.slice
-ram_need=$((752 + 367 + 64))
-disk_need=$((4080 + 1280))
-if [[ -f "$SS_RELEASE_FILE" ]]; then
-  anon=0
-  if [[ -r "$cg/memory.stat" ]]; then
-    anon=$(awk '$1=="anon" {print int($2/1048576)}' "$cg/memory.stat")
+anon=0
+if [[ -r "$cg/memory.stat" ]]; then
+  anon=$(awk '$1=="anon" {print int($2/1048576)}' "$cg/memory.stat")
+  anon=${anon:-0}
+  if [[ "$phase" == update ]]; then
     used=$(($(cat "$cg/memory.current") / 1048576))
-    (( used <= 496 )) || bad "slice uses $used MiB, need 256 MiB headroom for migration"
+    (( used <= SLICE - MIGRATE_ROOM )) && ok "slice uses $used MiB (migration room $MIGRATE_ROOM)" \
+      || bad "slice uses $used MiB, need $MIGRATE_ROOM MiB headroom for migration"
   fi
-  ram_need=$((752 - anon + 367 + 256))
-  disk_need=$((4080 + 640))
 fi
 avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-(( avail >= ram_need )) && ok "MemAvailable $avail MiB" || bad "MemAvailable $avail MiB (need $ram_need)"
+case "$phase" in
+  install|update)
+    (( avail + anon >= ram_need )) && ok "MemAvailable $avail MiB + shop anon $anon MiB >= $ram_need" \
+      || bad "MemAvailable $avail MiB + shop anon $anon MiB < $ram_need (need $((ram_need - anon)) MiB available now)" ;;
+  *)
+    (( avail >= ram_need )) || bad "MemAvailable $avail MiB below the stop floor $ram_need: stop the shop (guide 9), do not change it"
+    (( avail + anon >= ram_operate )) && ok "MemAvailable $avail MiB + shop anon $anon MiB >= $ram_operate" \
+      || warn "MemAvailable $avail MiB + shop anon $anon MiB < operating budget $ram_operate" ;;
+esac
 swap_used=$(free -m | awk '/Swap/ {print $3}'); ok "swap used $swap_used MiB (labs)"
-root_free=$(ss_free_mib /)
-(( root_free >= disk_need )) && ok "/ free $root_free MiB" || bad "/ free $root_free MiB (need $disk_need)"
+disk_gate() { # label free
+  if (( $2 < disk_need )); then
+    bad "$1 free $2 MiB (need $disk_need)"
+  elif [[ "$phase" == operate || "$phase" == rollback ]] && (( $2 < DISK_RESERVE + DISK_RELEASE )); then
+    warn "$1 free $2 MiB: the next update needs $((DISK_RESERVE + DISK_RELEASE))"
+  else
+    ok "$1 free $2 MiB (need $disk_need)"
+  fi
+}
+disk_gate / "$(ss_free_mib /)"
 
 echo "== docker"
 docker info >/dev/null 2>&1 || { bad "docker not reachable"; exit 1; }
 ok "engine $(docker version -f '{{.Server.Version}}'), compose $(docker compose version --short)"
 [[ "$(docker info -f '{{.CgroupDriver}}')" == systemd ]] && ok "cgroup driver systemd (cgroup_parent=sneakerstore.slice works)" \
   || bad "cgroup driver $(docker info -f '{{.CgroupDriver}}'): sneakerstore.slice would not apply"
-droot="$(docker info -f '{{.DockerRootDir}}')"; dfree=$(ss_free_mib "${droot}")
-(( dfree >= disk_need )) && ok "Docker root ${droot} free ${dfree} MiB" || bad "Docker root free ${dfree} MiB (need $disk_need)"
+droot="$(docker info -f '{{.DockerRootDir}}')"
+disk_gate "Docker root ${droot}" "$(ss_free_mib "${droot}")"
 docker info 2>/dev/null | grep -c 'io.containerd.snapshotter' >/dev/null && ok "containerd image store (compressed + unpacked layers both count)" || true
 systemctl is-enabled docker >/dev/null 2>&1 && ok "docker.service enabled at boot" || bad "docker.service not enabled"
 
