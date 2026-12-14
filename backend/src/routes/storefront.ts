@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { BannerPosition, OrderStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { getCurrentUser } from "../lib/auth.js";
+import { getCurrentUser, hasGuestReceipt } from "../lib/auth.js";
 
 const router = Router();
 
@@ -266,6 +266,7 @@ router.get("/sitemap", async (_req, res) => {
 
 router.get("/orders/by-code/:code", async (req, res) => {
   try {
+    res.setHeader("Cache-Control", "private, no-store");
     const order = await prisma.order.findUnique({
       where: { orderCode: req.params.code },
       select: {
@@ -283,7 +284,12 @@ router.get("/orders/by-code/:code", async (req, res) => {
         items: true,
       },
     });
-    res.json({ order: order ?? null });
+    const user = await getCurrentUser(req);
+    if (!order || (order.userId ? order.userId !== user?.id : !hasGuestReceipt(req, order.id))) {
+      res.status(404).json({ order: null });
+      return;
+    }
+    res.json({ order });
   } catch (error) {
     console.error("GET /api/storefront/orders/by-code/:code error:", error);
     res.status(500).json({ error: "Không thể tra cứu đơn hàng" });

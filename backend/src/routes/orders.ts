@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { getCurrentUser, getGuestCartToken, hashToken } from "../lib/auth.js";
+import { getCurrentUser, getGuestCartToken, hashToken, setGuestReceipt } from "../lib/auth.js";
 import { checkoutSchema } from "../lib/validators.js";
 import { checkRateLimit, getClientIp } from "../lib/rate-limit.js";
 import { calculateCouponDiscount, generateOrderCode, getEffectivePrice } from "../lib/utils.js";
@@ -70,6 +70,7 @@ router.post("/", async (req, res) => {
         include: { items: true },
       });
       if (existingOrder) {
+        if (!user) setGuestReceipt(res, existingOrder.id);
         res.json({ order: existingOrder, deduplicated: true });
         return;
       }
@@ -315,6 +316,7 @@ router.post("/", async (req, res) => {
       return order;
     });
 
+    if (!user) setGuestReceipt(res, createdOrder.id);
     res.status(201).json({ order: createdOrder });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

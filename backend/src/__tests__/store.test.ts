@@ -69,7 +69,7 @@ describe.runIf(process.env.ALLOW_STORE_TEST_WRITES === "true")("Store release", 
     expect(await readdir(uploadDir)).toEqual(before);
   });
 
-  it("publishes a new product and restores stock exactly once on simultaneous cancellation", async () => {
+  it("publishes a new product and restores stock exactly once on simultaneous cancellation", { timeout: 30000 }, async () => {
     const { body: { category } } = await admin.post("/api/admin/categories").send({ name: run }).expect(201);
     const { body: { brand } } = await admin.post("/api/admin/brands").send({ name: run }).expect(201);
     const images = [];
@@ -101,6 +101,10 @@ describe.runIf(process.env.ALLOW_STORE_TEST_WRITES === "true")("Store release", 
     const attempts = await Promise.all([sendOrder(), sendOrder()]);
     expect(attempts.filter(r => r.status === 201)).toHaveLength(1);
     const { order } = (await sendOrder().expect(200)).body;
+    const receipt = "/api/storefront/orders/by-code/" + order.orderCode;
+    await buyer.get(receipt).expect(200);
+    await request(app).get(receipt).expect(404);
+    await admin.get(receipt).expect(404);
     expect(order.subtotal).toBe(600000);
     expect(await stock()).toBe(3);
     await admin.post("/api/orders").send(payload).expect(400);
@@ -120,6 +124,13 @@ describe.runIf(process.env.ALLOW_STORE_TEST_WRITES === "true")("Store release", 
     await buyer.post("/api/orders/" + second.body.order.id + "/cancel").expect(400);
     await admin.patch(path).send({ status: "CANCELLED" }).expect(200);
     expect(await stock()).toBe(5);
+    const guest = request.agent(app);
+    await guest.post("/api/cart").send({ variantId, quantity: 1 }).expect(201);
+    const placed = await guest.post("/api/orders").send({ ...payload, idempotencyKey: randomUUID() }).expect(201);
+    const guestReceipt = "/api/storefront/orders/by-code/" + placed.body.order.orderCode;
+    await guest.get(guestReceipt).expect(200);
+    await request(app).get(guestReceipt).expect(404);
+    await prisma.order.delete({ where: { id: placed.body.order.id } });
   });
 
   it("ends sessions when locking a customer and allows login only after unlocking", async () => {

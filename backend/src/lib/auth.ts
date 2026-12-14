@@ -6,6 +6,30 @@ import { prisma } from "./prisma.js";
 
 export const SESSION_COOKIE_NAME = "sneakerstore_session";
 export const GUEST_CART_COOKIE_NAME = "sneakerstore_guest_cart";
+const RECEIPT_COOKIE = "sneakerstore_receipt";
+const receiptKey = process.env.AUTH_SECRET || crypto.randomBytes(32);
+
+function signReceipt(orderId: string, expires: number) {
+  return crypto.createHmac("sha256", receiptKey).update(`${orderId}:${expires}`).digest("hex");
+}
+
+export function setGuestReceipt(res: Response, orderId: string) {
+  const maxAge = 15 * 60_000;
+  const expires = Date.now() + maxAge;
+  res.cookie(RECEIPT_COOKIE, `${expires}.${signReceipt(orderId, expires)}`, {
+    httpOnly: true, secure: isCookieSecure(), sameSite: "lax", path: "/", maxAge,
+  });
+}
+
+export function hasGuestReceipt(req: Request, orderId: string) {
+  const raw = req.cookies?.[RECEIPT_COOKIE];
+  if (typeof raw !== "string" || !/^\d{13}\.[a-f0-9]{64}$/.test(raw)) return false;
+  const [timestamp, signature] = raw.split(".");
+  const expires = Number(timestamp);
+  return expires > Date.now() && crypto.timingSafeEqual(
+    Buffer.from(signature), Buffer.from(signReceipt(orderId, expires))
+  );
+}
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 export interface AuthUser {

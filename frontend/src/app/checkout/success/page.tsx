@@ -14,8 +14,7 @@ export default async function CheckoutSuccessPage({
   const { code } = await searchParams;
   const res = code
     ? await backendFetch<{ order: OrderDTO | null }>(
-        `/api/storefront/orders/by-code/${encodeURIComponent(code)}`,
-        { forwardCookies: false }
+        `/api/storefront/orders/by-code/${encodeURIComponent(code)}`
       )
     : null;
   const order = res && res.ok ? res.data.order : null;
