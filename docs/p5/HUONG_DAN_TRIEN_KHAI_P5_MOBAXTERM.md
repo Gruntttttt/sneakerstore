@@ -1,6 +1,6 @@
 # Thực hành phần 2 và 3 trên Zhost bằng MobaXterm
 
-**Điểm bắt đầu hiện tại** · Làm bước 0.1 và giai đoạn 1 để thu bằng chứng. Số đo cũ thiếu 57–95 MiB RAM so với dự toán cài kín và đĩa chỉ dư khoảng 67 MiB. Chưa có bản phát hành GHCR đã xác nhận. Dừng trước mọi thay đổi nếu chưa đủ điều kiện ở [mục 7 báo cáo](HOAN_THIEN_HA_TANG_P5_ZHOST.md#7-ngân-sách-tài-nguyên-trên-zhost). [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md) phân biệt kết quả local với việc cần làm trên VPS.
+**Điểm bắt đầu hiện tại** · Làm bước 0.1 và giai đoạn 1 để thu bằng chứng. Số đo cũ thiếu 249–287 MiB RAM (1.088–1.126 so với 1.375) và 1.213 MiB đĩa (5.427 so với 6.640) để cài mà vẫn cập nhật được. Chưa có bản phát hành GHCR đã xác nhận. Dừng trước mọi thay đổi nếu chưa đủ điều kiện ở [mục 7 báo cáo](HOAN_THIEN_HA_TANG_P5_ZHOST.md#7-ngân-sách-tài-nguyên-trên-zhost). [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md) phân biệt kết quả local với việc cần làm trên VPS.
 
 Đây là quy trình để người phụ trách thực hành sau khi được duyệt. P5 chưa đăng nhập VPS, chưa tạo tunnel, chưa sửa DNS, chưa phát hành. Không chạy các script cũ dưới `infra/scripts/`. Giữ nguyên HAProxy, Apache, MySQL, UFW, SSH 8686, Tailscale và Serve, tunnel lab5, toàn bộ ingress, chứng chỉ, container, volume và lịch tác vụ của lab.
 
@@ -75,7 +75,7 @@ sudo docker stats --no-stream
 sudo ls -ld /opt/sneakerstore /var/backups/sneakerstore
 ```
 
-**Quyết định sau khảo sát.** Thiếu bất kỳ điều kiện nào thì chỉ lưu ảnh và kết quả. Với máy chưa cài, cần MemAvailable tối thiểu **1.183 MiB**, dung lượng trống **5.360 MiB** trên filesystem chung, đủ inode và mạng Docker không chồng Tailscale. Thu nền 24–72 giờ gồm giờ lab bận. Số đo tức thời và `preflight.sh` đều cần thiết. Không suy ra khả năng nâng cấp từ lần cài đầu. Có dữ liệu, project cùng tên, port xung đột, trạng thái lab bất thường, chưa duyệt mã, thời gian thao tác hoặc bản phát hành thì dừng. Không prune, hạ trần lab, xóa log, tăng swap, restart Docker hay reboot.
+**Quyết định sau khảo sát.** Thiếu bất kỳ điều kiện nào thì chỉ lưu ảnh và kết quả. Với máy chưa cài, cần MemAvailable tối thiểu **1.375 MiB**, dung lượng trống **6.640 MiB** trên filesystem chung, đủ inode và mạng Docker không chồng Tailscale. Hai ngưỡng lấy mức lớn nhất của bốn pha cài mới, vận hành, cập nhật và rollback (báo cáo mục 7), để sau khi cài vẫn còn cập nhật được. Ngưỡng cũ 1.183/5.360 chỉ đủ chạy một bản, lần cập nhật đầu tiên sẽ bị preflight chặn. Thu nền 24–72 giờ gồm giờ lab bận. Số đo tức thời và `preflight.sh --install` đều cần thiết. Không hạ ngưỡng để máy đạt. Có dữ liệu, project cùng tên, port xung đột, trạng thái lab bất thường, chưa duyệt mã, thời gian thao tác hoặc bản phát hành thì dừng. Không prune, hạ trần lab, xóa log, tăng swap, restart Docker hay reboot.
 
 ## 2. SSH key, sudo và đường cứu hộ
 
@@ -155,7 +155,7 @@ done
 sudo systemctl daemon-reload
 sudo systemctl start sneakerstore.slice
 sudo systemctl show sneakerstore.slice -p CPUQuotaPerSecUSec -p MemoryMax -p MemorySwapMax
-sudo "$z/preflight.sh"
+sudo "$z/preflight.sh" --install
 ```
 
 Chỉ tiếp tục khi cả năm file đúng, quota 850 ms/s, MemoryMax 788529152, swap 0, không có FAIL, mọi WARN đã được đối chiếu. Nếu chưa đủ, giữ shop tắt. Khi hủy cài đặt, chỉ thu hồi đúng file đã thêm theo biên bản, giữ nguyên dữ liệu và bản sao.
@@ -169,7 +169,17 @@ chmod 600 "$HOME/candidate.env"
 sudo "$z/deploy.sh" --manifest "$HOME/candidate.env"
 ```
 
-Đợi dòng `deployed` đúng phiên bản. Script kiểm manifest, cấu hình và dung lượng, lấy image nền còn thiếu, tải ba digest, backup khi DB đang chạy, migrate và xác minh qua gateway. Lần đầu DB trống có ghi chú giới hạn nội dung. Không seed dữ liệu demo trên VPS. Nếu lỗi dừng tại đây, xem mục 8. Khi chưa có `release.env` và đã có container do lần đầu thất bại, dùng manifest ứng viên đã duyệt thay cho file release để đọc trạng thái và dừng đúng project. Không tự xóa volume hoặc bỏ kiểm tra backup.
+Đợi dòng `deployed` đúng phiên bản. Lệnh này chỉ là phần nhận lệnh: nó kiểm manifest, giao lượt chạy cho một worker tách rời (unit tạm `sneakerstore-deploy-<run>` của systemd) rồi hiển thị log. Nếu MobaXterm hoặc Tailscale rớt giữa chừng, phần nhận lệnh tự thoát (SIGHUP hoặc kênh đã đóng), còn worker vẫn chạy tiếp tới `deployed` hoặc tự khôi phục bản đang chạy, giữ khóa vận hành suốt quá trình. Không chạy lại lệnh khi chưa biết kết quả. Mở lại tab B và đọc kết quả:
+
+```bash
+runs=/var/lib/sneakerstore/deploy
+run=$(sudo ls -1t $runs | sed -n 's/\.env$//p' | head -1)
+systemctl status "sneakerstore-deploy-$run" --no-pager || true
+sudo tail -n 40 "$runs/$run.log"
+sudo cat "$runs/$run.rc"
+```
+
+`rc` bằng 0 là đạt, 1 là thất bại đã được xử lý theo log. Chưa có `rc` mà unit còn chạy thì đợi. Chưa có `rc` mà unit đã mất (mất điện, kill, OOM) thì lượt sau bị từ chối với thông báo `stopped without a result`. Khi đó kiểm `verify.sh`, `shop ps -a` và log, khôi phục bằng `--rollback`, manifest đã duyệt hoặc `restore.sh`, rồi mới ghi nhận bằng `sudo "$z/deploy.sh" --ack-interrupted "$run"`. Script kiểm manifest, cấu hình và dung lượng, lấy image nền còn thiếu, tải ba digest, backup khi DB đang chạy, migrate và xác minh qua gateway. Lần đầu DB trống có ghi chú giới hạn nội dung. Không seed dữ liệu demo trên VPS. Nếu lỗi dừng tại đây, xem mục 8. Khi chưa có `release.env` và đã có container do lần đầu thất bại, dùng manifest ứng viên đã duyệt thay cho file release để đọc trạng thái và dừng đúng project. Không tự xóa volume hoặc bỏ kiểm tra backup.
 
 **5.2–5.3.** Tạo hàm Bash ở tab B để tránh nhầm project. Giữ nguyên hai file môi trường và đường dẫn tuyệt đối. Nếu mở tab lại, khai báo lại biến và hàm.
 
@@ -249,13 +259,14 @@ sudo journalctl -u sneakerstore-backup.service -u sneakerstore-watchdog.service 
 ```
 
 - **7.4.** Sao chép đúng bộ `STAMP-db.dump.gpg`, `STAMP-uploads.tgz.gpg` và `STAMP.sha256` về môi trường khôi phục cô lập được phép. Trong thư mục riêng dùng `sha256sum -c STAMP.sha256` cho cả hai tệp mã hóa, giải mã bằng GPG trên PC. Tạo lại manifest riêng cho hai file rõ bằng `sha256sum STAMP-db.dump STAMP-uploads.tgz > STAMP.sha256` trong thư mục khác. Giữ bản gốc riêng. Chạy `restore.sh verify /đường/dẫn/STAMP` trong môi trường Linux có project thử với Postgres đang chạy, `SS_PROJECT` trỏ đúng project đó. Kiểm `verify ok`, bảng, dòng, uploads. Đây là thao tác với dữ liệu nhạy cảm, không đưa dữ liệu vào báo cáo hoặc Git. Không chạy restore live để chụp ảnh.
+- **7.4b.** Trong 24 giờ quan sát và trước mỗi lần bảo trì, chạy `sudo "$z/preflight.sh" --operate`. FAIL khi MemAvailable dưới 367 MiB hoặc đĩa dưới 1.536 MiB: dừng shop theo mục 9, không cập nhật. WARN khi MemAvailable cộng phần anon của shop dưới 1.183 MiB hoặc đĩa dưới 4.720 MiB: lần cập nhật kế tiếp sẽ bị chặn, ghi biên bản cho chủ lab.
 - **7.5–7.6.** Dùng `recovery.json` và D7 local cho sự cố có chủ đích. Trên VPS ghi timer, health và nhật ký thực. Watchdog kiểm tra mỗi hai phút, tối đa ba lần restart mỗi tên container trong giờ gần nhất. Nếu đạt giới hạn, dừng phát hành và điều tra. Không gửi SIGSTOP/SIGKILL hoặc reboot máy chung.
 
 ## 8. CI/CD và quay lui
 
 **8.1.** Chỉ sau khi thành viên 4 duyệt, kiểm guard của image, artifact, nguồn commit và job deploy. Workflow đề xuất có thể bỏ qua deploy khi thiếu secret. Trạng thái xanh không chứng minh đã lên VPS. Đối chiếu tài khoản `ssdeploy` không thuộc sudo/docker, forced command trong `infra/zhost/ssh/ssdeploy.authorized_keys.example`, sudoers chỉ `deploy.sh --manifest-stdin`, host key đã kiểm độc lập và đường SSH 8686 được phép. Không đổi ACL, Serve, tag hay khóa hiện có của Tailscale. Thiếu quyền riêng cho CI thì hoãn CI.
 
-**8.2.** Khi ứng dụng mới lỗi, D3 khôi phục bản đang chạy trước lần thử. Nếu operator cần đổi về phiên bản trước, kiểm tra hai manifest, đủ image local, schema tương thích, backup đã xác minh và lịch cho phép gián đoạn. Dùng `sudo "$z/deploy.sh" --rollback` rồi kiểm mục 5.2–5.6 cùng mục 9. Lệnh thành công hoán đổi hai mốc, lần tiếp theo sẽ đổi ngược. Không dùng lệnh này để cứu lần đầu khi chưa có mốc. Không tự hạ schema. Nếu migration lỗi hoặc khôi phục thất bại, dừng lưu lượng, giữ log cùng bản sao và đánh giá riêng trước khi ghi lại dữ liệu.
+**8.2.** Khi ứng dụng mới lỗi, D3 khôi phục bản đang chạy trước lần thử. Nếu operator cần đổi về phiên bản trước, kiểm tra hai manifest, đủ image local, schema tương thích, backup đã xác minh và lịch cho phép gián đoạn. Dùng `sudo "$z/deploy.sh" --rollback` rồi kiểm mục 5.2–5.6 cùng mục 9. Rollback không tải image: worker kiểm đủ image của mốc trước ngay trên máy trước khi dừng bất cứ thứ gì, rồi chạy `preflight.sh --rollback` (chỉ chặn dưới ngưỡng dừng 367 MiB RAM, 1.536 MiB đĩa; dưới ngân sách vận hành chỉ cảnh báo). Mất kết nối giữa chừng được xử lý như mục 5.1. Lệnh thành công hoán đổi hai mốc, lần tiếp theo sẽ đổi ngược. Không dùng lệnh này để cứu lần đầu khi chưa có mốc. Không tự hạ schema. Nếu migration lỗi hoặc khôi phục thất bại, dừng lưu lượng, giữ log cùng bản sao và đánh giá riêng trước khi ghi lại dữ liệu.
 
 ## 9. Bảo toàn lab và điều kiện dừng
 
