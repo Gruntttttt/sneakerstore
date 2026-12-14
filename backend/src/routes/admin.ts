@@ -437,10 +437,11 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
         nextPaymentStatus = PaymentStatus.PAID;
       }
 
-      const result = await tx.order.update({
-        where: { id: order.id },
+      const changed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status, paymentStatus: order.paymentStatus },
         data: { status: nextStatus, paymentStatus: nextPaymentStatus },
       });
+      if (changed.count !== 1) return null;
 
       if (status && status !== order.status) {
         await tx.orderStatusHistory.create({
@@ -481,9 +482,13 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
         });
       }
 
-      return result;
+      return tx.order.findUniqueOrThrow({ where: { id: order.id } });
     });
 
+    if (!updated) {
+      res.status(409).json({ error: "Đơn hàng đã thay đổi. Vui lòng tải lại." });
+      return;
+    }
     res.json({ order: updated });
   } catch (error) {
     console.error("PATCH /api/admin/orders/:id error:", error);

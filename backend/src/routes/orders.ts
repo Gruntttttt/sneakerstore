@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
-import { getCurrentUser, getGuestCartToken } from "../lib/auth.js";
+import { getCurrentUser, getGuestCartToken, hashToken } from "../lib/auth.js";
 import { checkoutSchema } from "../lib/validators.js";
 import { checkRateLimit, getClientIp } from "../lib/rate-limit.js";
 import { calculateCouponDiscount, generateOrderCode, getEffectivePrice } from "../lib/utils.js";
@@ -58,9 +58,15 @@ router.post("/", async (req, res) => {
 
     const data = parsed.data;
 
-    if (data.idempotencyKey) {
+    const user = await getCurrentUser(req);
+    const guestToken = user ? null : getGuestCartToken(req);
+    const owner = user ? `user:${user.id}` : guestToken ? `guest:${guestToken}` : null;
+    const idempotencyKey = data.idempotencyKey && owner
+      ? hashToken(JSON.stringify([owner, data.idempotencyKey]))
+      : null;
+    if (idempotencyKey) {
       const existingOrder = await prisma.order.findUnique({
-        where: { idempotencyKey: data.idempotencyKey },
+        where: { idempotencyKey },
         include: { items: true },
       });
       if (existingOrder) {
@@ -76,7 +82,6 @@ router.post("/", async (req, res) => {
       return;
     }
 
-    const user = await getCurrentUser(req);
     let cart = null;
     if (user) {
       cart = await prisma.cart.findUnique({
@@ -99,7 +104,6 @@ router.post("/", async (req, res) => {
         },
       });
     } else {
-      const guestToken = getGuestCartToken(req);
       if (guestToken) {
         cart = await prisma.cart.findUnique({
           where: { guestToken },
@@ -139,6 +143,15 @@ router.post("/", async (req, res) => {
     );
 
     const createdOrder = await prisma.$transaction(async (tx) => {
+      // Claim only the exact cart snapshot. A failed checkout rolls this back.
+      const claimed = await tx.cartItem.deleteMany({
+        where: {
+          cartId: cart.id,
+          OR: cart.items.map(({ id, quantity }) => ({ id, quantity })),
+        },
+      });
+      if (claimed.count !== cart.items.length) throw new Error("STALE_CART");
+
       const orderItemsData: Array<{
         productId: string;
         variantId: string;
@@ -251,7 +264,7 @@ router.post("/", async (req, res) => {
       const order = await tx.order.create({
         data: {
           orderCode,
-          idempotencyKey: data.idempotencyKey || null,
+          idempotencyKey,
           userId: user?.id ?? null,
           receiverName: data.receiverName,
           receiverPhone: data.receiverPhone,
@@ -299,14 +312,16 @@ router.post("/", async (req, res) => {
         });
       }
 
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-
       return order;
     });
 
     res.status(201).json({ order: createdOrder });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
+    if (message === "STALE_CART") {
+      res.status(409).json({ error: "Giỏ hàng đã thay đổi. Vui lòng tải lại." });
+      return;
+    }
     if (message.startsWith("INSUFFICIENT_STOCK:")) {
       res.status(409).json({
         error: `Sản phẩm không đủ tồn kho: ${message.replace("INSUFFICIENT_STOCK:", "")}`,
@@ -397,11 +412,12 @@ router.post("/:id/cancel", async (req, res) => {
       return;
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id: order.id },
+    const cancelled = await prisma.$transaction(async (tx) => {
+      const changed = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING },
         data: { status: OrderStatus.CANCELLED },
       });
+      if (changed.count !== 1) return false;
 
       await tx.orderStatusHistory.create({
         data: {
@@ -427,8 +443,13 @@ router.post("/:id/cancel", async (req, res) => {
           });
         }
       }
+      return true;
     });
 
+    if (!cancelled) {
+      res.status(409).json({ error: "Trạng thái đơn hàng đã thay đổi." });
+      return;
+    }
     res.json({ success: true });
   } catch (error) {
     console.error("POST /api/orders/:id/cancel error:", error);

@@ -77,6 +77,8 @@ jobs:
           npm run db:seed
 
       - name: Run Vitest unit & integration tests
+        env:
+          ALLOW_STORE_TEST_WRITES: "true"
         run: npm test
 
       - name: Build backend TypeScript
