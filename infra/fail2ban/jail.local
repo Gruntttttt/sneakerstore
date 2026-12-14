@@ -1,3 +1,4 @@
+# LEGACY (pre-P5) jail for a dedicated host. Shared Zhost VPS: use infra/zhost/fail2ban/jail.d/sneakerstore-sshd.local.
 [DEFAULT]
 bantime  = 1h
 findtime = 10m

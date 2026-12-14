@@ -24,6 +24,12 @@ compose_cmd() {
   fi
 }
 
+# P5: on the shared Zhost VPS 127.0.0.1:3000 is the lab's Grafana and the shop publishes only
+# 127.0.0.1:8188 (gateway). The checks below target the old single-host layout.
+if [[ "${SNEAKERSTORE_LEGACY_LAYOUT:-}" != "yes" ]]; then
+  echo "toggle-demo.sh targets the pre-P5 layout (ports 3000/4000). Use infra/zhost/verify.sh on the shared VPS." >&2
+  exit 2
+fi
 cmd="${1:-help}"
 arg="${2:-}"
 

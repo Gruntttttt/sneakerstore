@@ -12,6 +12,15 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
+# P5 guard: this script resets UFW defaults, enables UFW, creates swap and restarts services.
+# On the SHARED Zhost VPS (HAProxy, labs, Tailscale SSH) that would break other sites. Refuse unless
+# the operator explicitly confirms a dedicated, empty host. Shared host: use infra/zhost/ + docs/p5/.
+if [[ "${SNEAKERSTORE_DEDICATED_HOST:-}" != "yes" ]] || pgrep -x haproxy >/dev/null 2>&1 \
+   || { command -v docker >/dev/null 2>&1 && [[ -n "$(docker ps -q 2>/dev/null)" ]]; }; then
+  echo "Refusing: shared host detected or SNEAKERSTORE_DEDICATED_HOST=yes not set. See docs/p5/HUONG_DAN_TRIEN_KHAI_P5_MOBAXTERM.md" >&2
+  exit 2
+fi
+
 DOMAIN="${DOMAIN:-sneakerstore.duonghieuduc.id.vn}"
 EMAIL="${EMAIL:-}"
 APP_DIR="${APP_DIR:-/opt/sneakerstore}"

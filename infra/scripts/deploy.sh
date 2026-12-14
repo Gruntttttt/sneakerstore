@@ -7,6 +7,10 @@ set -euo pipefail
 # Usage: ./infra/scripts/deploy.sh <IMAGE_TAG>
 # ==============================================================================
 
+# P5: superseded. docker-compose.prod.yml now takes digest-pinned BACKEND_IMAGE / FRONTEND_IMAGE /
+# MIGRATE_IMAGE and file-based secrets; this tag-based script would start an incomplete stack.
+echo "infra/scripts/deploy.sh is superseded by infra/zhost/deploy.sh (digest manifest, backup, rollback)." >&2
+exit 2
 NEW_TAG="${1:?Usage: $0 <image-tag>}"
 APP_DIR="${APP_DIR:-/opt/sneakerstore}"
 COMPOSE_FILE="${APP_DIR}/docker-compose.prod.yml"
