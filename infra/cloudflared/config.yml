@@ -1,0 +1,28 @@
+# SneakerStore's OWN locally-managed Cloudflare Tunnel (separate from lab5-vps).
+# Created on the operator's PC (never on the VPS):
+#   cloudflared tunnel login                       # opens browser, stores cert.pem on the PC only
+#   cloudflared tunnel create sneakerstore         # writes <TUNNEL_ID>.json credentials on the PC
+#   cloudflared tunnel route dns sneakerstore sneakerstore.duonghieuduc.id.vn   # ONE proxied CNAME
+# Only <TUNNEL_ID>.json is copied to the VPS as secrets/cloudflared_credentials.json (0400, uid 65532).
+# Replace TUNNEL_ID_PLACEHOLDER below with the tunnel UUID before deploying.
+tunnel: TUNNEL_ID_PLACEHOLDER
+credentials-file: /run/secrets/cloudflared_credentials.json
+no-autoupdate: true
+protocol: auto
+# Metrics stay inside the container network namespace.
+metrics: 127.0.0.1:20241
+loglevel: info
+
+originRequest:
+  connectTimeout: 5s
+  tlsTimeout: 5s
+  keepAliveConnections: 16
+  keepAliveTimeout: 60s
+  disableChunkedEncoding: false
+
+ingress:
+  # The only public hostname of this tunnel. Origin = gateway's trusted Unix socket (no TCP port).
+  - hostname: sneakerstore.duonghieuduc.id.vn
+    service: unix:/run/gw/gw.sock
+  # Anything else that reaches this tunnel is refused.
+  - service: http_status:404
