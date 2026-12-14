@@ -6,7 +6,7 @@
   "scripts": {
     "env:local": "node scripts/setup-local.mjs --env-only",
     "setup:local": "node scripts/setup-local.mjs",
-    "install:all": "npm --prefix backend ci && npm --prefix frontend ci",
+    "install:all": "cd backend && npm install --no-save --prefer-offline && cd ../frontend && npm install --no-save --prefer-offline",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build:backend": "npm --prefix backend run build",
