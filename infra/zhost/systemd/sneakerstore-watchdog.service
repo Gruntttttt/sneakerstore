@@ -1,0 +1,11 @@
+[Unit]
+Description=Restart unhealthy SneakerStore containers (bounded)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Slice=sneakerstore.slice
+ExecStart=/opt/sneakerstore/infra/zhost/watchdog.sh
+NoNewPrivileges=yes
+PrivateTmp=yes

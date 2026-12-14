@@ -1,0 +1,18 @@
+# /etc/fail2ban/jail.d/sneakerstore-sshd.local
+# SSH listens on 8686 and UFW only allows it on tailscale0, so offenders are tailnet devices.
+# Do NOT whitelist the whole tailnet (that would disable the jail); whitelist only the operator's
+# own Tailscale IP(s) below after checking them with `tailscale ip -4` on the operator PC.
+# The ban uses nftables (fail2ban's own table): it does not rewrite UFW's rules.
+[sshd]
+enabled   = true
+port      = 8686
+backend   = systemd
+mode      = aggressive
+maxretry  = 5
+findtime  = 10m
+bantime   = 1h
+bantime.increment = true
+bantime.maxtime   = 1w
+banaction = nftables[type=multiport]
+ignoreip  = 127.0.0.1/8 ::1
+#           add: <operator-tailscale-ip>/32

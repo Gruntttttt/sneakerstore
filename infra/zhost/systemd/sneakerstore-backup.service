@@ -1,0 +1,15 @@
+[Unit]
+Description=SneakerStore database + uploads backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Slice=sneakerstore.slice
+ExecStart=/opt/sneakerstore/infra/zhost/backup.sh
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+TimeoutStartSec=20min

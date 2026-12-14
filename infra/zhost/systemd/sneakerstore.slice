@@ -1,0 +1,20 @@
+# /etc/systemd/system/sneakerstore.slice — ONE budget for the whole shop (all its containers via
+# cgroup_parent, plus backup/watchdog jobs). The labs stay outside this slice and keep priority.
+# Values = the P5 staging simulation (P5/harness/lib.cjs ensureSlice): 85 % of the single vCPU,
+# 752 MiB RAM, no swap for the shop (swap stays for the labs). CPUWeight/IOWeight below the default
+# 100 so the labs win under contention.
+[Unit]
+Description=SneakerStore shop (Docker containers + jobs) resource budget
+Before=slices.target
+
+[Slice]
+CPUAccounting=yes
+CPUQuota=85%
+CPUWeight=80
+MemoryAccounting=yes
+MemoryMax=752M
+MemorySwapMax=0
+TasksAccounting=yes
+TasksMax=768
+IOAccounting=yes
+IOWeight=50

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily SneakerStore backup (low-traffic hour, Asia/Ho_Chi_Minh 03:30)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Ho_Chi_Minh
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

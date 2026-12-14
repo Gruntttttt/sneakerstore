@@ -1,0 +1,3 @@
+# /home/ssdeploy/.ssh/authorized_keys (0600, owner ssdeploy) — one line, the CI public key.
+# Whatever the CI sends as a command is ignored: sshd always runs the forced command below.
+restrict,command="sudo /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin" ssh-ed25519 AAAA...replace-with-ci-public-key... sneakerstore-ci
