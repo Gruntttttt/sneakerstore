@@ -931,11 +931,14 @@ async function seedDemoData(prisma: Prisma.TransactionClient) {
     });
   }
 
-  return { adminEmail, adminPassword };
+  return true;
 }
 
 async function main() {
-  const credentials = process.argv.includes("--if-empty")
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Demo seed is disabled in production. Use npm run admin:create.");
+  }
+  const seeded = process.argv.includes("--if-empty")
     ? await client.$transaction(async (prisma) => {
         // Serialize local setup runs so only one can seed the empty database.
         await prisma.$executeRaw`SELECT pg_advisory_xact_lock(45376, 1)`;
@@ -952,15 +955,12 @@ async function main() {
       }, { timeout: 60_000 })
     : await seedDemoData(client);
 
-  if (!credentials) {
+  if (!seeded) {
     console.log("The database already contains data. Skipping demo seed.");
     return;
   }
 
-  const { adminEmail, adminPassword } = credentials;
-  console.log("Seed completed successfully!");
-  console.log(`Admin account: ${adminEmail} / ${adminPassword}`);
-  console.log("Customer account: customer@sneakerstore.vn / Customer@123!");
+  console.log("Demo seed completed.");
 }
 
 main()
