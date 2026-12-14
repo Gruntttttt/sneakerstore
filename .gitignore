@@ -24,3 +24,9 @@ Thumbs.db
 
 # Local, curated ChatGPT handoff archive
 /docs/SneakerStore_ChatGPT_Web_2_3.zip
+
+# Host-only SneakerStore release state and mounted secrets
+/secrets/
+/release.env
+/release.prev.env
+/release*.env.new

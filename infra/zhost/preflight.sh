@@ -13,10 +13,26 @@ echo "== host"
 . /etc/os-release; [[ "${VERSION_ID}" == 24.04 ]] && ok "Ubuntu ${VERSION_ID}" || warn "OS ${PRETTY_NAME} (tested: 24.04)"
 [[ "$(uname -m)" == x86_64 ]] && ok "amd64" || bad "arch $(uname -m), images are linux/amd64"
 [[ -f /sys/fs/cgroup/cgroup.controllers ]] && ok "cgroup v2" || bad "cgroup v1: slice limits not supported as designed"
+# Reserve the lab's growth (367 MiB) and host work outside the slice.
+# Re-check before each pull. Count only resident anonymous shop memory as already paid.
+cg=/sys/fs/cgroup/sneakerstore.slice
+ram_need=$((752 + 367 + 64))
+disk_need=$((4080 + 1280))
+if [[ -f "$SS_RELEASE_FILE" ]]; then
+  anon=0
+  if [[ -r "$cg/memory.stat" ]]; then
+    anon=$(awk '$1=="anon" {print int($2/1048576)}' "$cg/memory.stat")
+    used=$(($(cat "$cg/memory.current") / 1048576))
+    (( used <= 496 )) || bad "slice uses $used MiB, need 256 MiB headroom for migration"
+  fi
+  ram_need=$((752 - anon + 367 + 256))
+  disk_need=$((4080 + 640))
+fi
 avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-(( avail >= 900 )) && ok "MemAvailable ${avail} MiB" || warn "MemAvailable ${avail} MiB (< 900: shop peak + margin may not fit)"
-swap_used=$(free -m | awk '/Swap/ {print $3}'); ok "swap used ${swap_used} MiB (labs)"
-root_free=$(ss_free_mib /); (( root_free >= 2500 )) && ok "/ free ${root_free} MiB" || bad "/ free ${root_free} MiB (< 2500)"
+(( avail >= ram_need )) && ok "MemAvailable $avail MiB" || bad "MemAvailable $avail MiB (need $ram_need)"
+swap_used=$(free -m | awk '/Swap/ {print $3}'); ok "swap used $swap_used MiB (labs)"
+root_free=$(ss_free_mib /)
+(( root_free >= disk_need )) && ok "/ free $root_free MiB" || bad "/ free $root_free MiB (need $disk_need)"
 
 echo "== docker"
 docker info >/dev/null 2>&1 || { bad "docker not reachable"; exit 1; }
@@ -24,26 +40,53 @@ ok "engine $(docker version -f '{{.Server.Version}}'), compose $(docker compose 
 [[ "$(docker info -f '{{.CgroupDriver}}')" == systemd ]] && ok "cgroup driver systemd (cgroup_parent=sneakerstore.slice works)" \
   || bad "cgroup driver $(docker info -f '{{.CgroupDriver}}'): sneakerstore.slice would not apply"
 droot="$(docker info -f '{{.DockerRootDir}}')"; dfree=$(ss_free_mib "${droot}")
-(( dfree >= 1500 )) && ok "Docker root ${droot} free ${dfree} MiB" || bad "Docker root free ${dfree} MiB (< 1500)"
+(( dfree >= disk_need )) && ok "Docker root ${droot} free ${dfree} MiB" || bad "Docker root free ${dfree} MiB (need $disk_need)"
 docker info 2>/dev/null | grep -c 'io.containerd.snapshotter' >/dev/null && ok "containerd image store (compressed + unpacked layers both count)" || true
 systemctl is-enabled docker >/dev/null 2>&1 && ok "docker.service enabled at boot" || bad "docker.service not enabled"
 
 echo "== shop isolation"
-systemctl cat sneakerstore.slice >/dev/null 2>&1 && ok "sneakerstore.slice installed ($(systemctl show sneakerstore.slice -p CPUQuotaPerSecUSec -p MemoryMax --value | tr '\n' ' '))" \
-  || warn "sneakerstore.slice not installed yet"
+if [[ -r "$cg/cpu.max" && -r "$cg/memory.max" && -r "$cg/memory.swap.max" ]]; then
+  read -r quota period < "$cg/cpu.max"
+  [[ "$quota" =~ ^[0-9]+$ ]] && (( quota * 100 == period * 85 )) && \
+    [[ "$(<"$cg/memory.max")" == 788529152 && "$(<"$cg/memory.swap.max")" == 0 ]] \
+    && ok "slice active: 85% CPU, 752 MiB RAM, swap 0" || bad "incorrect shop slice limits"
+else
+  bad "start sneakerstore.slice first"
+fi
 if ss -ltnH 'sport = :8188' | grep -c . >/dev/null; then
-  docker ps --filter "label=com.docker.compose.project=${SS_PROJECT}" -q | grep -c . >/dev/null && ok "8188 used by the shop" || bad "127.0.0.1:8188 is taken by something else"
+  gw="$(ss_container gateway)"
+  if [[ -n "$gw" && "$(docker port "$gw" 8080/tcp)" == 127.0.0.1:8188 ]]; then
+    ok "8188 used by the shop"
+  else
+    bad "8188 is taken by something else"
+  fi
 else ok "8188 free"; fi
 for p in 80 443 3000 3001 9090; do ss -ltnH "sport = :${p}" | grep -c . >/dev/null && ok "lab port ${p} in use (left untouched)" || warn "port ${p} not listening (lab down?)"; done
-others=$(docker ps --format '{{.Label "com.docker.compose.project"}}' | sort -u | grep -vx "${SS_PROJECT}" | tr '\n' ' ')
+others=$(docker ps --format '{{.Label "com.docker.compose.project"}}' | sort -u | awk -v p="$SS_PROJECT" 'NF && $0!=p' | tr '\n' ' ')
 ok "other Compose projects (never touched): ${others:-none}"
 for n in $(docker network ls -q); do docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "${n}"; done | tr ' ' '\n' | grep -c '^100\.' >/dev/null \
   && warn "a Docker network uses 100.x (may overlap Tailscale CGNAT)" || ok "no Docker subnet in 100.64.0.0/10 (Tailscale)"
 
 echo "== files"
 for f in "${SS_ENV_FILE}" "${SS_COMPOSE_FILE}"; do [[ -f "${f}" ]] && ok "${f}" || bad "missing ${f}"; done
-[[ -d "${SS_APP_DIR}/secrets" ]] && [[ "$(stat -c %a "${SS_APP_DIR}/secrets")" == 711 ]] && ok "secrets dir 0711" || warn "secrets dir missing or not 0711 (run make-secrets.sh)"
+[[ -d "${SS_APP_DIR}/secrets" ]] && [[ "$(stat -c %a "${SS_APP_DIR}/secrets")" == 711 ]] && ok "secrets dir 0711" || bad "secrets dir missing or not 0711 (run make-secrets.sh)"
 if [[ -f "${SS_ENV_FILE}" ]] && grep -Eiq '^(POSTGRES_PASSWORD|AUTH_SECRET|DATABASE_URL|SMTP_PASS)=' "${SS_ENV_FILE}"; then bad ".env.prod contains secret values: move them to secrets/"; fi
 
+if [[ -f "$SS_ENV_FILE" ]]; then
+  grep -Fxq 'SHOP_CGROUP_PARENT=sneakerstore.slice' "$SS_ENV_FILE" || bad "unexpected slice"
+  grep -Fxq 'GATEWAY_LOOPBACK_PORT=8188' "$SS_ENV_FILE" || bad "unexpected gateway port"
+  [[ "$(stat -c '%u:%a' "$SS_ENV_FILE")" == 0:600 ]] || bad ".env.prod needs root:0600"
+fi
+for f in pg_superuser_password pg_owner_password pg_app_password database_url_owner database_url_app auth_secret smtp_pass; do
+  s="$SS_APP_DIR/secrets/$f"
+  owner=1000
+  [[ "$f" == pg_* ]] && owner=70
+  [[ -f "$s" && "$(stat -c '%u:%a' "$s")" == "$owner:400" && ( -s "$s" || "$f" == smtp_pass ) ]] || bad "missing or unsafe secret $f"
+done
+if [[ -f "$SS_ENV_FILE" ]] && grep -Fxq 'COMPOSE_PROFILES=tunnel' "$SS_ENV_FILE"; then
+  creds="$SS_APP_DIR/secrets/cloudflared_credentials.json"
+  [[ -s "$creds" && "$(stat -c '%u:%a' "$creds")" == 65532:400 ]] || bad "missing or unsafe shop tunnel credentials"
+  grep -Eq '^tunnel: [0-9a-f-]{36}$' "$SS_APP_DIR/infra/cloudflared/config.yml" || bad "set shop tunnel UUID first"
+fi
 echo "== result: ${hard} hard failure(s), ${soft} warning(s)"
 (( hard == 0 ))
