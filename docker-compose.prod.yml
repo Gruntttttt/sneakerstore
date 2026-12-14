@@ -1,122 +1,343 @@
-# Production Compose tuned for Cloud VPS: 1 vCPU, 2 GB RAM, 20 GB SSD.
-# - PostgreSQL has NO host port binding (isolated inside Docker private network).
-# - Backend & Frontend bind to 127.0.0.1 ONLY; host Nginx Reverse Proxy handles 80/443 + SSL + Rate Limit.
-# - Images are pre-built on GitHub-hosted Runners (zero CPU/RAM build load on VPS).
+# ==============================================================================
+# SneakerStore P5 — production Compose for the SHARED Zhost VPS (1 vCPU, 2 GB RAM, 20 GB disk)
+#
+#   Cloudflare (HTTPS, WAF) -> cloudflared (own tunnel, profile "tunnel")
+#     -> unix socket -> gateway (Nginx, rate limit, WAF, micro-cache)
+#     -> frontend (Next.js) / backend (Express) on the internal "app" network
+#     -> postgres on the internal "db" network
+#
+# Published on the host: ONLY 127.0.0.1:8188 (gateway ops listener). No 3000/3100/4000/5432.
+# The labs keep HAProxy 80/443, Grafana 3000, Kuma 3001, Prometheus 9090, Apache, MySQL, lab5 tunnel.
+#
+# All containers are placed in the systemd slice "sneakerstore.slice" (infra/systemd), which caps the
+# WHOLE stack (CPUQuota=85%, MemoryMax). Per-container limits below are an inner safety net only.
+#
+# Required env (see .env.prod.example): BACKEND_IMAGE, FRONTEND_IMAGE, MIGRATE_IMAGE (digest pinned),
+# APP_VERSION, NEXT_PUBLIC_APP_URL, SECRETS_DIR. Secrets are files, never environment values.
+# ==============================================================================
+name: sneakerstore
+
+x-logging: &logging
+  driver: local            # compressed rotation; `docker logs` keeps working
+  options:
+    max-size: "3m"
+    max-file: "2"
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  cgroup_parent: ${SHOP_CGROUP_PARENT:-sneakerstore.slice}
 
 services:
   postgres:
-    image: postgres:17-alpine
-    container_name: sneakerstore-postgres
+    <<: *hardening
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    # Entrypoint needs these to fix ownership of PGDATA and drop to uid 70.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     restart: unless-stopped
-    mem_limit: 400m
-    memswap_limit: 600m
-    cpus: 0.40
+    mem_limit: 160m
+    memswap_limit: 160m
+    cpus: 0.60
+    cpu_shares: 1024
+    pids_limit: 96
+    oom_score_adj: 150
+    shm_size: 64m
+    stop_grace_period: 60s
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-sneakerstore}
+      POSTGRES_USER: postgres
+      POSTGRES_DB: sneakerstore
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser_password
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    secrets:
+      - pg_superuser_password
+      - pg_app_password
+      - pg_owner_password
     volumes:
-      - sneakerstore_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./infra/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./infra/postgres/initdb:/docker-entrypoint-initdb.d:ro
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-sneakerstore}"]
+      test: ["CMD-SHELL", "gosu postgres pg_isready -q -h /var/run/postgresql -U postgres -d sneakerstore"]
       interval: 10s
       timeout: 5s
-      retries: 5
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+      start_period: 90s
+      retries: 6
+    logging: *logging
     networks:
-      - sneaker_internal
+      - db
+
+  # One-shot schema migration (Prisma CLI lives only in this image). Never started by `up`.
+  #   docker compose --profile migrate run --rm migrate
+  migrate:
+    <<: *hardening
+    image: ${MIGRATE_IMAGE:?MIGRATE_IMAGE is required (digest-pinned)}
+    profiles: ["migrate"]
+    restart: "no"
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.60
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url_owner
+    secrets:
+      - database_url_owner
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+    networks:
+      - db
 
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_REPO:?IMAGE_REPO is required}-backend:${APP_TAG:-latest}
-    container_name: sneakerstore-backend
+    <<: *hardening
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required (digest-pinned)}
+    init: true
     restart: unless-stopped
-    mem_limit: 350m
-    memswap_limit: 512m
-    cpus: 0.50
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.75
+    cpu_shares: 1024
+    pids_limit: 128
+    oom_score_adj: 250
+    stop_grace_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      PORT: 4000
-      TRUST_SHOP_PROXY: "true"
+      PORT: "4000"
       HOST: 0.0.0.0
-      APP_VERSION: ${APP_TAG:-latest}
-      NODE_OPTIONS: "--max-old-space-size=256"
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sneakerstore}?schema=public&connection_limit=15&pool_timeout=10
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
-      CORS_ORIGINS: ${CORS_ORIGINS:-${NEXT_PUBLIC_APP_URL}}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
-      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
-      API_RATE_LIMIT: ${API_RATE_LIMIT:-240}
-      SIMULATE_UNHEALTHY: ${SIMULATE_UNHEALTHY:-false}
+      APP_VERSION: ${APP_VERSION:?APP_VERSION is required}
+      TRUST_SHOP_PROXY: "true"
+      NODE_OPTIONS: "--max-old-space-size=144"
+      # P4 used 1 thread: Argon2, sharp and fs then queue behind each other (recovery/upload timeouts).
+      # 4 is the libuv default; CPU stays bounded by the cgroup, RAM by mem_limit and the upload gate.
+      UV_THREADPOOL_SIZE: "4"
+      MALLOC_ARENA_MAX: "2"
+      # Pin glibc's mmap threshold (disables its dynamic growth up to 32 MiB). Without it the ~48 MiB pixel
+      # buffers of a 16 MP upload stay in the heap after free: measured RSS 102 -> 198 MiB and an OOM kill
+      # at 256 MiB; with it RSS falls back to ~70-98 MiB after each image (P5/raw/exp-sharp-mem.log).
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      VIPS_CONCURRENCY: "1"
+      HTTP_COMPRESSION: "off"
+      STOREFRONT_CACHE_TTL_MS: "5000"
+      ADMISSION_MAX_INFLIGHT: "16"
+      ADMISSION_MAX_QUEUE: "64"
+      ADMISSION_QUEUE_TIMEOUT_MS: "4000"
+      UPLOAD_MAX_CONCURRENCY: "1"
+      UPLOAD_MAX_QUEUE: "4"
       UPLOAD_DIR: /app/uploads
+      DATABASE_URL_FILE: /run/secrets/database_url_app
+      AUTH_SECRET_FILE: /run/secrets/auth_secret
+      SMTP_PASS_FILE: /run/secrets/smtp_pass
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      COOKIE_SECURE: "true"
+      RATE_LIMIT_ENABLED: "true"
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-240}
+      SIMULATE_UNHEALTHY: "false"
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
-    ports:
-      - "127.0.0.1:4000:4000"
+    secrets:
+      - database_url_app
+      - auth_secret
+      - smtp_pass
     volumes:
-      - /var/www/sneakerstore/uploads:/app/uploads
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4000/api/health/live || exit 1"]
-      interval: 15s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+      - uploads:/app/uploads
+    logging: *logging
     networks:
-      - sneaker_internal
+      - db
+      - app
+      - smtp_egress
 
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_REPO:?IMAGE_REPO is required}-frontend:${APP_TAG:-latest}
-    container_name: sneakerstore-frontend
+    <<: *hardening
+    image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required (digest-pinned)}
+    init: true
     restart: unless-stopped
-    mem_limit: 450m
-    memswap_limit: 650m
-    cpus: 0.50
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.75
+    cpu_shares: 1024
+    pids_limit: 128
+    oom_score_adj: 300
+    stop_grace_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /app/.next/cache:size=16m,uid=1000,gid=1000
     environment:
       NODE_ENV: production
-      PORT: 3000
-      TRUST_SHOP_PROXY: "true"
+      PORT: "3000"
       HOSTNAME: 0.0.0.0
-      APP_VERSION: ${APP_TAG:-latest}
-      NODE_OPTIONS: "--max-old-space-size=320"
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+      APP_VERSION: ${APP_VERSION:?APP_VERSION is required}
+      TRUST_SHOP_PROXY: "true"
+      NODE_OPTIONS: "--max-old-space-size=128"
+      MALLOC_ARENA_MAX: "2"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
       BACKEND_INTERNAL_URL: http://backend:4000
-      BACKEND_FETCH_TIMEOUT_MS: 4500
+      BACKEND_FETCH_TIMEOUT_MS: "4500"
+    depends_on:
+      backend:
+        condition: service_started
+    logging: *logging
+    networks:
+      - app
+
+  # Prepares the shared socket directory for the non-root gateway and connector (uid/gid 101, 0770).
+  gateway-init:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    user: "0:0"
+    cap_add: [CHOWN, FOWNER]
+    restart: "no"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-c", "chown 101:101 /run/gw && chmod 0770 /run/gw"]
+    volumes:
+      - gw_sock:/run/gw
+    logging: *logging
+
+  gateway:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    restart: unless-stopped
+    mem_limit: 48m
+    memswap_limit: 48m
+    cpus: 0.40
+    cpu_shares: 2048
+    pids_limit: 32
+    oom_score_adj: 100
+    ulimits:
+      nofile: { soft: 8192, hard: 8192 }
+    read_only: true
+    tmpfs:
+      - /tmp:size=4m,uid=101,gid=101
+    # nginx always creates its Unix socket as 0666; access control is the directory /run/gw (0770,
+    # uid/gid 101, set by gateway-init) and the volume being mounted only here and in cloudflared.
+    # A socket left by a crash or power loss would make bind() fail on restart, so remove it first
+    # (uid 101 owns the directory; gateway-init does not re-run on a plain container restart).
+    entrypoint: ["/bin/sh", "-c", "rm -f /run/gw/gw.sock; umask 0007 && exec nginx -g 'daemon off;'"]
+    depends_on:
+      gateway-init:
+        condition: service_completed_successfully
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_started
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/shop:/etc/nginx/shop:ro
+      - uploads:/srv/uploads:ro
+      - acme_webroot:/srv/acme:ro
+      - gw_sock:/run/gw
+      - gw_cache:/var/cache/nginx
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${GATEWAY_LOOPBACK_PORT:-8188}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/frontend-health || exit 1"]
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s
       timeout: 5s
-      start_period: 20s
+      start_period: 10s
       retries: 3
     logging:
-      driver: "json-file"
+      driver: local
       options:
-        max-size: "10m"
+        max-size: "8m"
         max-file: "3"
     networks:
-      - sneaker_internal
+      - app
+      - ops
+
+  # SneakerStore's OWN Cloudflare Tunnel (separate from lab5-vps). Enabled with COMPOSE_PROFILES=tunnel.
+  cloudflared:
+    <<: *hardening
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    profiles: ["tunnel"]
+    user: "65532:101"
+    restart: unless-stopped
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.40
+    cpu_shares: 2048
+    pids_limit: 64
+    oom_score_adj: 100
+    read_only: true
+    command: ["tunnel", "--no-autoupdate", "--config", "/etc/cloudflared/config.yml", "run"]
+    secrets:
+      - source: cloudflared_credentials
+        target: cloudflared_credentials.json
+    volumes:
+      - ./infra/cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - gw_sock:/run/gw
+    depends_on:
+      gateway:
+        condition: service_healthy
+    logging: *logging
+    networks:
+      - tunnel_egress
+
+  # Optional origin certificate from Let's Encrypt (HTTP-01 through the tunnel). Profile "tls".
+  #   docker compose --profile tls run --rm certbot certonly ...   (see deployment guide)
+  certbot:
+    image: certbot/certbot:v5.11.0@sha256:4f127fb6dd85678252f90895a50ff724508d0623f159c8c846fb4203a012b430
+    profiles: ["tls"]
+    restart: "no"
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.40
+    cgroup_parent: ${SHOP_CGROUP_PARENT:-sneakerstore.slice}
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - acme_webroot:/srv/acme
+      - letsencrypt:/etc/letsencrypt
+    logging: *logging
+    networks:
+      - tunnel_egress
 
 volumes:
-  sneakerstore_pgdata:
+  pgdata:
+  uploads:
+  gw_sock:
+  gw_cache:
+  acme_webroot:
+  letsencrypt:
 
 networks:
-  sneaker_internal:
-    driver: bridge
+  db:
+    internal: true
+  app:
+    internal: true
+  ops: {}
+  smtp_egress: {}
+  tunnel_egress: {}
+
+secrets:
+  pg_superuser_password:
+    file: ${SECRETS_DIR:?SECRETS_DIR is required}/pg_superuser_password
+  pg_app_password:
+    file: ${SECRETS_DIR}/pg_app_password
+  pg_owner_password:
+    file: ${SECRETS_DIR}/pg_owner_password
+  database_url_app:
+    file: ${SECRETS_DIR}/database_url_app
+  database_url_owner:
+    file: ${SECRETS_DIR}/database_url_owner
+  auth_secret:
+    file: ${SECRETS_DIR}/auth_secret
+  smtp_pass:
+    file: ${SECRETS_DIR}/smtp_pass
+  cloudflared_credentials:
+    file: ${SECRETS_DIR}/cloudflared_credentials.json
