@@ -8,6 +8,8 @@
 
 ## 1. Gửi gì vào ChatGPT Web?
 
+**Nếu cần hiểu thay đổi, chạy thử hoặc làm việc độc lập**, gửi trước [hướng dẫn cấu hình và kiến trúc](ENV_KIEN_TRUC_VA_CHAY_THU.md) và dùng một trong hai prompt cuối tài liệu. Khi bắt đầu hướng dẫn triển khai đầy đủ, dùng các file sau.
+
 1. Mở cuộc trò chuyện mới. Đính kèm bốn file `BAN_GIAO_SNEAKERSTORE.md`, `HUONG_DAN_VPS_BAO_MAT_2_3.md`, `PHAN_1_CONG_VIEC_CAN_SUA.md` và `DANH_MUC_FILE_VA_CHUC_NANG.md`. Dán nội dung [PROMPT_CHATGPT_WEB_2_3.txt](PROMPT_CHATGPT_WEB_2_3.txt) vào ô chat. Gói `docs/SneakerStore_ChatGPT_Web_2_3.zip` trên máy đã gom tài liệu và mã liên quan. Nếu giao diện không đọc được ZIP, giải nén rồi chọn bốn file trên. Gói này là ảnh chụp tại thời điểm bàn giao, không tự cập nhật theo Git. Một số giá trị thử trong workflow đã được che. Dùng mã trong Git để triển khai.
 2. Ở lượt khảo sát, chỉ gửi phiên bản Ubuntu, CPU/RAM/đĩa còn trống, cổng SSH nhận thật, tên tiến trình giữ cổng, trạng thái firewall và việc có console cứu hộ hay không. Chỉ cần nói đích SSH có trùng IP Tailscale hay không. Che địa chỉ IP, tên thiết bị, email, token, cookie và dữ liệu cá nhân.
 3. Ở lượt cần đối chiếu, gửi đúng file theo bảng. Nếu phần 1 hoặc 4 vừa sửa mã, gửi bản mới từ commit thực tế. Không tải cả repo.
