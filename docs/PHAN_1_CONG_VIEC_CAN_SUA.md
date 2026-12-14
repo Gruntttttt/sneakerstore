@@ -1,145 +1,134 @@
-# SneakerStore · Phiếu công việc cho thành viên 1
+# SneakerStore · Bàn giao website cho phần 2 và 3
 
-**Phụ trách** frontend Next.js, backend Express, Prisma và chức năng bán hàng.
-**Đầu ra** một commit chạy được trên database mới, có cách tạo quản trị viên, nhập sản phẩm và kiểm tra trọn luồng mua hàng.
-**Website khi triển khai** https://sneakerstore.duonghieuduc.id.vn
+**Ngày 14/12/2026** · Nhánh `feat/cloud-architecture` · Website dự kiến `https://sneakerstore.duonghieuduc.id.vn` · Cổng SSH ngoài 8686.
 
-Bản rà soát dựa trên nhánh `feat/cloud-architecture`, commit nền `bb69f4528665`. Các ô dưới đây là việc cần xác nhận. Chỉ đánh dấu sau khi đã sửa hoặc kiểm thử thành công.
+**Đọc từ đây.** File này thay cho phiếu yêu cầu sửa ban đầu. Phần ứng dụng đã được chỉnh trong Git cục bộ. Các kết quả dưới đây không chứng minh VPS đã triển khai. Không thay đổi website gốc `duonghieuduc.id.vn`, các subdomain bài lab hay Tailscale.
 
-## 1. Làm theo thứ tự nào?
+## 1. Bạn làm gì ngay trong lúc chờ các thành viên?
 
-| Thứ tự | Người thực hiện | Điều kiện chuyển bước |
+| Mốc | Việc bạn thực hiện | Điều kiện qua bước |
 |---|---|---|
-| 1 | Bạn và phần 4 chốt nhánh, commit nền và database kiểm thử riêng. Phần 2–3 có thể khảo sát VPS song song | Đúng bản có `frontend/`, `backend/`, `infra/` và `docker-compose.prod.yml` |
-| 2 | Bạn xử lý các mục A–D bên dưới. Chốt phạm vi gửi email ở mục E | Có cách khởi tạo dữ liệu an toàn và kết quả kiểm tra ứng dụng |
-| 3 | Bạn chạy kiểm thử local, sửa lỗi, push nhánh và gửi SHA cho phần 2–3 và 4 | Gửi đủ thông tin ở mục 5. Chưa cần quyền SSH hoặc mật khẩu DB thật |
-| 4 | Phần 4 build hai image từ cùng SHA. Bạn phối hợp xác nhận lệnh tạo admin chạy được trong image backend | Phần 4 giao tag và kết quả CI cho phần 2–3 |
-| 5 | Phần 2–3 tạo env trên VPS, triển khai, chạy migration và thủ tục tạo admin. Bạn hướng dẫn nhập sản phẩm | Shop có HTTPS, API và database hoạt động, có sản phẩm còn hàng |
-| 6 | Bạn cùng phần 2–3 kiểm tra lại trên HTTPS | Gửi kết quả, mã đơn thử, tồn kho trước và sau, lỗi còn mở |
+| Ngay bây giờ | Dùng bước 1 của [hướng dẫn thực hành](HUONG_DAN_VPS_BAO_MAT_2_3.md) để khảo sát Ubuntu từ phiên root. Ghi lại CPU, RAM, đĩa, swap, cổng SSH thực nhận, ssh.socket, firewall, Docker, Tailscale Serve/Funnel, proxy giữ 80/443 và các cổng 3000/4000 | Có console cứu hộ, biết đường SSH là mạng công khai hay Tailscale, không có xung đột chưa xử lý |
+| Ngay bây giờ | Xem Cloudflare zone `duonghieuduc.id.vn`, kiểm tra record `sneakerstore`, wildcard, chứng chỉ và các rule toàn zone. Lưu tình trạng website gốc và từng lab | Chưa sửa record khi có trùng tên. Chỉ dùng hostname shop đã chốt |
+| Sau khảo sát | Thực hiện bước 2–3. Giữ nguyên phiên root, tạo user sudo cá nhân, thử key từ phiên mới qua 8686. Rà các tác vụ cũ cần root. Sao lưu cấu hình SSH và kiểm tra sshd trước reload. Kiểm tra UFW, firewall nhà cung cấp và Fail2ban theo cổng máy thực nhận | Đăng nhập mới và sudo thành công. Không tự khóa root trước khi đủ điều kiện. Không chạy `setup-vps.sh` trên máy dùng chung |
+| Song song với phần 4 | Kiểm kê Docker, dung lượng, tên container, vị trí uploads, quyền tài khoản deploy. Nhờ phần 4 gửi public key riêng và xác nhận runner có đường vào máy. Không dùng host web proxied làm host SSH | Đã xác thực host key qua console. Phần 4 chưa cho deploy vào VPS tự động |
+| Khi nhận image | Đối chiếu SHA, hai package cùng tag, xác nhận quyền pull. Nhờ phần 6 xác nhận sao lưu DB và ảnh trước khi cập nhật dữ liệu cũ. Tạo hoặc kiểm tra `/opt/sneakerstore/.env.prod` quyền 600. Chạy bước 4–5 | DB healthy, migration thành công, frontend và backend chạy nội bộ, sức khỏe DB báo up |
+| Phối hợp phần 1 | Tạo admin bằng lệnh mục 2. Cấp chứng chỉ và cấu hình virtual host riêng, kiểm tra origin, sau đó mới mở bản ghi A tên sneakerstore qua Cloudflare. Đăng nhập trên HTTPS để nhập sản phẩm đầu tiên | Website và ảnh hoạt động, thử mua hàng và hủy đơn, kiểm tra lại lab |
+| Nghiệm thu | Phần 4 xác nhận deploy, health và rollback trên staging. Phần 5 theo dõi. Phần 6 thử restore riêng. Phần 7 thử giới hạn 429 trên staging. Bạn kiểm tra certbot timer, gia hạn thử, Fail2ban, SSH, cổng DB và khả năng phục hồi | Lưu bằng chứng theo 14 mục trong hướng dẫn. Chỉ reboot khi đã thống nhất lịch với các lab |
 
-**Phạm vi của bạn** là mã ứng dụng, migration và quy trình khởi tạo dữ liệu. Phần 2–3 giữ `.env.prod` thật, SSH 8686, Docker trên VPS, Nginx, DNS và TLS. Phần 4 giữ GitHub Secrets, build và deploy tự động. Nếu ứng dụng cần thêm biến, báo tên, mục đích, bắt buộc hay tùy chọn, thời điểm build hay chạy. Không gửi giá trị bí mật vào nhóm.
+## 2. Từ database mới tới đơn hàng đầu tiên
 
-## 2. Những việc cần sửa trước khi công khai website
+Dùng tài khoản deploy trong `/opt/sneakerstore` khi đã có file env thật, cấu hình production đúng commit và quyền pull. Đọc bước 4–5 trong hướng dẫn VPS trước để kiểm tra xung đột cổng và quyền ghi thư mục ảnh. Chạy từng lệnh, kiểm tra kết quả rồi mới chạy lệnh tiếp. Chỉ chạy một luồng triển khai. Nếu CD đã thực hiện migration và khởi động thành công thì chuyển thẳng đến kiểm tra health và tạo admin.
 
-### A. Tách tạo admin và dữ liệu bán hàng khỏi seed demo
+```bash
+cd /opt/sneakerstore
+docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
+docker compose --env-file .env.prod -f docker-compose.prod.yml config --images
+docker compose --env-file .env.prod -f docker-compose.prod.yml pull backend frontend
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --wait postgres
+docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps backend npx prisma migrate deploy
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --wait backend frontend
+curl -fsS http://127.0.0.1:3000/frontend-health
+curl -fsS http://127.0.0.1:4000/api/health/live
+curl -fsS http://127.0.0.1:4000/api/health
+```
 
-**Đọc** `backend/prisma/seed.ts`, `backend/src/lib/auth.ts`, `backend/package.json`, `backend/tsconfig.json` và `backend/Dockerfile`.
+Dừng khi có lỗi, xem log đã che thông tin nhạy cảm và không xóa volume. Các lệnh thủ công chưa ghi `.last_good_tag`. Thống nhất với phần 4 khi xác nhận bản ổn định đầu tiên.
 
-Seed hiện tạo tài khoản demo, in mật khẩu ra log và có thao tác thay ảnh sản phẩm, tạo lại banner. Chạy migration chỉ tạo cấu trúc database. Image backend cuối cùng cài bằng `npm ci --omit=dev` nên không thể dựa vào `tsx` chỉ có ở môi trường phát triển.
+**Tạo admin lần đầu** trong terminal SSH tương tác. Chỉ người được phép quản trị thực hiện, không dùng `-T`. Nếu đã có tài khoản admin phù hợp thì bỏ qua lệnh này.
 
-- [ ] Bỏ việc in mật khẩu admin và khách hàng trong seed. Giữ dữ liệu demo cho local và CI, chặn seed demo khi chạy production.
-- [ ] Cung cấp lệnh tạo admin riêng chạy được trong image production. Một cách làm là thêm `backend/src/scripts/create-admin.ts` để TypeScript biên dịch vào `dist/scripts/` và đăng ký lệnh trong `backend/package.json`. Đây là đề xuất triển khai, repo hiện chưa có lệnh này.
-- [ ] Nhập thông tin thật qua kênh riêng, ẩn mật khẩu khi nhập. Dùng hàm `hashPassword` hiện có. Không hardcode, không ghi mật khẩu trong tham số dòng lệnh, log, ảnh hoặc commit.
-- [ ] Nếu email đã tồn tại, dừng và báo kết quả rõ ràng. Không tự nâng khách hàng thành admin hoặc đổi mật khẩu tài khoản cũ. Thử chạy lại và xác minh dữ liệu giữ nguyên.
-- [ ] Chốt cách nhập danh mục đầu tiên. Cách đơn giản là vào trang quản trị, tạo thương hiệu, danh mục rồi thêm sản phẩm có ảnh, giá, màu, size và tồn kho. Nếu viết lệnh nhập riêng, chạy lại không được ghi đè đơn hàng, khách hàng hoặc tồn kho đang bán.
-- [ ] Nếu thay đổi schema, commit cả `backend/prisma/schema.prisma` và migration mới trong `backend/prisma/migrations/`. Thử `npm run db:deploy` trên database thử **trống**. Không cần tạo migration mới nếu schema giữ nguyên.
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend npm run admin:create
+```
 
-**Bàn giao đạt khi** phần 2–3 có thể làm theo tài liệu trên một database mới, tạo được admin, đăng nhập, thêm sản phẩm và nhìn thấy sản phẩm ở cửa hàng mà không cần tài khoản demo. Gửi cú pháp chính xác đã chạy thử, thư mục chạy, cách nhập kín và kết quả mong đợi.
+Nhập họ tên, email, mật khẩu và xác nhận. Mật khẩu được ẩn. Email đã đăng ký sẽ bị từ chối, không đổi mật khẩu hoặc vai trò cũ. Không chạy `db:seed` trên VPS. Migration thành công có thể để cửa hàng trống.
 
-### B. Kiểm tra ảnh tải lên ở cả backend và giao diện
+1. Đăng nhập ở `/login` qua HTTPS. Mở `/admin/brands` để tạo thương hiệu, `/admin/categories` để tạo danh mục.
+2. Mở `/admin/products/new`. Nhập tên, mô tả, giá, thương hiệu, danh mục, ảnh JPEG/PNG/WebP tối đa 5 MiB, 16 triệu điểm ảnh và một biến thể có SKU riêng, màu, size, tồn 5. Bật trạng thái bán.
+3. Mở cửa sổ riêng tư, tạo khách, tìm sản phẩm, chọn đúng size, đặt COD số lượng 2. Xác nhận tồn còn 3, mã đơn chỉ xuất hiện một lần. Hủy đơn chờ xác nhận và đối chiếu tồn trở lại 5. Không dùng dữ liệu khách thật.
+4. Tạo đơn thử khác, dùng admin đổi trạng thái và kiểm tra lịch sử phía khách. Kiểm tra ảnh vẫn đọc được sau khi tạo lại container trong môi trường thử. Nếu lỗi, đối chiếu quyền user node ở `/app/uploads` và thư mục host `/var/www/sneakerstore/uploads`.
 
-**Đọc** `backend/src/routes/upload.ts`, `frontend/src/components/admin/product-form.tsx` và `frontend/src/app/admin/banners/page.tsx`.
+## 3. Bản đồ chức năng và file ứng dụng
 
-Backend hiện kiểm tra `file.mimetype`, nhận SVG và giới hạn 5 MiB. Hai màn hình quản trị đang cho chọn `image/*`.
+Đường dẫn backend dưới đây tính từ `backend/src/`, frontend tính từ `frontend/src/`. Danh sách file cho biết chức năng được triển khai ở đâu. Cột cuối phân biệt thử nghiệp vụ với chỉ kiểm tra trang trả HTTP.
 
-- [ ] Thống nhất nhận JPEG, PNG và WebP. Tạm bỏ SVG tải lên nếu chưa có xử lý an toàn. Cập nhật thông báo lỗi và bộ lọc chọn tệp ở cả hai màn hình.
-- [ ] Kiểm tra nội dung ảnh thật ở backend bằng thư viện đọc ảnh phù hợp. Từ chối file hỏng, sai định dạng hoặc vượt giới hạn trước khi lưu. Nếu thêm thư viện chạy production, cập nhật dependencies và lockfile.
-- [ ] Giữ quyền admin, tên file ngẫu nhiên, đường dẫn trả về `/uploads/` và biến `UPLOAD_DIR`.
-- [ ] Kiểm tra `POST /api/upload` với trường `file`. Chưa đăng nhập nhận 401, khách thường 403, admin gửi ảnh hợp lệ nhận 201 và URL xem được. File không hợp lệ không được lưu.
+| Chức năng | Backend | Frontend | Phạm vi đã thử cục bộ |
+|---|---|---|---|
+| Trang chủ, danh mục, gợi ý, lọc và chi tiết giày | `routes/storefront.ts`, `routes/products.ts` | `app/page.tsx`, `app/categories/`, `app/search/`, `app/products/`, `components/storefront/` | Trang, tìm kiếm, gợi ý, giá, ảnh và biến thể |
+| Đăng ký, đăng nhập, đăng xuất và phiên khách | `routes/auth.ts`, `lib/auth.ts`, `middlewares/auth.ts` | `app/login/`, `app/register/`, `components/providers/store-provider.tsx` | Tạo khách, đăng nhập, gộp giỏ khách, phân quyền và thu hồi phiên |
+| Khôi phục mật khẩu | `routes/auth.ts`, `lib/email.ts` | `app/forgot-password/`, `app/reset-password/` | Giả lập gửi thư, hết hạn, lỗi gửi và token một lần. Chưa gửi thư thật |
+| Tài khoản, hồ sơ, địa chỉ, đổi mật khẩu | `routes/account.ts` | `app/account/` | Trang có phiên. Chromium đã lưu địa chỉ mới. Cần thử sửa hồ sơ, đổi mật khẩu và xóa địa chỉ |
+| Giỏ, yêu thích, mã giảm giá | `routes/cart.ts`, `routes/wishlist.ts`, `routes/coupons.ts`, `lib/utils.ts` | `app/cart/`, `app/wishlist/`, `store/use-store.ts` | Thêm giỏ, vượt tồn, yêu thích, công thức giảm giá. Chưa thử hết điều kiện mã giảm giá |
+| Đặt đơn, lịch sử, hủy, hoàn kho, biên nhận | `routes/orders.ts`, `routes/admin.ts`, `routes/storefront.ts` | `app/checkout/`, `app/account/orders/`, `components/storefront/cancel-order-button.tsx` | COD, gửi trùng, hủy đồng thời, tồn kho, quyền xem biên nhận. Chưa nghiệm thu cổng thanh toán ngoài |
+| Quản trị sản phẩm, ảnh, thương hiệu, danh mục | `routes/admin.ts`, `routes/upload.ts`, `lib/validators.ts` | `app/admin/products/`, `app/admin/brands/`, `app/admin/categories/`, `components/admin/product-form.tsx` | Tạo mới, đọc, kiểm tra ảnh và quyền. Cần kiểm tra bằng tay sửa/xóa, ảnh sau deploy thật |
+| Dashboard, khách hàng, đơn hàng | `routes/admin.ts`, `lib/utils.ts` | `app/admin/`, `components/admin/` | Trang admin, khóa và mở khóa khách, chuyển trạng thái, chặn yêu cầu sai quyền |
+| Đánh giá, duyệt nhận xét, mã ưu đãi, banner và cấu hình | `routes/reviews.ts`, `routes/admin.ts` | `app/admin/reviews/`, `app/admin/coupons/`, `app/admin/banners/`, `app/admin/settings/` | Kiểm tra trang HTTP. Chưa thử hết các thao tác ghi |
+| Thông tin cửa hàng, liên hệ, chính sách, SEO | `routes/storefront.ts` | `app/about/`, `app/contact/`, các trang chính sách, `app/sitemap.ts`, `app/robots.ts` | Trang, sitemap và robots trả HTTP |
+| Kết nối dịch vụ, IP, giới hạn tần suất và health | `app.ts`, `index.ts`, `lib/rate-limit.ts`, `routes/health.ts` | `lib/api.ts`, `app/frontend-health/route.ts` | Health nội bộ, DB và thử proxy trong ứng dụng. Cần thử qua Nginx và Cloudflare thật |
 
-**Phối hợp phần 2–3** nếu ảnh tải lên thành công nhưng URL trả 404 hoặc ảnh mất sau khi tạo lại container. Backend ghi vào `/app/uploads`, Nginx đọc thư mục tương ứng trên VPS. Không sửa bằng cách cấp quyền 777.
+Xem [danh mục đầy đủ](DANH_MUC_FILE_VA_CHUC_NANG.md) để đối chiếu từng trang, phương thức API, tệp nguồn, cấu hình và nhiệm vụ của từng thành viên.
 
-### C. Thống nhất IP người dùng với phía reverse proxy
+## 4. Đã giải quyết những gì trong phiếu của người 1?
 
-**Đọc** `backend/src/lib/rate-limit.ts`, `backend/src/app.ts` và `frontend/src/lib/api.ts`.
+| Mục trong phiếu | Kết quả trên nhánh cục bộ | Việc cần xác minh sau khi triển khai |
+|---|---|---|
+| A · Khởi tạo admin | Tách khỏi seed, ẩn mật khẩu, từ chối email trùng. Thử tạo đúng một admin trên PostgreSQL mới. Chặn seed demo khi NODE_ENV là production. Giữ schema và migration hiện có | Tạo một admin hợp lệ và nhập dữ liệu cửa hàng đã được duyệt |
+| B · Ảnh | Backend kiểm MIME, chữ ký, giải mã và mã hóa lại ảnh. Đã thử lỗi quyền, ảnh hỏng và ảnh hợp lệ. Bộ chọn ảnh sản phẩm và banner thống nhất định dạng | Thử ghi từ user node vào bind mount trên Ubuntu, đọc qua Nginx, kiểm tra lại sau khi tạo lại container |
+| C · IP và giới hạn | Chuẩn hóa IP từ proxy cho API và SSR. Kiểm thử hai IP riêng, 429 và miễn giới hạn health. Nginx thử cục bộ định tuyến thành công | Kiểm tra dải Cloudflare, log và 429 qua hai nguồn thực, kiểm tra truy cập trở lại sau cửa sổ chờ |
+| D · Đặt, hủy và hoàn kho | Thử đồng thời, tồn 5 → 3 → 5, chỉ một lịch sử hủy. Chặn hủy sai trạng thái và dùng lại giỏ đã đặt. Chặn xem biên nhận của người khác | Đối chiếu cùng kịch bản qua HTTPS sau khi cập nhật image |
+| E · Quên mật khẩu | Đã tích hợp SMTP có TLS, token có hạn 60 phút, dùng một lần và thu hồi phiên cũ. Máy chủ thiếu SMTP báo chức năng chưa sẵn sàng. Đã thử bằng bộ gửi giả lập | Nếu trình diễn, bạn cấu hình nhà cung cấp mail và phần 1 xác minh hộp thư, link đúng host, hết hạn và dùng lại. Không chuyển link cho người khác |
 
-`getClientIp` đang ưu tiên các header IP trực tiếp. Nginx của shop đã được chỉnh để chuẩn hóa header khi chuyển tiếp. Next.js còn gọi thẳng `http://backend:4000` khi render phía máy chủ, nên luồng này cần kiểm tra riêng.
+**Hành vi biên nhận.** Người đăng nhập chỉ xem đơn thuộc tài khoản mình. Với khách vãng lai, trình duyệt vừa đặt giữ cookie ký cho đơn gần nhất trong 15 phút. Khi không lấy được biên nhận, trang hướng dẫn kiểm tra trước khi đặt lại. Mã đơn riêng lẻ không cấp quyền xem thông tin người nhận.
 
-- [ ] Cùng phần 2–3 xác nhận đường đi thực tế của request từ trình duyệt và từ Next.js. Chỉ lấy IP theo chuỗi proxy đã xác minh. Không ưu tiên header do client tự khai.
-- [ ] Dùng chung một cách xác định IP cho log, đăng nhập, đăng ký, đặt hàng và giới hạn API. Xác nhận hai khách có IP khác nhau không bị tính chung do IP container.
-- [ ] Kiểm tra phản hồi 429 và khả năng truy cập lại sau thời gian chờ trong môi trường thử. Giữ giới hạn hoạt động. Không dùng endpoint health để thử vì chúng được miễn giới hạn.
+**Ai quản lý biến môi trường?** Phần 1 cung cấp tên biến, ý nghĩa, code đọc biến và lệnh migration. Bạn quản lý `/opt/sneakerstore/.env.prod` ở VPS, quyền 600 và đúng owner. Phần 4 quản lý GitHub Secrets và tag image. Tên miền build và cấu hình runtime phải cùng là `https://sneakerstore.duonghieuduc.id.vn`. Compose tự tạo `DATABASE_URL` và đặt `TRUST_SHOP_PROXY=true`. Giữ 3000/4000 trên loopback và PostgreSQL trong mạng Docker. Nếu dùng mail thì cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`. Xem bảng biến, cách sinh bí mật tại bước 4 trong [hướng dẫn VPS](HUONG_DAN_VPS_BAO_MAT_2_3.md).
 
-### D. Kiểm tra hủy đơn và hoàn kho đúng một lần
+Tham khảo [Express sau reverse proxy](https://expressjs.com/en/guide/behind-proxies/), [Nodemailer SMTP](https://nodemailer.com/smtp) và [OWASP về khôi phục mật khẩu](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 
-**Đọc** `backend/src/routes/orders.ts` và `backend/src/routes/admin.ts`.
+## 5. Bằng chứng kiểm thử cục bộ ngày 14/12/2026
 
-Cả hai luồng hủy hiện đọc trạng thái trước giao dịch rồi cập nhật đơn theo ID. Cần kiểm tra nguy cơ hoàn kho lặp khi khách và admin cùng xử lý. Đây là nhận xét khi đọc mã, chưa có kết quả tái hiện trên database.
-
-- [ ] Bổ sung kiểm thử cho hủy đơn từ phía khách, phía admin và trường hợp hai thao tác trùng thời điểm trên cùng đơn thử.
-- [ ] Bảo đảm chỉ thao tác chuyển trạng thái hợp lệ mới được hoàn tồn kho, giảm số đã bán và tạo lịch sử. Có thể cập nhật kèm điều kiện trạng thái cũ trong cùng giao dịch và kiểm tra số dòng đã thay đổi.
-- [ ] Kiểm tra bằng một biến thể có tồn 5, mua 2 còn 3, hủy hợp lệ trở lại 5. Yêu cầu hủy lặp lại không được làm tồn lên 7 hoặc tạo thêm lịch sử hủy.
-
-### E. Chốt phạm vi quên mật khẩu với nhóm
-
-`backend/src/lib/email.ts` hiện trả `sent: false` kể cả khi đã khai báo SMTP. Chỉ điền biến môi trường chưa đủ để gửi thư.
-
-- [ ] Nếu nhóm trình diễn chức năng này, tích hợp bộ gửi thực, kiểm tra nhận thư, đúng link HTTPS của shop, token hết hạn và không dùng lại được. Báo phần 2–3 danh sách tên biến cần cấu hình.
-- [ ] Nếu ngoài phạm vi đồ án, ghi rõ chưa hỗ trợ và tránh hiển thị thông báo đã gửi thành công. Không dùng quên mật khẩu làm cách nhận admin đầu tiên.
-
-## 3. Những phần đã có sẵn, kiểm tra trước khi sửa
-
-| Hạng mục | Kết quả cần đạt |
+| Kiểm tra | Kết quả |
 |---|---|
-| URL công khai | Phần 4 build với `NEXT_PUBLIC_APP_URL=https://sneakerstore.duonghieuduc.id.vn`. Phần 2–3 đặt cùng URL và `CORS_ORIGINS` trên VPS. Kiểm tra metadata, sitemap và liên kết không trỏ về localhost hoặc domain gốc |
-| Frontend và API | Trình duyệt gọi `/api/...` cùng origin. SSR trong Docker dùng `BACKEND_INTERNAL_URL=http://backend:4000`. Không đưa địa chỉ nội bộ vào bundle trình duyệt |
-| Phiên và phân quyền | Đăng nhập trên HTTPS, tải lại vẫn còn phiên, đăng xuất hết phiên. Cookie phiên có Secure và HttpOnly. Khách thường không vào được API quản trị |
-| Health check | `GET /frontend-health` và `GET /api/health/live` trả 200. `GET /api/health` trả 200 với `"database":"up"` khi DB hoạt động. Giữ tên trường để phần 4 kiểm tra sau deploy |
-| Docker | Giữ Dockerfile frontend và backend nếu build đạt. Phối hợp phần 4 thử image production vì môi trường chạy local có thêm thư viện phát triển |
+| Cài phụ thuộc và tạo Prisma Client | Thành công. Sau cập nhật, `npm audit --omit=dev` ở backend báo 0 tại thời điểm kiểm tra |
+| Lint, TypeScript, build | Hai workspace build và kiểm tra kiểu đạt. Lint 0 lỗi, còn 14 cảnh báo frontend. Prisma 6 cảnh báo về vị trí cấu hình `package.json#prisma` trước khi nâng bản chính |
+| Migration | Thử DB PostgreSQL 16 tách riêng và PostgreSQL 17 trong Docker. Lần chạy lại trên Docker không còn migration chờ. Không thay đổi schema |
+| Vitest | 16/16 đạt, gồm test ghi dữ liệu cách ly. Chỉ bật `ALLOW_STORE_TEST_WRITES=true` cho DB thử riêng trong CI hoặc local, tuyệt đối không đặt trên VPS thật |
+| `scripts/qa-e2e.mjs` | 56/56 kiểm tra HTTP đạt trên Next standalone và API thật cục bộ, gồm cả trang quản trị. Script có tạo dữ liệu, chỉ chạy với seed demo trên DB thử |
+| Chromium | Đăng ký, lưu địa chỉ, danh sách, chi tiết, thêm giỏ, đặt hàng, đọc biên nhận. Mở biên nhận ở phiên khác không thấy địa chỉ hay thông báo thành công |
+| Docker Linux | Build hai image Node 24, chạy API, DB, frontend trên mạng thử riêng. Health đạt, DB up, trang chủ 200. Đã chạy CLI tương tác tạo admin trong container và kiểm tra quyền ghi thư mục ảnh bên trong image |
+| Nginx cục bộ | `nginx -t` đạt với chứng chỉ thử. Cảnh báo cú pháp cũ `listen ... http2` trên image stable. Khi thử luồng HTTP đã thay địa chỉ upstream loopback bằng tên container trong bản sao tạm. HTTP 301 về HTTPS, trang chủ, sản phẩm, trang xác nhận, API, health và đường dẫn ảnh thử trả 200 |
 
-Khi sửa Next.js, đọc `frontend/AGENTS.md` và hướng dẫn tương ứng trong `frontend/node_modules/next/dist/docs/` sau khi cài dependencies.
+**Giới hạn nghiệm thu.** Đây là bằng chứng chạy trên máy phát triển. Chưa kết nối VPS, phát hành image qua GitHub Actions, kiểm tra firewall, DNS, chứng chỉ thật, SMTP thật, giới hạn tài nguyên VPS, khôi phục hoặc tải đồng thời trên hạ tầng thật. Các chức năng chỉ thử HTTP còn cần người 1 kiểm tra thao tác ghi và hiển thị, nhất là chỉnh sửa/xóa sản phẩm, đánh giá, banner, ưu đãi và cấu hình. Không có bằng chứng thanh toán trực tuyến qua nhà cung cấp ngoài. Đơn COD đã thử.
 
-## 4. Kiểm thử trước khi gửi commit
+## 6. Lịch sử thay đổi theo nhóm file
 
-Từ thư mục gốc repo, dùng Node.js 24 và PostgreSQL dành riêng cho local hoặc CI. Xác nhận `DATABASE_URL` không trỏ tới VPS hoặc dữ liệu dùng chung. Tách database kiểm tra khởi tạo production ở mục A khỏi database demo phục vụ bộ test.
+Các mã dưới đây là commit cục bộ. Tệp được gom theo chức năng để những thay đổi phụ thuộc nhau đi cùng nhau. Dùng lệnh cuối mục để xem từng dòng trước và sau.
 
-### Chạy trên Windows PowerShell
-
-Trên máy mới có Docker Desktop đang chạy, có thể dùng lệnh sau để chuẩn bị môi trường local và dữ liệu demo. Bỏ qua nếu đã có môi trường kiểm thử phù hợp.
-
-```powershell
-npm.cmd run setup:local
-```
-
-Chạy từng lệnh, dừng ở lỗi đầu tiên, sửa rồi chạy lại.
-
-```powershell
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd test
-npm.cmd run build
-```
-
-`backend/src/__tests__/core.test.ts` hiện yêu cầu ít nhất 20 sản phẩm chưa xóa, hơn 50 biến thể và ít nhất 2 sản phẩm có toàn bộ biến thể hết hàng trong DB test. Đây là điều kiện dữ liệu kiểm thử, không phải số lượng sản phẩm bắt buộc của shop thật.
-
-### Kiểm thử thủ công
-
-| Đánh dấu | Thao tác | Kết quả cần ghi nhận |
+| Commit | Tệp hoặc nhóm tệp | Nội dung |
 |---|---|---|
-| ☐ | Đăng ký, đăng nhập, đăng xuất | Đúng tài khoản, phiên hoạt động và bị thu hồi |
-| ☐ | Tìm kiếm, xem chi tiết và chọn size, màu | Ảnh, giá và số lượng đúng với biến thể đã chọn |
-| ☐ | Thêm giỏ, đổi số lượng, đặt hàng COD | Tổng tiền đúng, tạo một đơn và trừ đúng số lượng |
-| ☐ | Đặt vượt tồn kho | Bị từ chối, không tạo đơn lỗi, tồn kho không âm |
-| ☐ | Admin xác nhận đơn và cập nhật trạng thái | Khách thấy trạng thái mới, lịch sử đúng, không trừ kho lần hai |
-| ☐ | Hủy đơn đủ điều kiện và kiểm tra yêu cầu trùng | Hoàn kho đúng một lần theo mục D |
-| ☐ | Admin tạo danh mục, thương hiệu, sản phẩm và tải ảnh | Sản phẩm xuất hiện ngoài cửa hàng, ảnh và tồn kho đúng |
-| ☐ | Khóa và mở khóa tài khoản khách | Quyền truy cập thay đổi đúng, khách không có quyền admin |
-| ☐ | Sau triển khai, thử lại mua hàng và ảnh trên HTTPS | Ghi mã đơn thử, thời điểm và tồn trước/sau. Phối hợp phần 2–3 xác nhận ảnh còn sau khi tạo lại container |
+| `9e92302` | `.github/workflows/ci-cd.yml`, `infra/fail2ban/jail.local`, `infra/nginx/sneakerstore.conf`, `infra/scripts/setup-vps.sh`, khai báo biến production | Đồng bộ SSH 8686, cô lập hostname shop |
+| `fa3db12` | `README.md` và năm tài liệu ban đầu trong `docs/` | Lưu phiếu phần 1 trước khi sửa và kế hoạch VPS ban đầu |
+| `c8ea6eb` | `backend/package.json`, lockfile, `prisma/seed.ts`, `src/lib/create-admin.ts`, `src/scripts/create-admin.ts` trong backend | CLI tạo quản trị và khóa seed production, bổ sung thư viện |
+| `4420d82` | `backend/src/routes/upload.ts`, `frontend/src/components/admin/product-form.tsx`, `frontend/src/app/admin/banners/page.tsx` | Kiểm tra ảnh server và bộ chọn ảnh trên giao diện |
+| `57688be` | `docker-compose.prod.yml`, `backend/src/app.ts`, `backend/src/lib/rate-limit.ts`, `frontend/src/lib/api.ts` | Chuẩn hóa IP qua proxy và SSR |
+| `e4a8786` | `backend/src/routes/orders.ts`, `admin.ts` cùng thư mục, `backend/src/__tests__/store.test.ts`, workflow CI | Bảo vệ đặt và hoàn kho đồng thời, thêm kiểm thử tích hợp |
+| `417e72b` | `backend/src/lib/email.ts`, `backend/src/routes/auth.ts`, `backend/src/__tests__/recovery.test.ts`, hai trang forgot-password và reset-password | Gửi mail, đổi mật khẩu, kiểm tra token |
+| `17e3c01` | `.gitignore`, `frontend/.dockerignore`, `frontend/eslint.config.mjs`, các file sinh tự động dưới `frontend/frontend/.next/` | Bỏ theo dõi kết quả build lồng nhau |
+| `cf88870` | `backend/src/lib/auth.ts`, routes orders và storefront, store.test.ts, `frontend/src/app/checkout/success/page.tsx` | Giới hạn truy cập biên nhận theo người mua |
+| `734eeb2` | `backend/package.json`, lockfile và `backend/Dockerfile` | Khóa bản vá phụ thuộc Prisma, hạn chế thư mục ghi trong image |
+| `6c5c0ee` | `backend/src/__tests__/proxy.test.ts` | Kiểm tra hai IP, 429, health |
+| `38eb6c7` | `frontend/src/app/checkout/success/page.tsx` | Chỉ báo thành công khi đọc được đơn hợp lệ |
 
-## 5. Mẫu bàn giao cho phần 2–3 và phần 4
+**Xem lại trong PowerShell** tại thư mục gốc. Lệnh đầu trả mã chính xác của bản đang kiểm tra, kể cả khi đã có thêm commit tài liệu. Nếu nhóm đổi nhánh hoặc merge, đối chiếu lại SHA mà phần 4 dùng build.
 
-Sao chép khối dưới vào nhóm, điền kết quả thực tế. Mục chưa làm ghi rõ **chưa kiểm thử** hoặc **đang chờ**. Không gửi mật khẩu, cookie, token, file env thật hoặc thông tin khách hàng.
-
-```text
-BÀN GIAO PHẦN 1 — SNEAKERSTORE
-- Nhánh, link PR và SHA đã push
-- Kết quả lint / typecheck / test / build và link log đã che bí mật
-- Migration mới và kết quả thử trên DB trống
-- Lệnh tạo admin đã thử trong image backend, cách nhập kín và kết quả khi chạy lại
-- Cách tạo danh mục, thương hiệu, sản phẩm, size, màu và tồn kho đầu tiên
-- Tên biến mới hoặc thay đổi, service sử dụng, bắt buộc hay tùy chọn, lúc build hay lúc chạy
-- Kết quả kiểm tra upload, phân quyền, IP, mua hàng, hủy đơn và tồn kho
-- Phạm vi gửi email, lỗi còn mở và người phụ trách
-- Thời điểm sẵn sàng phối hợp test lại trên HTTPS
+```powershell
+git rev-parse HEAD
+git status -sb
+git log --reverse --oneline bb69f45..HEAD
+git log --reverse --name-status --format="%h %s" bb69f45..HEAD
+git show --stat e4a8786
+git show e4a8786 -- backend/src/routes/orders.ts
+git log -p bb69f45..HEAD -- frontend/src/app/checkout/success/page.tsx
+git show fa3db12:docs/PHAN_1_CONG_VIEC_CAN_SUA.md
 ```
 
-**Điểm bàn giao.** Gửi SHA và kết quả local khi sẵn sàng để phần 4 build. Sau khi có image, bổ sung kết quả chạy lệnh admin và migration trên DB thử cho phần 2–3. Sau khi có HTTPS, hoàn tất kiểm tra cuối cùng cùng người triển khai. Không cần chờ cả ba mốc mới thông báo tiến độ.
+**Bàn giao tiếp** bằng [kế hoạch giữa các thành viên](BAN_GIAO_SNEAKERSTORE.md). Để ChatGPT Web theo sát cấu hình, đính kèm bốn tài liệu Markdown được chỉ rõ ở mục 1 trong kế hoạch và dán [prompt](PROMPT_CHATGPT_WEB_2_3.txt). Chưa có xác nhận push, tag GHCR hay deploy thành công.

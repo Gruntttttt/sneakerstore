@@ -4,14 +4,14 @@
 
 **Giữ nguyên `duonghieuduc.id.vn`, www và các site khác.** Bạn xác nhận tên miền gốc đang sử dụng. Lần truy cập công khai nhận HTTP 403, chưa xác định nội dung hoặc proxy. Chưa xác minh subdomain mới có bản ghi trước đó hay chưa. Bắt đầu với [lịch bàn giao và danh sách file gửi ChatGPT](BAN_GIAO_SNEAKERSTORE.md).
 
-**Kết luận ngày 13/12/2026.** Có thể khảo sát và chuẩn bị triển khai. **Chưa sẵn sàng chạy tự động trên VPS này.** Không chạy `infra/scripts/setup-vps.sh`. Không xóa site mặc định, tắt Tailscale, đổi cổng SSH, bật UFW hay khóa root ngay. Dùng [prompt đã cập nhật](PROMPT_CHATGPT_WEB_2_3.txt) cùng tài liệu này.
+**Kết luận ngày 14/12/2026.** Có thể khảo sát và chuẩn bị triển khai. **Chưa sẵn sàng chạy tự động trên VPS này.** Không chạy `infra/scripts/setup-vps.sh`. Không xóa site mặc định, tắt Tailscale, đổi cổng SSH, bật UFW hay khóa root ngay. Dùng [prompt đã cập nhật](PROMPT_CHATGPT_WEB_2_3.txt) cùng tài liệu này.
 
 ## 1. Cái gì đã kiểm tra, cái gì còn thiếu?
 
 | Hạng mục | Bằng chứng | Quyết định |
 |---|---|---|
-| Mã nguồn | Remote `Gruntttttt/sneakerstore`, nhánh tại máy `feat/cloud-architecture`, SHA ngắn `bb69f4528665` trước các sửa đổi đang chờ commit. Bản `origin/main` lưu tại máy là `7297e8c` và thiếu bộ infra này | GitHub yêu cầu đăng nhập. Chưa xác minh HEAD trực tuyến, tình trạng merge, workflow, package hay secrets |
-| Docker Compose | `docker compose config --quiet` với bộ giá trị kiểm tra chạy thành công, mã thoát 0. Đã kiểm tra cấu hình sau khi Compose phân giải | Có ba dịch vụ, healthcheck và `unless-stopped`. Chưa chạy image, migration, build hoặc test thực tế |
+| Mã nguồn | Remote `Gruntttttt/sneakerstore`, nhánh tại máy `feat/cloud-architecture`, SHA ngắn `bb69f4528665` là bản nền trước khi sửa. Dùng `git log -1 --oneline` để lấy commit mới nhất. Bản `origin/main` lưu tại máy là `7297e8c` và thiếu bộ infra này | GitHub yêu cầu đăng nhập. Chưa xác minh HEAD trực tuyến, tình trạng merge, workflow, package hay secrets |
+| Docker Compose | `docker compose config --quiet` với bộ giá trị kiểm tra chạy thành công, mã thoát 0. Đã kiểm tra cấu hình sau khi Compose phân giải | Có ba dịch vụ, healthcheck và `unless-stopped`. Xem [kết quả thử cục bộ](PHAN_1_CONG_VIEC_CAN_SUA.md). Chưa nghiệm thu trên VPS |
 | SSH | UFW trong `setup-vps.sh` đã dùng 8686. Script kiểm tra phiên sudo, listener, dấu hiệu Tailscale và máy chủ web | Chỉ dành cho máy riêng. Trên VPS này làm thủ công theo bước 1–3 |
 | Fail2ban | Jail sshd đã dùng 8686 và journal. Hai jail HTTP tắt trong cấu hình dự án | Xác minh cổng nội bộ và tạo file riêng cho sshd. Không ghi đè jail của các lab |
 | GitHub Actions | SSH và SCP dùng chung `VPS_PORT` mặc định 8686. Cổng khác bị từ chối khi có cấu hình deploy | Phần 4 đặt `VPS_PORT=8686` và `NEXT_PUBLIC_APP_URL=https://sneakerstore.duonghieuduc.id.vn`. Kiểm tra cả biến cũ đã lưu |
@@ -299,10 +299,10 @@ Từ đây bước 4 và 5 dùng shell của user triển khai. Chạy `id -un`,
 | `DATABASE_URL` | Compose tự ghép trỏ `postgres:5432`. Không cần ghi thêm ở .env.prod | Phần 1 và bạn |
 | `NEXT_PUBLIC_APP_URL` và `CORS_ORIGINS` | Cùng `https://sneakerstore.duonghieuduc.id.vn`, không thêm www hoặc origin các bài lab. Chỉ dùng subdomain đã chọn | Bạn và phần 4 |
 | `COOKIE_SECURE` | `true` khi truy cập qua HTTPS | Bạn |
-| `AUTH_SECRET` | Sinh riêng, khác mật khẩu DB. Compose bắt buộc, session trong mã hiện dùng token ngẫu nhiên được hash trong DB | Bạn |
+| `AUTH_SECRET` | Sinh riêng, khác mật khẩu DB. Compose bắt buộc. Dùng ký cookie biên nhận khách, session đăng nhập dùng token ngẫu nhiên được hash trong DB | Bạn |
 | `RATE_LIMIT_ENABLED`, `API_RATE_LIMIT` | `true` và `240` | Bạn và phần 7 |
 | `SIMULATE_UNHEALTHY` | `false` khi vận hành | Bạn và phần 4 |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Có thể bỏ khi chưa có dịch vụ gửi thư. Backend hiện chưa gắn bộ gửi thật | Phần 1 cung cấp yêu cầu, bạn lưu bí mật nếu được dùng |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Có thể bỏ khi chưa có dịch vụ gửi thư. Đã tích hợp Nodemailer. Nếu dùng, điền đủ biến và thử nhận thư thật | Phần 1 cung cấp yêu cầu, bạn lưu bí mật nếu được dùng |
 | `BACKEND_INTERNAL_URL`, `UPLOAD_DIR`, `PORT` | Compose production đã thiết lập theo service. Không điền cổng SSH vào các biến này | Đã có trong repo |
 
 **Nếu VPS đã có file hoặc DB, không tạo lại bí mật.** Kiểm tra người sở hữu và tên biến, không in giá trị.
@@ -386,7 +386,7 @@ curl -fsS 'http://127.0.0.1:4000/api/products?limit=1'
 
 - Chờ cả ba container khỏe. Hai endpoint đầu trả `status=ok`, endpoint thứ ba cần `database=up`. HTTP 200 và SELECT 1 chưa chứng minh có đủ bảng, sản phẩm hoặc tài khoản. Kiểm tra API sản phẩm và đặt một đơn thử với dữ liệu giả.
 - Script gọi `prisma migrate deploy` và ghi `.last_good_tag` sau khi kiểm tra thành công. Lần đầu không có tag tốt trước đó. Đổi image không hoàn tác thay đổi cấu trúc DB. Khi lỗi, dừng và cùng phần 4 kiểm tra log đã lọc. Không chạy `down -v` hoặc reset DB.
-- **DB mới có thể trống.** `backend/prisma/seed.ts` có mật khẩu mẫu, in mật khẩu admin ra log và thay đổi dữ liệu. Image production bỏ dev dependency `tsx`. Yêu cầu phần 1 chuẩn bị thao tác tạo admin an toàn, sau đó thêm sản phẩm qua trang quản trị. `backend/src/lib/email.ts` chưa có bộ gửi mail thật nên không phụ thuộc vào quên mật khẩu để nhận quyền admin.
+- **DB mới có thể trống.** Sau migration và khi backend chạy, dùng `docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend npm run admin:create` trong SSH tương tác. Thêm thương hiệu, danh mục và sản phẩm qua trang quản trị HTTPS. Không chạy seed demo trên VPS.
 
 ### Bước 6 · Cloudflare và TLS cho sneakerstore.duonghieuduc.id.vn
 
@@ -445,7 +445,7 @@ proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header CF-Connecting-IP "";
 ```
 
-Hàm `getClientIp` hiện lấy CF header rồi mới lấy phần tử đầu của X-Forwarded-For. Vì vậy cần ghi đè chuỗi IP đầu vào thay vì nối tiếp. Phối hợp phần 1 chuyển sang IP đã được proxy tin cậy xác thực theo [Express behind proxies](https://expressjs.com/en/guide/behind-proxies.html). Luồng SSR gọi thẳng `backend:4000` trong `frontend/src/lib/api.ts` chỉ chuyển cookie, nên nhiều khách có thể cùng bị tính vào IP container. So sánh log của hai khách thử và xử lý riêng luồng SSR nếu cần.
+Compose production đặt `TRUST_SHOP_PROXY=true` cho frontend và backend. Express tin peer loopback và mạng riêng, dùng `req.ip` với một địa chỉ đã chuẩn hóa. Next.js chuyển giá trị X-Real-IP do Nginx ghi đè sang X-Forwarded-For khi SSR. Giữ hai cổng 3000/4000 trên loopback và kiểm tra hai khách từ hai IP. [Express sau proxy](https://expressjs.com/en/guide/behind-proxies/).
 
 Trên máy mới chỉ tạo symlink nếu chưa có. Nếu cùng tên đang tồn tại, kiểm tra đích trước. Chỉ reload khi `nginx -t` đạt.
 

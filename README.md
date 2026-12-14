@@ -4,6 +4,8 @@
 
 > Triển khai trên VPS dùng chung qua SSH 8686 cho `sneakerstore.duonghieuduc.id.vn`. Bắt đầu với [phân công và bàn giao](docs/BAN_GIAO_SNEAKERSTORE.md), [quy trình phần 2 và 3](docs/HUONG_DAN_VPS_BAO_MAT_2_3.md) và [prompt ChatGPT Web](docs/PROMPT_CHATGPT_WEB_2_3.txt). Xem [kịch bản demo](docs/CLOUD_DEPLOYMENT_AND_DEMO.md) cho môi trường thử riêng.
 
+> Xem [kết quả kiểm thử phần 1 và các commit](docs/PHAN_1_CONG_VIEC_CAN_SUA.md) và [danh mục 36 trang, 68 thao tác API và tệp nguồn](docs/DANH_MUC_FILE_VA_CHUC_NANG.md) trước khi nhận bản triển khai.
+
 ## 1. Cấu trúc Workspace
 
 - [`backend/`](backend/) — **Express.js + TypeScript + Prisma ORM + PostgreSQL 17** (port `4000`): Toàn bộ REST API (`/api/*`), xác thực Session DB + Argon2id, chống Race Condition tồn kho bằng Prisma Transaction, upload ảnh, Health Checks (`/api/health/live`, `/api/health`) và Vitest unit/integration tests.
