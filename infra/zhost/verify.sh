@@ -17,8 +17,18 @@ OUTAGE='Backend API đang tạm ngưng|không thể kết nối tới máy chủ
 
 get() { # prints the HTTP status, or 000 if the transfer failed (never a concatenation of both)
   local code
-  code="$(curl -sS -o "${tmp}/body" -w '%{http_code}' --max-time 15 --compressed "${BASE}$1" 2>/dev/null)" || code=000
-  echo "${code}"
+  # A (fake) session cookie makes the gateway BYPASS its micro-cache: otherwise stale-on-error could
+  # keep serving the previous release's good HTML while the new one is broken.
+  code="$(curl -sS -o "${tmp}/body" -D "${tmp}/headers" -w '%{http_code}' --max-time 15 --compressed \
+    -H "X-Sneakerstore-Verify: 1" -H "Cookie: sneakerstore_session=verify-cache-bypass" "${BASE}$1" 2>/dev/null)" || code=000
+  case "$1" in
+    /|/products|/robots.txt|/api/products*|/api/storefront/filters)
+      if [[ "$code" == 200 ]] && ! grep -Eiq '^x-cache:[[:space:]]*BYPASS[[:space:]]*' "$tmp/headers"; then
+        ss_log "FAIL $1 (missing X-Cache: BYPASS)"
+        code=000
+      fi ;;
+  esac
+  echo "$code"
 }
 ok()  { ss_log "ok   $*"; }
 bad() { ss_log "FAIL $*"; fail=1; }
@@ -57,7 +67,12 @@ check robots   /robots.txt         '^User-[Aa]gent'
 [[ ${products} == 1 && -n "${brand_id}" ]] || ss_log "note: catalogue empty, content checks limited to 'no outage panel' (add products in /admin, then re-run)"
 
 if [[ -n "${want_version}" ]]; then
-  if [[ "$(get /api/health/live)" == 200 ]] && grep -q "\"version\":\"${want_version}\"" "${tmp}/body"; then ok "version ${want_version}"
-  else bad "version (want ${want_version})"; fi
+  for endpoint in /api/health/live /frontend-health; do
+    if [[ "$(get "$endpoint")" == 200 ]] && grep -Fq "\"version\":\"$want_version\"" "$tmp/body"; then
+      ok "$endpoint version $want_version"
+    else
+      bad "$endpoint version (want $want_version)"
+    fi
+  done
 fi
 exit "${fail}"
