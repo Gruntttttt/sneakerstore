@@ -4,8 +4,9 @@
   "private": true,
   "description": "SneakerStore — Separated Backend (Express + Prisma) & Frontend (Next.js Standalone) Cloud E-Commerce Platform",
   "scripts": {
+    "env:local": "node scripts/setup-local.mjs --env-only",
     "setup:local": "node scripts/setup-local.mjs",
-    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "install:all": "npm --prefix backend ci && npm --prefix frontend ci",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build:backend": "npm --prefix backend run build",
