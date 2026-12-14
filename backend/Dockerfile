@@ -35,7 +35,7 @@ COPY --from=builder /app/dist ./dist
 COPY package.json ./
 COPY prisma ./prisma
 
-RUN mkdir -p /app/uploads && chown -R node:node /app
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
 USER node
 
 EXPOSE 4000
