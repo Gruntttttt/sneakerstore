@@ -4,7 +4,7 @@ set -euo pipefail
 # ==============================================================================
 # SneakerStore VPS Hardening & Bootstrap Script
 # Target: Ubuntu 22.04 / 24.04 LTS — 1 vCPU, 2 GB RAM, 20 GB SSD
-# Usage:  sudo DOMAIN=shop.example.com EMAIL=admin@example.com ./infra/scripts/setup-vps.sh
+# Fresh, dedicated hosts only. For the shared VPS use docs/HUONG_DAN_VPS_BAO_MAT_2_3.md.
 # ==============================================================================
 
 if [[ "${EUID}" -ne 0 ]]; then
@@ -12,13 +12,28 @@ if [[ "${EUID}" -ne 0 ]]; then
   exit 1
 fi
 
-DOMAIN="${DOMAIN:-}"
+DOMAIN="${DOMAIN:-sneakerstore.duonghieuduc.id.vn}"
 EMAIL="${EMAIL:-}"
 APP_DIR="${APP_DIR:-/opt/sneakerstore}"
 DEPLOY_USER="${DEPLOY_USER:-${SUDO_USER:-ubuntu}}"
 
-if [[ -z "${DOMAIN}" ]]; then
-  echo "Usage: sudo DOMAIN=yourdomain.com EMAIL=you@yourdomain.com $0" >&2
+if [[ "$DOMAIN" != "sneakerstore.duonghieuduc.id.vn" ]]; then
+  echo "Refusing to configure a different domain." >&2
+  exit 1
+fi
+
+# Never enable UFW or change authentication from an unverified root session.
+connection="${SSH_CONNECTION:-}"
+if [[ -z "${SUDO_USER:-}" || "${SUDO_USER:-}" == root || "${connection##* }" != 8686 ]]; then
+  echo "Use a verified non-root sudo session on SSH 8686. No changes made." >&2
+  exit 1
+fi
+if ! ss -H -lnt 'sport = :8686' | grep -q . ; then
+  echo "No local SSH listener detected on TCP 8686. No changes made." >&2
+  exit 1
+fi
+if [[ -n "$(ss -H -lnt '( sport = :80 or sport = :443 )')" || -d /var/lib/tailscale ]]; then
+  echo "Existing web listener or Tailscale detected. Follow the shared VPS guide instead." >&2
   exit 1
 fi
 
@@ -45,10 +60,10 @@ fi
 usermod -aG docker "${DEPLOY_USER}" || true
 systemctl enable --now docker
 
-echo "==> [3/9] Configuring UFW firewall (ONLY 22, 80, 443 open)..."
+echo "==> [3/9] Allowing SSH 8686, HTTP 80 and HTTPS 443 in UFW..."
+ufw allow 8686/tcp comment 'SSH'
 ufw default deny incoming
 ufw default allow outgoing
-ufw allow 22/tcp comment 'SSH'
 ufw allow 80/tcp comment 'HTTP'
 ufw allow 443/tcp comment 'HTTPS'
 ufw --force enable
@@ -97,12 +112,11 @@ cat > /etc/nginx/sites-available/sneakerstore.conf <<EOF
 server {
     listen 80;
     listen [::]:80;
-    server_name ${DOMAIN} www.${DOMAIN};
+    server_name ${DOMAIN};
     location /.well-known/acme-challenge/ { root /var/www/certbot; }
     location / { return 200 'SneakerStore bootstrap ready'; }
 }
 EOF
-rm -f /etc/nginx/sites-enabled/default
 ln -sf /etc/nginx/sites-available/sneakerstore.conf /etc/nginx/sites-enabled/sneakerstore.conf
 nginx -t && systemctl enable --now nginx && systemctl reload nginx
 
@@ -113,8 +127,7 @@ if [[ -n "${EMAIL}" ]]; then
 fi
 
 if [[ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]]; then
-  sed "s/YOUR_DOMAIN/${DOMAIN}/g" "${APP_DIR}/infra/nginx/sneakerstore.conf" \
-    > /etc/nginx/sites-available/sneakerstore.conf
+  install -m 644 "${APP_DIR}/infra/nginx/sneakerstore.conf" /etc/nginx/sites-available/sneakerstore.conf
   nginx -t && systemctl reload nginx
   systemctl enable --now certbot.timer || true
   echo "    HTTPS enabled with Certbot auto-renew!"
@@ -136,6 +149,6 @@ systemctl enable --now cron
 echo "=============================================================================="
 echo "VPS bootstrap completed for ${DOMAIN}!"
 echo "Next steps:"
-echo "  1. Create ${APP_DIR}/.env.prod from .env.prod.example with strong secrets."
-echo "  2. Run first deploy: ${APP_DIR}/infra/scripts/deploy.sh latest"
+echo "  1. Configure ${APP_DIR}/.env.prod with private credentials and the published image tag."
+echo "  2. Confirm PostgreSQL is healthy before deploying the verified tag."
 echo "=============================================================================="

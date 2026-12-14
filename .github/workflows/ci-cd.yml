@@ -171,7 +171,7 @@ jobs:
           push: true
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.tag }}
-            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'https://example.com' }}
+            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || 'https://sneakerstore.duonghieuduc.id.vn' }}
           tags: |
             ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-frontend:${{ steps.meta.outputs.tag }}
             ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-frontend:latest
@@ -180,6 +180,8 @@ jobs:
 
   deploy-vps:
     name: CD — SSH Deploy to VPS + Health Check + Auto Rollback
+    env:
+      VPS_PORT: ${{ secrets.VPS_PORT || '8686' }}
     needs: [build-and-push]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -198,6 +200,9 @@ jobs:
           if [[ -z "${VPS_HOST}" || -z "${VPS_USER}" || -z "${VPS_SSH_KEY}" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "NOTICE: VPS_HOST / VPS_USER / VPS_SSH_KEY secrets are not set yet. Skipping SSH deploy."
+          elif [[ "$VPS_PORT" != "8686" ]]; then
+            echo "::error::Set VPS_PORT to 8686 for SneakerStore before deploying."
+            exit 1
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
@@ -206,7 +211,6 @@ jobs:
         if: steps.check_secrets.outputs.configured == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
@@ -222,7 +226,6 @@ jobs:
         if: steps.check_secrets.outputs.configured == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GHCR_READ_TOKEN || secrets.GITHUB_TOKEN }}

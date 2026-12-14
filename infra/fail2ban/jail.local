@@ -2,17 +2,19 @@
 bantime  = 1h
 findtime = 10m
 maxretry = 5
-backend  = systemd
 
 [sshd]
 enabled  = true
-port     = ssh
+port     = 8686
+backend  = systemd
 filter   = sshd
 maxretry = 5
 bantime  = 1h
 
 [nginx-limit-req]
-enabled  = true
+# Behind Cloudflare use the edge and Nginx for HTTP enforcement.
+enabled  = false
+backend  = polling
 port     = http,https
 filter   = nginx-limit-req
 logpath  = /var/log/nginx/sneakerstore.error.log
@@ -21,7 +23,8 @@ maxretry = 10
 bantime  = 30m
 
 [nginx-botsearch]
-enabled  = true
+enabled  = false
+backend  = polling
 port     = http,https
 filter   = nginx-botsearch
 logpath  = /var/log/nginx/sneakerstore.access.log
