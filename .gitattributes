@@ -4,3 +4,8 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 Dockerfile text eol=lf
+# Files copied verbatim onto the Linux host (sudoers, systemd units, fail2ban, ssh, env examples):
+# CRLF would break sudoers/sshd parsing, so keep LF even in Windows checkouts.
+infra/zhost/** text eol=lf
+infra/postgres/** text eol=lf
+infra/cloudflared/** text eol=lf
