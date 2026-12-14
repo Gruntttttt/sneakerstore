@@ -27,28 +27,19 @@ Hệ thống được thiết kế theo mô hình **Hybrid Cloud** tối ưu t�
 
 ## 2. Chạy và Debug tách biệt trên máy Local
 
+Đọc [sơ đồ và hướng dẫn chạy thử](ENV_KIEN_TRUC_VA_CHAY_THU.md) trước khi thao tác nếu đã có dữ liệu.
+
 Mở file `bgiay.code-workspace` trong VS Code để thấy 2 workspace `backend` và `frontend` riêng biệt, hoặc chạy ở 2 cửa sổ terminal:
 
 ```bash
-# 1. Cài dependencies cho cả 2 workspace
-npm run install:all
+# Dùng trên máy mới với Docker Desktop và PostgreSQL local riêng
+npm run env:local
+npm run setup:local
 
-# 2. Tạo file .env từ mẫu (backend/.env và frontend/.env nếu cần)
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
-
-# 3. Khởi động PostgreSQL (nếu dùng Docker)
-docker compose up -d postgres
-
-# 4. Migration + Seed dữ liệu mẫu
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-
-# 5. Terminal 1 — Chạy riêng Backend API (port 4000)
+# Terminal 1 — Chạy riêng Backend API (port 4000)
 npm run dev:backend
 
-# 6. Terminal 2 — Chạy riêng Frontend Next.js (port 3000)
+# Terminal 2 — Chạy riêng Frontend Next.js (port 3000)
 npm run dev:frontend
 ```
 
