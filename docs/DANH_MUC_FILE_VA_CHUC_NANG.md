@@ -309,7 +309,7 @@ POST /api/wishlist
 | Tệp | Nhiệm vụ |
 |---|---|
 | `package.json` | Điều phối lệnh của hai workspace. |
-| `scripts/setup-local.mjs` | Chuẩn bị môi trường phát triển của thành viên 1. |
+| `scripts/setup-local.mjs` | Tạo cấu hình cục bộ nếu thiếu, kiểm tra DB local, chuẩn bị thư viện, migration và dữ liệu thử. |
 | `scripts/qa-e2e.mjs` | Kiểm tra HTTP xuyên frontend và API trên dữ liệu thử. Có ghi đơn. |
 | `scripts/fetch-real-images.mjs` | Lấy ảnh phục vụ dữ liệu trình diễn. |
 | `scripts/generate-demo-assets.ts` | Tạo tài nguyên demo. |
@@ -322,6 +322,7 @@ POST /api/wishlist
 | `docs/HUONG_DAN_VPS_BAO_MAT_2_3.md` | Chín bước thực hiện trên Ubuntu và danh sách bằng chứng. |
 | `docs/PROMPT_CHATGPT_WEB_2_3.txt` | Nội dung dán vào cuộc trò chuyện mới. |
 | `docs/CLOUD_DEPLOYMENT_AND_DEMO.md` | Kịch bản minh họa cho môi trường thử riêng. |
+| `docs/ENV_KIEN_TRUC_VA_CHAY_THU.md` | Sơ đồ, cấu hình, kiểm thử và hai prompt cho ChatGPT Web. |
 | `docs/DANH_MUC_FILE_VA_CHUC_NANG.md` | Tài liệu bạn đang đọc. |
 
 ## 8. Những tệp cấu hình lặp lại trong hai workspace
@@ -334,7 +335,7 @@ POST /api/wishlist
 | `tsconfig.json` ở từng workspace và `backend/tsconfig.build.json` | Cấu hình kiểm tra kiểu và biên dịch API. |
 | `.dockerignore` ở từng workspace | Hạn chế tệp đưa vào Docker build. |
 | `AGENTS.md` ở gốc và trong frontend | Chỉ dẫn cho công cụ lập trình của dự án. |
-| Tệp khai báo biến mẫu ở gốc, backend và frontend | Tham khảo tên biến. Không chứa cấu hình triển khai đã xác nhận. Không dùng làm bí mật thật. |
+| `.env`, `backend/.env` và `frontend/.env.local` | Được tạo riêng bằng `npm run env:local` trên máy dùng Docker. [Sơ đồ và cách chạy thử](ENV_KIEN_TRUC_VA_CHAY_THU.md). |
 | `/opt/sneakerstore/.env.prod` | Bạn phụ trách phần 2–3 tạo trực tiếp trên máy đích. Không thuộc Git, không nằm trong gói gửi chat. |
 
 Các API có thể trả kết quả khác nhau theo phiên, vai trò và dữ liệu. `/api/health/live` kiểm tra tiến trình, `/api/health` kiểm tra thêm kết nối DB. `/frontend-health` không nằm trong 68 thao tác Express. File ảnh tải lên ở `/uploads/` cũng không tính là API.
