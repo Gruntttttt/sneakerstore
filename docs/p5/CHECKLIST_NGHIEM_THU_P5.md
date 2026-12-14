@@ -1,0 +1,38 @@
+# Checklist nghiệm thu P5: hạ tầng SneakerStore trên VPS Zhost dùng chung
+
+Phạm vi: phần 2 (Triển khai Cloud VPS) và phần 3 (Bảo mật). Nhánh `feat/zhost-p5-infra`. Chi tiết xem [HOAN_THIEN_HA_TANG_P5_ZHOST.md](HOAN_THIEN_HA_TANG_P5_ZHOST.md). Các bước trên máy thật nằm trong [HUONG_DAN_TRIEN_KHAI_P5_MOBAXTERM.md](HUONG_DAN_TRIEN_KHAI_P5_MOBAXTERM.md).
+
+**Cách đọc cột trạng thái**
+
+| Ký hiệu | Nghĩa |
+|---|---|
+| **Đạt (local)** | Đã chạy trên staging local mô phỏng VPS: 1 CPU logic, quota 85 %, 752 MiB, không swap, edge giả lập Cloudflare. Có log trong `P5/raw` |
+| **Đạt cấu hình** | File đã được công cụ chính thức kiểm tra (`sshd -t`, `visudo -c`, `fail2ban-client -t`, `systemd-analyze verify`) trong Ubuntu 24.04, nhưng chưa áp dụng lên máy thật |
+| **Chờ VPS** | Chỉ kiểm chứng được trên VPS hoặc Cloudflare thật. Chưa thực hiện vì chưa được phép SSH/deploy |
+
+Không mục nào được đánh dấu "đạt trên VPS", vì chưa có thao tác nào trên máy thật.
+
+| # | Tiêu chí | Cách đáp ứng (file chính) | Bằng chứng local | Trạng thái | Việc còn trên VPS (bước hướng dẫn, ảnh) |
+|---|---|---|---|---|---|
+| 1 | Container hóa và Compose production | `backend/Dockerfile` có các target `runner` (mặc định, stage cuối), `migrate`, `ci`. `frontend/Dockerfile` là standalone. Image gốc pin digest, chạy user `node`, rootfs read-only, `cap_drop: ALL`, healthcheck. `docker-compose.prod.yml` đặt trần RAM/CPU/PID từng dịch vụ (tổng 752 MiB = trần slice), restart `unless-stopped`, log `local` 3×8 MiB | `P5/raw/image-targets.txt`: build không chỉ định `--target` cho ra Cmd `node dist/index.js` có healthcheck, khác image migrate. `P5/logs/build-full.log` build linux/amd64. 3 lượt tuần tự r1–r3 | **Đạt (local)** | 5.1–5.3. Ảnh `P5-5-01`, `P5-5-02` |
+| 2 | Reverse proxy | Nginx gateway riêng cho shop (`infra/nginx/nginx.conf`, `infra/nginx/shop/*.conf`). Nghe trên unix socket cho tunnel và 8080 (publish `127.0.0.1:8188`) cho vận hành. Có micro-cache, `max_conns`, gzip. Không chạm HAProxy 80/443 | `P5/logs/nginx-t.log`. `checks.log` 27/27. `ports.txt`: chỉ có `127.0.0.1:8188->8080` | **Đạt (local)** | 5.2, 6.2. Ảnh `P5-6-01` |
+| 3 | DNS Cloudflare và Tunnel riêng | Tunnel `sneakerstore` riêng (`infra/cloudflared/config.yml`). Ingress chỉ có hostname shop, còn lại `http_status:404`. Chỉ **thêm** một CNAME `sneakerstore`, không sửa bản ghi, SSL/TLS zone hay tunnel `lab5` | `P5/logs/cloudflared-ingress.log`: shop trỏ vào socket; `duonghieuduc.id.vn` và `lab5` bị 404 | **Chờ VPS** (cần nhóm duyệt thao tác DNS) | 0.2–0.3, 6.1. Ảnh `P5-0-02`, `P5-0-03` |
+| 4 | HTTPS, Let's Encrypt, redirect, tự gia hạn | HTTPS kết thúc ở Cloudflare edge; chứng chỉ edge do Cloudflare tự gia hạn. Cloudflared → Cloudflare là kết nối mã hóa đi ra. Gateway trả 301 cho khách đến bằng http (miễn trừ `/.well-known/acme-challenge/`), có HSTS 1 năm. Certbot (profile `tls`) là tùy chọn cho chứng chỉ origin | `checks.log`: 301, miễn trừ ACME, header bảo mật. TLS edge giả lập dùng cert tự ký | **Đạt một phần**: redirect/HSTS đạt local. Cert edge thật và LE **chưa kiểm chứng** | 6.2–6.3. Ảnh `P5-6-01`, `P5-6-02` |
+| 5 | Tự khởi động, tự phục hồi | `restart: unless-stopped`, `docker.service` enabled. Healthcheck mọi dịch vụ. `watchdog.sh` + timer 2 phút restart container *unhealthy* (Docker không tự làm), tối đa 3 lần/giờ | `recovery` r1–r3: SIGKILL từng dịch vụ, tất cả healthy lại sau 6–8 s, trang vẫn 200 trừ khi gateway chết (502 khoảng 2 s). `deploy-drill` D7: watchdog cứu frontend bị treo, tôn trọng giới hạn | **Đạt (local)**, trừ reboot thật | 7.5 (thử `docker restart` container shop, **không** reboot máy chung khi chưa có lịch) |
+| 6 | CI/CD qua Tailscale và GHCR, rollback | Đề xuất cho người 4 (`PATCH_NGUOI_4.diff`): build target tường minh, guard Cmd, manifest digest, Tailscale `tag:ci`, known_hosts pin, forced command. `infra/zhost/deploy.sh`: whitelist manifest, kiểm đĩa, backup trước migrate, verify nội dung, tự rollback về bản đang chạy, `--rollback` hoán đổi | `actionlint-nguoi4.log` 0 lỗi. `P5/raw/deploy-drill/`: deploy lần đầu DB trống, nâng cấp, bản hỏng tự quay về, rollback 2 chiều, từ chối manifest lạ, dọn image cũ | **Đạt (local)**. CI chưa chạy trên GitHub | Mục 8 hướng dẫn. Ảnh `P5-8-01`, `P5-8-02` |
+| 7 | UFW | Không mở thêm cổng inbound nào (tunnel đi ra, 8188 chỉ loopback), nên **không cần sửa UFW**. `preflight.sh` chỉ đọc | `ports.txt`, `checks.log` (mạng simulator không với tới 4000/3000/5432/8080) | **Chờ VPS** (bước 6.6: truy cập trực tiếp IP phải thất bại) | 1.5 và 3.4 (chỉ đọc `ufw status`, trước và sau phải giống nhau), 6.6. Ảnh `P5-1-05`, `P5-3-03`, `P5-6-04` |
+| 8 | SSH key, user sudo, tắt root login | `ssadmin` (sudo) + `ssdeploy` (chỉ chạy được một lệnh). Drop-in `10-sneakerstore-hardening.conf`: publickey only, root no, MaxAuthTries 3, không X11/agent forwarding. Chỉ cài sau khi kiểm tra đường cứu hộ | `P5/raw/config-tests/ubuntu-config-tests.log`: `sshd -t` OK, `sshd -T` đúng giá trị; `visudo -cf` OK; `sudo -l -U ssdeploy` chỉ có một lệnh | **Đạt cấu hình** | 2.1–2.6. Ảnh `P5-2-01`…`P5-2-03` |
+| 9 | Fail2ban cho SSH 8686 | `jail.d/sneakerstore-sshd.local`: port 8686, backend systemd, mode aggressive, 5 lần/10 phút, ban 1 h tăng dần tới 1 tuần, nftables bảng riêng (không sửa rule UFW) | `fail2ban-client -t` OK; `fail2ban-regex` khớp 3/3 dòng tấn công mẫu | **Đạt cấu hình** | 3.1–3.3. Ảnh `P5-3-01` |
+| 10 | Rate limit | Nginx: `limit_req` theo IP thật cho web/API/auth/order, `limit_conn`. Express: 240/phút/IP toàn API, login 15, đăng ký 10, quên mật khẩu 5, checkout 10 | `checks.log`: burst 120 có 429 và 0 lỗi 5xx; brute force bị 429; IP khác không bị ảnh hưởng; mở lại sau cửa sổ 62 s. k6 `rate-limit-test` đạt ở cả ba lượt | **Đạt (local)** | 7.1. Ảnh `P5-7-01` |
+| 11 | WAF | Lớp origin: `map` trong `shop/maps.conf` chặn file nhạy cảm, traversal, XSS/SQLi phổ biến, UA quét, TRACE, body quá lớn. Lớp Cloudflare: managed rules của zone, giữ nguyên | `checks.log`: 7 mẫu tấn công bị 403/400, TRACE 405, 413, tìm kiếm thường vẫn 200 | **Đạt (local)** ở lớp origin; lớp Cloudflare giữ cấu hình hiện có | 7.2. Ảnh `P5-7-02` |
+| 12 | Xác thực nguồn proxy và IP khách | Chỉ listener unix socket (chỉ cloudflared ghi được, thư mục 0770) tin `CF-Connecting-IP`. Thiếu header thì 400; Host lạ thì 444; XFF/True-Client-IP giả bị bỏ qua. Listener 8188 không tin header nào | `checks.log` + log gateway: IP giả lập 203.0.113.13 được ghi nhận đúng, giá trị giả mạo bị bỏ qua; header CF giả qua loopback ghi IP 172.x | **Đạt (local)** | 6.5. Ảnh `P5-6-03` |
+| 13 | Cô lập DB, phân quyền | PostgreSQL không publish cổng, chỉ ở mạng `db` internal. Role `ss_owner` (migrate), `ss_app` (runtime, không DDL, không sửa lịch sử migration), `ss_readonly`. `pg_hba` từ chối superuser qua TCP | `isolation.json` 14/14 ở mỗi lượt | **Đạt (local)** | 5.2 (chỉ một cổng publish). Ảnh `P5-5-02` |
+| 14 | Bảo vệ ENV và bí mật | Bí mật nằm trong file 0400 thuộc đúng uid container, nạp qua `*_FILE` rồi `exec`. `.env.prod` chỉ chứa cấu hình thường. CI chỉ gửi digest image; token GHCR dùng một lần | `isolation.json`: không có bí mật trong `docker inspect`, frontend không giữ bí mật. `make-secrets-test.log`: 0400, chủ sở hữu đúng, chạy lại không ghi đè, user khác không đọc được | **Đạt (local)** | 4.2–4.5. Ảnh `P5-4-01` (chỉ tên file, chủ sở hữu, quyền; không chụp nội dung) |
+
+## Điều kiện dừng chung khi làm trên VPS
+
+- Bất kỳ site lab nào (`duonghieuduc.id.vn`, `www`, `my`, `load`, `lab5`) đổi mã trạng thái so với mốc chụp ở bước 1.4.
+- `preflight.sh` báo `FAIL`.
+- MemAvailable của máy xuống dưới 300 MiB khi shop đang chạy.
+- `ufw status numbered` hoặc `haproxy -c` khác với mốc ban đầu.
+- Mất phiên SSH quản trị (`ssadmin`) sau khi cài drop-in SSH: hoàn tác ngay từ phiên cứu hộ (bước 2.5).
