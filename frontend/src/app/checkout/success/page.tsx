@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Package, ArrowRight } from "lucide-react";
+import { CheckCircle2, CircleHelp, Package, ArrowRight } from "lucide-react";
 import { backendFetch } from "@/lib/api";
 import type { OrderDTO } from "@/lib/types";
 import { formatVND, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/utils";
@@ -22,15 +22,18 @@ export default async function CheckoutSuccessPage({
   return (
     <div className="mx-auto max-w-2xl px-4 py-14">
       <div className="rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-          <CheckCircle2 className="h-9 w-9" />
-        </div>
+        {order ? (
+          <CheckCircle2 className="mx-auto h-16 w-16 rounded-full bg-emerald-100 p-3 text-emerald-600" />
+        ) : (
+          <CircleHelp className="mx-auto h-16 w-16 rounded-full bg-amber-100 p-3 text-amber-700" />
+        )}
         <h1 className="mt-5 text-2xl font-black text-zinc-950 sm:text-3xl">
-          Đặt hàng thành công!
+          {order ? "Đặt hàng thành công!" : "Chưa thể xác nhận đơn hàng"}
         </h1>
         <p className="mt-2 text-sm text-zinc-600">
-          Cảm ơn bạn đã mua sắm tại SneakerStore. Chúng tôi sẽ sớm xác nhận và chuẩn bị đơn hàng
-          của bạn.
+          {order
+            ? "Cảm ơn bạn đã mua sắm tại SneakerStore. Chúng tôi sẽ sớm xác nhận và chuẩn bị đơn hàng của bạn."
+            : "Hãy kiểm tra lịch sử đơn hàng hoặc liên hệ cửa hàng trước khi đặt lại."}
         </p>
 
         {order && (
