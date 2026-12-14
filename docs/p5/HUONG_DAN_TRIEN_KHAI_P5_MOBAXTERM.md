@@ -1,215 +1,281 @@
-# Hướng dẫn triển khai P5 lên VPS Zhost bằng MobaXterm
+# Thực hành phần 2 và 3 trên Zhost bằng MobaXterm
 
-Tài liệu dành cho người phụ trách phần 2–3. Người đọc cần biết dùng terminal Linux và đã có quyền quản trị VPS.
+**Điểm bắt đầu hiện tại** · Làm bước 0.1 và giai đoạn 1 để thu bằng chứng. Số đo cũ thiếu 57–95 MiB RAM so với dự toán cài kín và đĩa chỉ dư khoảng 67 MiB. Chưa có bản phát hành GHCR đã xác nhận. Dừng trước mọi thay đổi nếu chưa đủ điều kiện ở [mục 7 báo cáo](HOAN_THIEN_HA_TANG_P5_ZHOST.md#7-ngân-sách-tài-nguyên-trên-zhost). [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md) phân biệt kết quả local với việc cần làm trên VPS.
 
-Mục tiêu: chạy SneakerStore tại `https://sneakerstore.duonghieuduc.id.vn` trên VPS đang dùng chung, **không làm thay đổi** các site `duonghieuduc.id.vn`, `www.`, `my.`, `load.`, `lab5`, HAProxy 80/443, Grafana 3000, Uptime Kuma 3001, Prometheus 9090, Apache2, MySQL, tunnel `lab5` và SSH 8686 qua Tailscale.
+Đây là quy trình để người phụ trách thực hành sau khi được duyệt. P5 chưa đăng nhập VPS, chưa tạo tunnel, chưa sửa DNS, chưa phát hành. Không chạy các script cũ dưới `infra/scripts/`. Giữ nguyên HAProxy, Apache, MySQL, UFW, SSH 8686, Tailscale và Serve, tunnel lab5, toàn bộ ingress, chứng chỉ, container, volume và lịch tác vụ của lab.
 
-> **Trước khi bắt đầu.**
-> - Chỉ làm khi nhóm đã duyệt nhánh `feat/zhost-p5-infra`, chủ lab đồng ý thời gian bảo trì, và bạn đã đọc mục [Điều kiện dừng chung](#điều-kiện-dừng-chung).
-> - Không có bước nào reboot VPS, restart Docker, sửa HAProxy, sửa UFW, xóa container, image, volume của lab hay chạy `docker system prune`.
+## 0. Chuẩn bị trên Windows
 
-## Cách đọc từng bước
+**0.1 · Lấy đúng mã local.** Trong PowerShell tại kho chính, kiểm tra bốn nhánh và gói host. Nhánh hạ tầng đang mở trong worktree `work`, chưa có trên remote. Gói `P5_HOST.tar` trong thư mục bàn giao lấy từ Git, giữ quyền thực thi Linux. So SHA-256 với bảng bàn giao. Muốn tự tạo lại từ đúng đầu nhánh được duyệt, dùng lệnh dưới. Không chép cả thư mục dự án, file `.env` local hoặc ZIP bằng chứng lên VPS.
 
-Mỗi bước có:
-- **Lệnh**: chạy trong tab MobaXterm ghi ở đầu bước.
-- **Kết quả mong đợi**.
-- **Dừng nếu**: gặp điều kiện này thì dừng lại, không làm tiếp.
-- **Hoàn tác**.
-- **Ảnh**: tên file ảnh chụp, thời điểm chụp, thông tin cần che trong ảnh, và vị trí đưa ảnh vào Word.
-
-Đặt tên ảnh theo dạng `P5-<giai đoạn>-<số>-<mô tả>.png`. Lưu ảnh vào thư mục `Anh_P5/` trên máy Windows.
-
-**Thông tin luôn phải che trong mọi ảnh:**
-- IP công khai của VPS.
-- IP Tailscale (`100.x.y.z`) và tên máy trong tailnet.
-- Email tài khoản Cloudflare, GitHub và Zhost.
-- Account ID và Zone ID.
-- Tunnel ID: chỉ để lộ 4 ký tự đầu.
-- Mọi nội dung trong `secrets/`, token, khóa riêng.
-- Session cookie.
-
-Mỗi ảnh terminal nên thấy được prompt có tên user, nhưng không thấy hostname đầy đủ nếu hostname chứa IP.
-
-## Chuẩn bị trong MobaXterm
-
-1. **Session SSH chính**: tạo session mới, *Remote host* là tên hoặc IP Tailscale của VPS, *Port* `8686`, user quản trị hiện tại. Tab này là **phiên cứu hộ**: luôn để mở, không đóng cho tới hết giai đoạn 2.
-2. **Session thứ hai**: dùng cho các lệnh triển khai.
-3. **Theo dõi lab**: mở thêm một tab local terminal trên Windows để kiểm tra các site lab từ Internet (bước 1.4 và giai đoạn 9).
-4. **Bật ghi log**: vào *Settings → Terminal → Save terminal output*, ghi vào `Anh_P5/terminal-logs/`. Trước khi nộp, kiểm tra lại log, xóa các dòng chứa IP hoặc token.
-
----
-
-## Giai đoạn 0 · Chuẩn bị trên máy Windows (không đụng VPS)
-
-| Bước | Lệnh / thao tác | Kết quả mong đợi | Dừng nếu | Ảnh |
-|---|---|---|---|---|
-| 0.1 | `git fetch` rồi `git switch feat/zhost-p5-infra`, chạy `git log --oneline -15` | Thấy các commit P5 (build, postgres, nginx, cloudflared, compose, zhost) | Nhánh chưa được nhóm duyệt | `P5-0-01-git-log.png`. Không cần che gì. Word: Chương 2, mục 2.1 "Mã nguồn triển khai" |
-| 0.2 | Tạo tunnel **riêng** cho shop: `cloudflared tunnel login`, rồi `cloudflared tunnel create sneakerstore` | Tạo file `C:\Users\<bạn>\.cloudflared\<TUNNEL_ID>.json` | Lệnh đòi ghi đè tunnel `lab5` hoặc tunnel có sẵn khác | `P5-0-02-tunnel-create.png`. Che Tunnel ID (trừ 4 ký tự đầu) và đường dẫn có tên user. Word: mục 2.3 "Cloudflare Tunnel" |
-| 0.3 | **Cần nhóm đồng ý vì đây là thay đổi DNS.** Chạy `cloudflared tunnel route dns sneakerstore sneakerstore.duonghieuduc.id.vn` | Cloudflare có thêm **một** bản ghi CNAME `sneakerstore`, ở chế độ Proxied, trỏ `<id>.cfargotunnel.com`. Các bản ghi cũ giữ nguyên | Lệnh báo bản ghi đã tồn tại và trỏ chỗ khác: dừng lại, hỏi chủ zone | `P5-0-03-dns-cname.png` (chụp trang DNS chỉ lọc tên `sneakerstore`). Che Zone ID, email, Tunnel ID. Word: mục 2.2 "DNS Cloudflare" |
-| 0.4 | Không đổi SSL/TLS toàn zone. Chỉ **xem** *SSL/TLS → Edge Certificates* | Universal SSL Active, Always Use HTTPS giữ nguyên như cũ | – | `P5-0-04-edge-cert.png`. Che Zone ID. Word: mục 2.4 "HTTPS" |
-| 0.5 | Tạo khóa GPG dùng cho backup: `gpg --quick-gen-key "SneakerStore backup <email-nhóm>" default default 2y`, rồi `gpg --armor --export <email> > backup-recipient.asc` | Có file khóa công khai `backup-recipient.asc`. Khóa bí mật chỉ nằm trên PC | – | Không chụp |
-| 0.6 | Tạo khóa SSH `ssh-keygen -t ed25519 -f ssadmin_ed25519` (khóa quản trị), và `-f sneakerstore_ci` (khóa cho CI) | Có hai cặp khóa | – | Không chụp khóa |
-| 0.7 | Lấy manifest digest của bản cần triển khai: tải artifact `release-manifest` của lần chạy workflow đã duyệt (patch của thành viên 4), hoặc tự viết theo mẫu `infra/zhost/release.env.example` | File `release.env` có 3 dòng `...@sha256:<64 hex>` và `APP_VERSION` | Có dòng dùng tag `latest` hoặc không có digest | Không chụp |
-
-## Giai đoạn 1 · Khảo sát chỉ đọc (session chính)
-
-Các lệnh trong giai đoạn này chỉ đọc, không thay đổi gì trên máy. Lưu toàn bộ output làm mốc "trước" để so sánh ở giai đoạn 9.
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Ảnh |
-|---|---|---|---|---|
-| 1.1 | `uname -m; . /etc/os-release; echo $PRETTY_NAME; free -m; df -h /; swapon --show` | `x86_64`, Ubuntu 24.04.x. MemAvailable ≥ 900 MiB. `/` còn trống ≥ 2,5 GiB | MemAvailable < 900 MiB hoặc trống < 2,5 GiB: xem lại ngân sách trong báo cáo, mục 6 | `P5-1-01-tai-nguyen.png`. Che hostname. Word: mục 2.1 "Hiện trạng VPS" |
-| 1.2 | `docker info --format '{{.ServerVersion}} {{.CgroupDriver}} {{.CgroupVersion}} {{.DockerRootDir}}'; docker compose version` | Có `systemd 2` | Cgroup driver không phải `systemd`: slice không áp dụng được, phải dừng | `P5-1-02-docker.png`. Word: mục 2.1 |
-| 1.3 | `sudo ss -ltnp \| grep -E ':(80\|443\|3000\|3001\|8188\|8404\|8686\|9090) '` | 80/443/8404 thuộc haproxy, 3000/3001/9090 thuộc lab, **8188 trống**, 8686 thuộc sshd | 8188 đang có tiến trình khác dùng | `P5-1-03-cong.png`. Che các IP. Word: mục 2.1 |
-| 1.4 | Từ Windows: `curl.exe -s -o NUL -w "%{http_code} %{url}\n" https://duonghieuduc.id.vn https://www.duonghieuduc.id.vn https://my.duonghieuduc.id.vn https://load.duonghieuduc.id.vn https://lab5.duonghieuduc.id.vn` | Ghi lại mã trạng thái hiện tại của từng site, làm mốc trước | – | `P5-1-04-lab-truoc.png`. Word: mục 2.6 "Bảo toàn lab" |
-| 1.5 | `sudo ufw status verbose; sudo systemctl is-active fail2ban; sudo sshd -T \| grep -E '^(port\|permitrootlogin\|passwordauthentication) '` | UFW active, 8686 cho phép trên tailscale0. Ghi lại trạng thái fail2ban và các tham số sshd | – | `P5-1-05-ufw-ssh.png`. Che IP. Word: mục 3.1 "UFW", mục 3.2 "SSH" |
-| 1.6 | `docker ps --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}'` | Danh sách container của lab. Chưa có project `sneakerstore` | Đã có project tên `sneakerstore` mà không rõ nguồn gốc | Không chụp |
-
-## Giai đoạn 2 · Tài khoản sudo, SSH key, chuẩn bị tắt đăng nhập root
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Hoàn tác |
-|---|---|---|---|---|
-| 2.1 | `sudo adduser --disabled-password --gecos "" ssadmin && sudo usermod -aG sudo ssadmin && sudo passwd ssadmin` (đặt mật khẩu sudo mạnh, chỉ dùng cho sudo) | Tạo user `ssadmin` thuộc nhóm `sudo` | – | `sudo deluser --remove-home ssadmin` |
-| 2.2 | `sudo install -d -m 700 -o ssadmin -g ssadmin /home/ssadmin/.ssh`, dán **khóa công khai** `ssadmin_ed25519.pub` vào `/home/ssadmin/.ssh/authorized_keys`, rồi `chmod 600` và `chown ssadmin:` | File quyền 600, owner ssadmin | – | Xóa file |
-| 2.3 | **Kiểm tra đường cứu hộ.** Mở session MobaXterm **mới** với user `ssadmin`, khóa `ssadmin_ed25519`, cổng 8686. Chạy `sudo -v && id` | Đăng nhập bằng khóa không hỏi mật khẩu SSH, `sudo` chạy được | Không đăng nhập được: **không làm bước 2.4** | – |
-| 2.4 | Xác nhận còn đường cứu hộ thứ hai: web console (VNC) của Zhost đăng nhập được | Thấy được màn hình console | Không có console: chỉ làm 2.5 với `PermitRootLogin prohibit-password`, ghi rõ ngoại lệ vào báo cáo | – |
-| 2.5 | Từ session `ssadmin`: `sudo install -m 644 /opt/sneakerstore/infra/zhost/ssh/10-sneakerstore-hardening.conf /etc/ssh/sshd_config.d/` (nếu chưa clone mã thì làm sau bước 4.1), rồi `sudo sshd -t && sudo systemctl reload ssh` | `sshd -t` không in gì. Reload không cắt các phiên đang mở | `sshd -t` báo lỗi | `sudo rm /etc/ssh/sshd_config.d/10-sneakerstore-hardening.conf && sudo systemctl reload ssh` |
-| 2.6 | `sudo sshd -T \| grep -E '^(permitrootlogin\|passwordauthentication\|kbdinteractiveauthentication\|maxauthtries) '`. Sau đó mở session mới với root | `permitrootlogin no`, `passwordauthentication no`. Root bị từ chối, `ssadmin` vẫn vào được | `ssadmin` không vào được: hoàn tác ngay từ phiên cứu hộ | Như 2.5 |
-
-Ảnh cho giai đoạn này (Word: Chương 3, mục 3.2 "SSH và tài khoản quản trị"; che IP Tailscale, hostname, fingerprint khóa):
-- `P5-2-01-ssadmin-sudo.png`: kết quả bước 2.3.
-- `P5-2-02-sshd-T.png`: kết quả bước 2.6.
-- `P5-2-03-root-bi-tu-choi.png`: lỗi "Permission denied" khi đăng nhập root.
-
-## Giai đoạn 3 · Fail2ban cho SSH 8686 và kiểm tra UFW (không sửa UFW)
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Ảnh |
-|---|---|---|---|---|
-| 3.1 | `sudo apt-get install -y fail2ban` (chỉ khi chưa cài) | Cài xong, không đụng tới jail của lab | Gói này đã do lab quản lý theo cách khác: hỏi chủ lab trước khi thêm jail | – |
-| 3.2 | Sửa `ignoreip` trong `infra/zhost/fail2ban/jail.d/sneakerstore-sshd.local`, thêm **IP Tailscale của máy bạn**. Sau đó `sudo install -m 644 ... /etc/fail2ban/jail.d/`, chạy `sudo fail2ban-client -t && sudo systemctl enable --now fail2ban && sudo fail2ban-client reload` | `fail2ban-client status sshd` có `Currently banned: 0`. Dòng `Journal matches` có `_SYSTEMD_UNIT=ssh.service` | `-t` báo lỗi | `P5-3-01-fail2ban-status.png`. Word: mục 3.3 |
-| 3.3 | Thử chặn từ một thiết bị khác trong tailnet (không dùng máy đang quản trị): đăng nhập sai khóa 6 lần, sau đó chạy `sudo fail2ban-client status sshd` | `Total banned: 1`, IP thiết bị thử nằm trong danh sách bị chặn | – | `P5-3-02-fail2ban-ban.png`. Che IP. Word: mục 3.3. Gỡ chặn bằng `sudo fail2ban-client set sshd unbanip <ip>` |
-| 3.4 | `sudo ufw status numbered` (**chỉ đọc**) | Không có rule mới nào cho shop. Shop không cần mở cổng inbound vì tunnel đi ra ngoài, còn 8188 chỉ nghe trên loopback | – | `P5-3-03-ufw.png`. Che IP. Word: mục 3.1 |
-
-## Giai đoạn 4 · Mã nguồn, bí mật và kiểm tra trước triển khai (session `ssadmin`)
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Hoàn tác |
-|---|---|---|---|---|
-| 4.1 | `sudo git clone --branch feat/zhost-p5-infra <repo-url> /opt/sneakerstore && sudo chown -R root:root /opt/sneakerstore` | Có mã tại `/opt/sneakerstore` | Thư mục `/opt/sneakerstore` đã tồn tại, chứa dữ liệu khác | `sudo rm -rf /opt/sneakerstore` (chỉ áp dụng khi chưa chạy bước 6) |
-| 4.2 | `sudo /opt/sneakerstore/infra/zhost/make-secrets.sh` | Có 8 file trong `/opt/sneakerstore/secrets`: thư mục quyền 0711, mỗi file 0400, chủ sở hữu 70, 1000 hoặc 65532 | – | Xóa thư mục `secrets/` (chỉ khi DB chưa khởi tạo) |
-| 4.3 | Chép `<TUNNEL_ID>.json` lên `/tmp` bằng SFTP của MobaXterm. Chạy `sudo .../make-secrets.sh --cloudflared /tmp/<TUNNEL_ID>.json && shred -u /tmp/<TUNNEL_ID>.json`, rồi sửa `TUNNEL_ID_PLACEHOLDER` trong `infra/cloudflared/config.yml` | Có file `cloudflared_credentials.json` thuộc 65532:101, quyền 0400 | – | – |
-| 4.4 | Chép `backup-recipient.asc` sang `/opt/sneakerstore/secrets/` (quyền 0400 root) | Backup sẽ được mã hóa | – | – |
-| 4.5 | `sudo cp infra/zhost/env.prod.example /opt/sneakerstore/.env.prod && sudo chmod 600 /opt/sneakerstore/.env.prod`, đặt `COMPOSE_PROFILES=` (để trống: **chưa bật tunnel**) | File chỉ chứa cấu hình không bí mật | – | – |
-| 4.6 | `sudo install -m 644 infra/zhost/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && systemctl show sneakerstore.slice -p CPUQuotaPerSecUSec -p MemoryMax` | `CPUQuotaPerSecUSec=850ms`, `MemoryMax=788529152` | – | `sudo rm /etc/systemd/system/sneakerstore*; sudo systemctl daemon-reload` |
-| 4.7 | `sudo /opt/sneakerstore/infra/zhost/preflight.sh` | `0 hard failure(s)` | Có hard failure | – |
-
-Ảnh:
-- `P5-4-01-secrets-ls.png`: chụp `sudo ls -ln /opt/sneakerstore/secrets`, chỉ để thấy tên file, chủ sở hữu và quyền. **Không** chụp lệnh `cat` hay nội dung file. Word: mục 3.8 "Bảo vệ ENV và bí mật".
-- `P5-4-02-preflight.png`: che IP. Word: mục 2.1.
-
-## Giai đoạn 5 · Triển khai kín (chưa công khai)
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Hoàn tác |
-|---|---|---|---|---|
-| 5.1 | Chép `release.env` (manifest digest) vào `/tmp`, chạy `sudo /opt/sneakerstore/infra/zhost/deploy.sh --manifest /tmp/release.env` | Log lần lượt: pulling, migrate (`All migrations have been successfully applied`), up `--wait`, verify `ok` ở 8 mục (lần đầu DB trống nên có thêm dòng `note: catalogue empty`), cuối cùng `deployed <version>` | Thiếu dung lượng, migration lỗi, hoặc verify FAIL. Nếu đã có bản đang chạy, script tự dựng lại **bản đang chạy** (`release.env`). Lần deploy đầu không có gì để quay về: container được giữ nguyên để chẩn đoán | `cd /opt/sneakerstore && sudo docker compose -p sneakerstore --env-file .env.prod --env-file release.env -f docker-compose.prod.yml down` (giữ volume) |
-| 5.2 | `sudo docker compose -p sneakerstore --env-file .env.prod --env-file release.env -f docker-compose.prod.yml ps` và `sudo docker ps --format '{{.Names}} {{.Ports}}' \| grep sneakerstore` | Mọi service `healthy`. **Chỉ một** cổng được publish: `127.0.0.1:8188->8080` | Thấy cổng 3000, 4000 hoặc 5432 được publish | Như 5.1 |
-| 5.3 | `systemd-cgls -u sneakerstore.slice \| head -20; systemctl status sneakerstore.slice` | Các scope `docker-<id>.scope` nằm dưới slice. Memory dưới khoảng 450 MiB khi nhàn rỗi | Container nằm ngoài slice | – |
-| 5.4 | Xem shop kín bằng MobaXterm: *Tunneling → New SSH tunnel → Local port forwarding*, local `18188` → remote `127.0.0.1:8188` qua session `ssadmin`. Mở `http://localhost:18188/products` | Danh mục sản phẩm, ảnh và bộ lọc hiển thị đúng | Trang hiện "Backend unavailable" | – |
-| 5.5 | Tạo tài khoản admin thật: `sudo docker compose ... run --rm backend npm run admin:create` | Có 4 prompt, in ra `ADMIN` | – | – |
-| 5.6 | Sau khi thêm thương hiệu và sản phẩm đầu tiên ở `/admin` (qua tunnel 18188), chạy `sudo /opt/sneakerstore/infra/zhost/verify.sh <APP_VERSION>` | 8 dòng `ok`, không còn dòng `note: catalogue empty`. Trang `/products` chứa id thương hiệu vừa lấy từ API, trang chủ có link `/products/<slug>` | Dòng `FAIL ... outage/fallback content`: SSR trả 200 nhưng hiện bảng "Backend API đang tạm ngưng" | – |
-
-Ảnh (Word: Chương 2, mục 2.5 "Triển khai container"; che IP):
-- `P5-5-01-deploy-log.png`: lấy đoạn từ migrate tới `deployed`.
-- `P5-5-02-compose-ps.png`
-- `P5-5-03-slice.png`
-- `P5-5-04-shop-kin.png`: trình duyệt ở `localhost:18188`.
-
-## Giai đoạn 6 · Công khai qua Tunnel riêng
-
-| Bước | Lệnh | Kết quả mong đợi | Dừng nếu | Hoàn tác |
-|---|---|---|---|---|
-| 6.1 | Sửa `/opt/sneakerstore/.env.prod` thành `COMPOSE_PROFILES=tunnel`, rồi chạy lại `sudo .../deploy.sh --manifest /tmp/release.env` (hoặc `docker compose ... up -d --wait cloudflared`) | `cloudflared` healthy. Log có `Registered tunnel connection` (thường 4 dòng) | Log báo lỗi credentials | `docker compose ... stop cloudflared`: shop lập tức không còn công khai |
-| 6.2 | Từ Windows: `curl.exe -sI https://sneakerstore.duonghieuduc.id.vn/` | `HTTP/2 200`, `server: cloudflare`, có `strict-transport-security: max-age=31536000`, `content-security-policy` kết thúc bằng `upgrade-insecure-requests` | 502 hoặc 530: xem log `cloudflared` | Như 6.1 |
-| 6.3 | `curl.exe -sI http://sneakerstore.duonghieuduc.id.vn/products` | `301` hoặc `308` sang `https://...` (do Cloudflare hoặc gateway) | Trả 200 qua http | – |
-| 6.4 | `curl.exe -s https://sneakerstore.duonghieuduc.id.vn/api/health` | `"database":"up"` | – | – |
-| 6.5 | Trên VPS: `sudo docker logs --tail 5 sneakerstore-gateway-1` | Trường `ip` là IP thật của bạn (khớp với `curl.exe -s https://ifconfig.me`), trường `peer` là `unix:` | `ip` là IP nội bộ: realip không hoạt động | – |
-| 6.6 | Thử truy cập thẳng origin, bỏ qua Cloudflare, từ Windows: `curl.exe -m 5 http://<IP-VPS>:8188/`, `:4000`, `:5432` | Tất cả timeout hoặc bị từ chối. Shop chỉ đi vào được qua tunnel | Có cổng nào trả lời | Như 5.1 |
-
-Ảnh:
-- `P5-6-01-https-headers.png`: Word mục 2.4.
-- `P5-6-02-redirect.png`: Word mục 2.4.
-- `P5-6-03-ip-that-log.png`: che IP thật, chỉ chừa 2 octet cuối. Word mục 3.6 "Xác thực nguồn proxy và IP khách".
-- `P5-6-04-origin-dong.png`: che IP VPS. Word mục 3.6.
-- `P5-6-05-website.png`: chụp trình duyệt ở trang chủ và trang sản phẩm. Word mục 2.5.
-
-**Về IP của VPS.** Subdomain `load.duonghieuduc.id.vn` đang để DNS only và trỏ thẳng IP VPS, nên IP này vẫn công khai. Tunnel giúp shop không mở cổng inbound nào, và origin không trả lời khi truy cập trực tiếp (bước 6.6). Tuy vậy, tấn công nhắm vào IP chung vẫn có thể làm nghẽn băng thông hoặc CPU của cả máy. Ghi rõ ngoại lệ này trong báo cáo, mục 3.6.
-
-## Giai đoạn 7 · Rate limit, WAF, backup và tự phục hồi
-
-| Bước | Lệnh (Windows PowerShell trừ khi ghi khác) | Kết quả mong đợi | Ảnh (Word) |
-|---|---|---|---|
-| 7.1 | `1..80 \| % { (iwr -SkipHttpErrorCheck -UseBasicParsing "https://sneakerstore.duonghieuduc.id.vn/api/products?limit=4&n=$_").StatusCode } \| group` | Có cả 200 và 429, không có 5xx. Chờ 60 giây rồi gửi lại thì trả 200 | `P5-7-01-rate-limit.png` (mục 3.4) |
-| 7.2 | `curl.exe -s -o NUL -w "%{http_code}\n"` lần lượt với `/.env`, `/wp-login.php`, `"/products?q=<script>"`, và với `-A sqlmap/1.8 /` | 403 (với một số đường dẫn Cloudflare có thể chặn trước) | `P5-7-02-waf.png` (mục 3.5) |
-| 7.3 | VPS: `sudo systemctl enable --now sneakerstore-backup.timer sneakerstore-watchdog.timer && sudo systemctl start sneakerstore-backup.service && sudo ls -l /var/backups/sneakerstore` | Có `*-db.dump.gpg`, `*-uploads.tgz.gpg`, `*.sha256`, quyền 0600 | `P5-7-03-backup.png` (mục 2.6) |
-| 7.4 | Giải mã thử trên PC rồi chạy `restore.sh verify <prefix>` (trên VPS hoặc máy có Docker) | In ra số bảng, sản phẩm và đơn hàng, cuối cùng là `verify ok` | `P5-7-04-restore-verify.png` (mục 2.6) |
-| 7.5 | Tự phục hồi: `sudo kill -9 $(docker inspect -f '{{.State.Pid}}' sneakerstore-backend-1)`, rồi `watch -n1 docker ps` | backend tự khởi động lại, khoảng 15–30 giây sau báo `healthy`. Trang `/products` vẫn trả 200 nhờ cache | `P5-7-05-self-heal.png` (mục 2.5) |
-| 7.6 | `systemctl list-timers 'sneakerstore*'` | Có 2 timer active | `P5-7-06-timers.png` (mục 2.5) |
-
-## Giai đoạn 8 · CI/CD qua Tailscale (phối hợp thành viên 4, khi patch đã được duyệt)
-
-1. **Tailnet.** Trong admin Tailscale, thêm tag `tag:ci` vào ACL, chỉ cho phép `tag:ci → <VPS>:8686`. Tạo OAuth client có scope `auth_keys`, gắn tag `tag:ci`. Lưu vào GitHub Secrets `TS_OAUTH_CLIENT_ID` và `TS_OAUTH_SECRET`.
-2. **User deploy.** `sudo adduser --disabled-password --gecos "" ssdeploy`. Dán một dòng theo mẫu `infra/zhost/ssh/ssdeploy.authorized_keys.example` (thay khóa công khai `sneakerstore_ci.pub`). Sau đó `sudo visudo -cf infra/zhost/sudoers.d/sneakerstore-deploy && sudo install -m 440 infra/zhost/sudoers.d/sneakerstore-deploy /etc/sudoers.d/`. **Không** thêm `ssdeploy` vào nhóm `docker` hay `sudo`.
-3. **Host key.** Chạy `ssh-keyscan -p 8686 <tên-tailscale-VPS>` **từ máy quản trị**, so fingerprint với `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` trên VPS. Khớp thì lưu vào secret `VPS_KNOWN_HOSTS`. Lưu thêm `VPS_HOST` (tên Tailscale) và `VPS_SSH_KEY` (khóa riêng `sneakerstore_ci`).
-4. **Chạy thử.** Chạy workflow bằng *Run workflow*. Job deploy in log của `deploy.sh`, bước cuối báo `live <tag>`. Ảnh `P5-8-01-actions.png`: che tên tailnet và IP. Word: mục 2.7 "CI/CD".
-5. **Rollback.** Chạy `sudo /opt/sneakerstore/infra/zhost/deploy.sh --rollback`. Kết quả: bản trước (`release.prev.env`) chạy lại, `verify` đạt, và hai file được hoán đổi. Chạy `--rollback` lần nữa sẽ quay lại bản mới hơn. Nếu bản trước không qua `verify` thì script dừng và giữ nguyên `release.env`. Ảnh `P5-8-02-rollback.png`, Word mục 2.7.
-
-## Giai đoạn 9 · Xác nhận lab không bị ảnh hưởng
-
-Chạy lại bước 1.4, rồi trên VPS chạy:
-
+```powershell
+Set-Location C:\Users\ADMIN\Downloads\sneakerstore
+git branch -vv --list '*p5*'
+git log --oneline e44af40..feat/zhost-p5-infra
+$out = 'C:\Users\ADMIN\Downloads\SneakerStore-P5-e44af40\P5\P5_HOST.tar'
+git archive --format=tar --output=$out feat/zhost-p5-infra docker-compose.prod.yml infra/zhost infra/nginx/nginx.conf infra/nginx/shop infra/postgres infra/cloudflared/config.yml
+Get-FileHash -Algorithm SHA256 -LiteralPath $out
 ```
+
+**0.2–0.4 · Chỉ dành cho giai đoạn 6.** Bỏ qua hoàn toàn khi chạy kín. Chủ zone kiểm tra tên shop chưa tồn tại, danh sách tunnel và trạng thái Universal SSL. Giữ mọi bản ghi, SSL/TLS và rule toàn zone như cũ.
+
+**0.5 · Backup.** Dùng GnuPG trên PC, tạo khóa mã hóa dự phòng có mật khẩu, lưu khóa riêng và bản khôi phục ngoài VPS. Chỉ xuất khóa công khai theo fingerprint bằng `gpg --armor --output backup-recipient.asc --export FINGERPRINT`. Không dùng chuyển hướng PowerShell để ghi file khóa.
+
+**0.6 · SSH.** Nếu cần tài khoản mới, dùng `ssh-keygen -t ed25519 -f ssadmin_ed25519` với passphrase, giữ private key trên PC. Chỉ đưa file `.pub` lên máy chủ. Khóa CI là cặp khác, chưa cần tạo.
+
+**0.7 · Bản phát hành.** Đối chiếu artifact `release-manifest` do nhóm duyệt hoặc lập `release.env` từ ba digest thật của cùng commit. Mẫu `infra/zhost/release.env.example` chỉ minh họa. Repo cố định `ghcr.io/gruntttttt/sneakerstore-` với hậu tố `backend`, `frontend` và `backend-migrate`, mỗi giá trị có `@sha256:` cùng 64 số hex thường. `APP_VERSION` là SHA hoặc tag của bản build. Kiểm tra linux/amd64, target runner/runner/migrate, URL frontend khi build và quyền đọc package. Chưa có digest thì dừng ở khảo sát. Không dùng digest registry mô phỏng hoặc số 0 trong mẫu.
+
+### Thiết lập MobaXterm và ảnh
+
+- Kết nối Tailscale hiện có trên PC. Mở **Session → SSH**, Remote host là tên hoặc IP Tailscale đã xác nhận, cổng **8686**, tài khoản quản trị hiện có. Kiểm fingerprint qua nguồn quản trị tin cậy. Dừng nếu lệch. Không bật Tailscale SSH.
+- Giữ tab A làm phiên cứu hộ. Tab B để chạy lệnh Ubuntu. Dùng PowerShell Windows cho các khối ghi PowerShell. Dùng SFTP của tab SSH để gửi file vào thư mục cá nhân. Trước khi đổi quyền SSH cần mở được console Zhost.
+- Lưu ảnh trong `Anh_P5/`. Tắt ghi terminal khi xử lý khóa hoặc thông tin đăng nhập. Che địa chỉ IP công khai và tailnet, hostname, email, fingerprint, Zone/Account/Tunnel ID, token, cookie, QR và nội dung bí mật. Chụp lệnh cùng kết quả, ghi thời điểm và chú thích vị trí trong Word theo bảng cuối.
+
+## 1. Khảo sát chỉ đọc
+
+**1.1–1.3 · Tab A.** Không cài gói hay đổi cấu hình. Ghi lại đúng đơn vị, múi giờ và thời điểm.
+
+```bash
+date -Is
+uname -m
+cat /etc/os-release
 free -m
-docker stats --no-stream
-systemctl status sneakerstore.slice
+swapon --show
+vmstat 1 10
+cat /proc/pressure/{cpu,memory,io}
+df -B1 / /var/lib/docker /var/lib/containerd /var/log
+df -i /
+sudo docker info --format '{{.ServerVersion}} {{.CgroupDriver}} {{.CgroupVersion}} {{.DockerRootDir}}'
+sudo docker compose version
+sudo ss -ltnp
+sudo systemctl is-active haproxy apache2 mysql tailscaled docker
 ```
 
-**Kết quả mong đợi:**
-- Mọi site lab trả **đúng mã** như ở mốc trước.
-- Slice của shop không vượt `MemoryMax`.
-- `swapon --show` không tăng liên tục.
+Máy khảo sát là Ubuntu 24.04 amd64, Docker cgroup v2 driver systemd. Kiểm tra HAProxy 80/443/8404, SSH 8686, Grafana 3000, Kuma 3001, Prometheus 9090, exporter 9100 và Nginx lab 8096. Cổng 8188 phải trống khi cài mới. Giữ đường Serve hiện có. So sánh trạng thái thực, không bật dịch vụ chỉ để khớp mẫu.
 
-Ảnh `P5-9-01-lab-sau.png`. Word: mục 2.6 "Bảo toàn lab", đặt cạnh `P5-1-04`.
+**1.4 · PowerShell trên PC.** Ghi mã HTTP và thời gian từng site trước, trong và sau. Dùng thêm kiểm tra nội dung cùng dashboard sẵn có. Tên hoặc đường dẫn riêng của lab cần so với danh sách chủ lab quản lý.
 
-## Điều kiện dừng chung
+```powershell
+$sites = 'duonghieuduc.id.vn','www.duonghieuduc.id.vn','my.duonghieuduc.id.vn','load.duonghieuduc.id.vn','lab5.duonghieuduc.id.vn'
+foreach ($site in $sites) {
+    curl.exe -sS --max-time 10 -o NUL -w "%{http_code} %{time_total} %{url_effective}\n" "https://$site/"
+}
+```
 
-Dừng ngay và hoàn tác bước gần nhất nếu xảy ra một trong các trường hợp sau:
-- Một site lab đổi mã trạng thái.
-- Grafana, Kuma hoặc Prometheus mất kết nối.
-- `MemAvailable` dưới 250 MiB trong hơn 1 phút.
-- Swap tăng liên tục.
-- `dmesg` có `Out of memory` nhắm vào tiến trình **không thuộc** shop.
+**1.5–1.6 · Tab A.** Kiểm tra quyền truy cập qua `tailscale0`, không công khai 8686. Không xuất `docker inspect` đầy đủ.
 
-**Hoàn tác toàn phần** (giữ dữ liệu):
-1. Chạy `docker compose -p sneakerstore ... down`.
-2. Tắt timer: `systemctl disable --now sneakerstore-backup.timer sneakerstore-watchdog.timer`.
-3. Nếu muốn gỡ hẳn khỏi Internet, xóa CNAME `sneakerstore` trên Cloudflare.
+```bash
+sudo ufw status numbered
+sudo sshd -T | grep -E '^(port|permitrootlogin|passwordauthentication|authenticationmethods) '
+sudo systemctl is-active fail2ban
+sudo docker ps -a --format '{{.Names}} {{.Ports}} {{.Label "com.docker.compose.project"}}'
+sudo docker volume ls --filter name=sneakerstore
+sudo docker network ls
+sudo docker stats --no-stream
+sudo ls -ld /opt/sneakerstore /var/backups/sneakerstore
+```
 
-Lab không cần bất kỳ thao tác nào vì không có cấu hình nào của lab bị sửa.
+**Quyết định sau khảo sát.** Thiếu bất kỳ điều kiện nào thì chỉ lưu ảnh và kết quả. Với máy chưa cài, cần MemAvailable tối thiểu **1.183 MiB**, dung lượng trống **5.360 MiB** trên filesystem chung, đủ inode và mạng Docker không chồng Tailscale. Thu nền 24–72 giờ gồm giờ lab bận. Số đo tức thời và `preflight.sh` đều cần thiết. Không suy ra khả năng nâng cấp từ lần cài đầu. Có dữ liệu, project cùng tên, port xung đột, trạng thái lab bất thường, chưa duyệt mã, thời gian thao tác hoặc bản phát hành thì dừng. Không prune, hạ trần lab, xóa log, tăng swap, restart Docker hay reboot.
 
-## Vị trí ảnh trong Word (tóm tắt)
+## 2. SSH key, sudo và đường cứu hộ
 
-| Chương / mục | Ảnh |
+Chỉ làm phần cần thiết sau phê duyệt của chủ máy. Nếu đã có tài khoản và chính sách phù hợp, dùng bằng chứng hiện trạng. Các bước 2.5–2.6 và 3.2 cần file ở bước 4.1. Có thể làm 4.1 trước các bước đó. Mọi thay đổi chính sách dùng chung cần duyệt riêng, không phải điều kiện để khảo sát.
+
+**2.1–2.3.** Chỉ tạo khi `getent passwd ssadmin` xác nhận chưa có. Gửi khóa công khai vào home của tài khoản đang thao tác. Không ghi đè `authorized_keys` hiện hữu.
+
+```bash
+sudo adduser ssadmin
+sudo usermod -aG sudo ssadmin
+sudo install -d -m 700 -o ssadmin -g ssadmin /home/ssadmin/.ssh
+sudo install -m 600 -o ssadmin -g ssadmin "$HOME/ssadmin_ed25519.pub" /home/ssadmin/.ssh/authorized_keys
+```
+
+Mở phiên **mới** trên MobaXterm, chọn *Advanced SSH settings → Use private key*, tài khoản `ssadmin`, cổng 8686. Chạy `sudo -v && id`. Chỉ nhập mật khẩu sudo trong terminal tương tác.
+
+**2.4–2.6.** Kiểm tra console cứu hộ và khóa của mọi quản trị viên lab trước khi tắt root hoặc mật khẩu. Thiếu đường cứu hộ thì hoãn. Sau 4.1, chỉ khi file đích chưa có và đã kiểm tra các drop-in khác, chạy trong tab B.
+
+```bash
+file=/etc/ssh/sshd_config.d/10-sneakerstore-hardening.conf
+sudo test ! -e "$file" && sudo install -m 644 /opt/sneakerstore/infra/zhost/ssh/10-sneakerstore-hardening.conf "$file" &&
+sudo sshd -t && sudo systemctl reload ssh
+sudo sshd -T | grep -E '^(port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|authenticationmethods) '
+```
+
+Cần cổng 8686, root và password đều `no`, `publickey` hoạt động trong phiên mới có sudo. Nếu lỗi, dùng tab A chuyển **riêng file vừa tạo** ra ngoài thư mục cấu hình bằng `sudo mv /etc/ssh/sshd_config.d/10-sneakerstore-hardening.conf /root/10-sneakerstore-hardening.conf.p5-disabled` rồi `sudo sshd -t && sudo systemctl reload ssh`. Không đóng tab A trước khi thử lại.
+
+## 3. Fail2ban và UFW
+
+**3.1–3.4.** Dùng `sudo fail2ban-client status` và `sudo fail2ban-client status sshd` nếu đã cài. Mẫu `infra/zhost/fail2ban/jail.d/sneakerstore-sshd.local` tác động jail chung `[sshd]`. Nếu jail do lab quản lý, giữ nguyên và ghi ngoại lệ. Không tự cài thêm gói trên máy đang phục vụ lab. Khi chủ lab duyệt và không có cấu hình bị ghi đè, tạo bản sao mẫu, bổ sung duy nhất IP Tailscale của máy cứu hộ với /32 vào `ignoreip`, tránh miễn trừ cả dải.
+
+```bash
+j=/etc/fail2ban/jail.d/sneakerstore-sshd.local
+sudo test ! -e "$j" && sudo install -m 644 /opt/sneakerstore/infra/zhost/fail2ban/jail.d/sneakerstore-sshd.local "$j"
+sudoedit "$j"
+sudo fail2ban-client -t && sudo fail2ban-client reload sshd
+sudo fail2ban-client status sshd
+sudo ufw status numbered
+```
+
+Dừng nếu lệnh cài không thành công. Chỉ reload jail đã hoạt động. Nếu chưa có dịch vụ hoặc jail, để chủ máy quyết định lịch kích hoạt. Khi lỗi, chuyển file vừa thêm về `/root/sneakerstore-sshd.local.p5-disabled`, kiểm tra và nạp lại đúng jail. Không thử đăng nhập sai trên máy chung. Dùng log regex local và trạng thái thực. Danh sách UFW phải giữ nguyên.
+
+## 4. Gói host và cấu hình kín
+
+**4.1 · Tab B.** Chuyển `P5_HOST.tar` bằng SFTP vào home. So `sha256sum "$HOME/P5_HOST.tar"` với Windows, dùng `tar -tf` kiểm danh sách thành phần và xác nhận các thư mục đích chưa tồn tại. Nếu có dữ liệu cũ, dừng và lập biên bản. Không giải nén đè. Kiểm tra cả file trùng tên trong `/etc/systemd/system`.
+
+```bash
+base=/opt/sneakerstore
+z=$base/infra/zhost
+sudo mkdir -m 0700 "$base" &&
+sudo tar --no-same-owner -xf "$HOME/P5_HOST.tar" -C "$base" &&
+sudo test -x "$z/deploy.sh" && sudo test -x "$z/watchdog.sh"
+```
+
+Giữ thư mục cha thuộc root, quyền 0700 để user host trùng UID container không đọc được bí mật. Không dùng `cd` vào thư mục này từ shell thường. Sau khi mở tab mới, đặt lại `base` và `z`. Dừng nếu bất kỳ lệnh nào lỗi.
+
+**4.2–4.5.** Gửi `backup-recipient.asc` vào home. Kiểm tra fingerprint. Tạo bảy file của shop, file thứ tám là JSON tunnel chỉ có ở giai đoạn 6. UID PostgreSQL là 70, Node là 1000, cloudflared là 65532. Không chạy tạo lại khi đã có dữ liệu và thiếu mật khẩu cũ. Không đưa khóa riêng GPG lên máy.
+
+```bash
+sudo "$z/make-secrets.sh"
+sudo install -o root -g root -m 0400 "$HOME/backup-recipient.asc" "$base/secrets/backup-recipient.asc"
+sudo install -o root -g root -m 0600 "$z/env.prod.example" "$base/.env.prod"
+sudo grep -E '^(COMPOSE_PROFILES|SHOP_CGROUP_PARENT|GATEWAY_LOOPBACK_PORT)=' "$base/.env.prod"
+sudo ls -ln "$base/secrets"
+```
+
+Phải thấy `COMPOSE_PROFILES=` trống, `sneakerstore.slice` và `8188`. Bảo toàn mode 0400 của từng secret, 0711 của thư mục con. SMTP có thể để trống cho demo kín. Trước khi nghiệm thu quên mật khẩu cần cấu hình máy chủ gửi thật và nhập mật khẩu vào đúng file qua kênh bí mật. Không ghi mật khẩu vào lịch sử terminal.
+
+**4.6–4.7.** Cài đúng năm unit của shop, nạp định nghĩa và khởi động slice. Không restart daemon Docker.
+
+```bash
+for unit in sneakerstore.slice sneakerstore-{backup,watchdog}.{service,timer}
+do
+  sudo test ! -e "/etc/systemd/system/$unit" &&
+  sudo install -m 0644 "$z/systemd/$unit" /etc/systemd/system/ || break
+done
+sudo systemctl daemon-reload
+sudo systemctl start sneakerstore.slice
+sudo systemctl show sneakerstore.slice -p CPUQuotaPerSecUSec -p MemoryMax -p MemorySwapMax
+sudo "$z/preflight.sh"
+```
+
+Chỉ tiếp tục khi cả năm file đúng, quota 850 ms/s, MemoryMax 788529152, swap 0, không có FAIL, mọi WARN đã được đối chiếu. Nếu chưa đủ, giữ shop tắt. Khi hủy cài đặt, chỉ thu hồi đúng file đã thêm theo biên bản, giữ nguyên dữ liệu và bản sao.
+
+## 5. Chạy kín
+
+**5.1.** Chép manifest đã duyệt vào home, quyền 0600, đặt tên **candidate.env**. Dùng bản không chứa token. Với package private, chỉ chạy nếu đã có phương thức đọc GHCR hợp lệ, chẳng hạn token ngắn hạn trên stdin của workflow đã duyệt. Không lưu token vào manifest hoặc `.env.prod`. Không bật tác vụ CI tự động trong buổi thực hành.
+
+```bash
+chmod 600 "$HOME/candidate.env"
+sudo "$z/deploy.sh" --manifest "$HOME/candidate.env"
+```
+
+Đợi dòng `deployed` đúng phiên bản. Script kiểm manifest, cấu hình và dung lượng, lấy image nền còn thiếu, tải ba digest, backup khi DB đang chạy, migrate và xác minh qua gateway. Lần đầu DB trống có ghi chú giới hạn nội dung. Không seed dữ liệu demo trên VPS. Nếu lỗi dừng tại đây, xem mục 8. Khi chưa có `release.env` và đã có container do lần đầu thất bại, dùng manifest ứng viên đã duyệt thay cho file release để đọc trạng thái và dừng đúng project. Không tự xóa volume hoặc bỏ kiểm tra backup.
+
+**5.2–5.3.** Tạo hàm Bash ở tab B để tránh nhầm project. Giữ nguyên hai file môi trường và đường dẫn tuyệt đối. Nếu mở tab lại, khai báo lại biến và hàm.
+
+```bash
+base=/opt/sneakerstore
+z=$base/infra/zhost
+release=$base/release.env
+shop() {
+  sudo docker compose -p sneakerstore --env-file "$base/.env.prod" \
+    --env-file "$release" -f "$base/docker-compose.prod.yml" "$@"
+}
+shop ps -a
+sudo docker ps --filter label=com.docker.compose.project=sneakerstore --format '{{.Names}} {{.Ports}}'
+sudo systemd-cgls -u sneakerstore.slice
+sudo cat /sys/fs/cgroup/sneakerstore.slice/{cpu.max,memory.current,memory.events,memory.swap.max}
+sudo docker network inspect sneakerstore_db --format '{{.Internal}}'
+```
+
+PostgreSQL, backend, frontend và gateway cần `healthy`. `gateway-init` phải thoát 0. Migrate chạy một lần rồi tự gỡ. Chưa có cloudflared. Chỉ `127.0.0.1:8188->8080/tcp` được ánh xạ. Phải thấy mạng DB internal và các scope thuộc slice. Nếu sai, dừng shop theo mục 9.
+
+**5.4.** MobaXterm → Tunneling → New SSH tunnel → Local port forwarding. Bind local 127.0.0.1 cổng 18188, đích 127.0.0.1 cổng 8188, dùng SSH hiện có qua Tailscale cổng 8686. Mở `http://localhost:18188/products`, kiểm tra HTML, API và trạng thái danh mục trống. Phiên HTTP này chỉ dùng để xem. Cookie Secure, kiểm tra Origin và URL build HTTPS có thể ngăn đăng nhập. Không hạ bảo mật để thử admin.
+
+**5.5–5.6.** Nếu cần quản trị viên đầu tiên, trong cửa sổ yên tải dùng `shop run --rm --no-deps --pull never backend npm run admin:create` với TTY. Nhập tên, email, mật khẩu và xác nhận. Mong đợi “Đã tạo quản trị viên.” Không ghi terminal. Kiểm tra bản phát hành.
+
+```bash
+version=$(sudo sed -n 's/^APP_VERSION=//p' "$base/release.env")
+test -n "$version" && sudo "$z/verify.sh" "$version"
+```
+
+Cần chín dòng `ok`, cả hai endpoint phiên bản đúng. Chạy lại sau khi có sản phẩm và thương hiệu qua phiên HTTPS được duyệt. Chỉ khi có dữ liệu mới đánh giá đầy đủ nội dung. Thực hiện 7.3–7.6, so sánh lab và quan sát tối thiểu 24 giờ trước khi xét công khai.
+
+## 6. Chỉ công khai khi chủ zone và chủ lab duyệt riêng
+
+Nếu chưa được duyệt, bỏ qua toàn bộ mục này. Chưa đạt kiểm thử mua hàng thì không mở bán. Việc thử HTTPS công khai cần cửa sổ kiểm tra được chấp thuận.
+
+**6.1 · Thực hiện 0.2–0.4 tại thời điểm này.** Trên PC, sau khi kiểm tra tài khoản và tên chưa dùng, tạo tunnel riêng `cloudflared tunnel create sneakerstore` bằng tài khoản đã đăng nhập và có quyền. Không dùng hoặc ghi đè tunnel, token, cert của lab5. Giữ cert quản trị trên PC. Chuyển JSON của đúng UUID qua SFTP vào thư mục cá nhân quyền 0700, tên `shop-tunnel.json`. Không chép vào `/tmp` dùng chung.
+
+```bash
+chmod 600 "$HOME/shop-tunnel.json"
+sudo "$z/make-secrets.sh" --cloudflared "$HOME/shop-tunnel.json"
+sudoedit "$base/infra/cloudflared/config.yml"
+sudoedit "$base/.env.prod"
+sudo "$z/preflight.sh" && shop pull --policy missing cloudflared &&
+shop up -d --no-deps --pull never cloudflared
+shop ps cloudflared
+shop logs --tail 30 cloudflared
+```
+
+Thay đúng `TUNNEL_ID_PLACEHOLDER` và đặt `COMPOSE_PROFILES=tunnel`. Trong triển khai kín image connector có thể chưa có. Lệnh `pull` ở trên lấy đúng bản đã ghim nếu thiếu. Thu hồi bản JSON trung chuyển sau khi xác nhận cài đúng. Xác nhận `Registered tunnel connection`, trạng thái connector ở dashboard, RAM và lab. Cloudflared không có Docker healthcheck trong Compose này. Nếu không đạt, dừng connector theo mục 9.
+
+Chỉ khi được phép thêm tên mới, dùng PC chạy `cloudflared tunnel route dns sneakerstore sneakerstore.duonghieuduc.id.vn`. Xác nhận một CNAME proxied mới trên đúng zone. Không dùng tùy chọn ghi đè. Nếu đã có bản ghi cùng tên, dừng. Giữ SSL/TLS mode và các tunnel khác.
+
+**6.2–6.6 · PowerShell.** Kiểm tra chứng chỉ trình duyệt, tên và ngày hết hạn. Không dùng tùy chọn bỏ kiểm tra TLS.
+
+```powershell
+$name = 'sneakerstore.duonghieuduc.id.vn'
+curl.exe -sSI "https://$name/"
+curl.exe -sSI "http://$name/products"
+curl.exe -fsS "https://$name/api/health"
+curl.exe -fsS "https://$name/api/health/live"
+curl.exe -fsS "https://$name/frontend-health"
+```
+
+Cần HTTPS 200, HSTS, CSP, HTTP chuyển về HTTPS, DB up và cả hai version khớp. Xem `shop logs --tail 20 gateway` sau khi mở trang, so địa chỉ khách với IP ra của PC, peer socket `unix:`. Kiểm tra từ mạng ngoài được phép tới IP công khai của chính VPS trên ba cổng 8188, 4000, 5432 bằng `Test-NetConnection -ComputerName $vpsIp -Port 8188` từng cổng. `TcpTestSucceeded` phải là False. Không suy ra IP VPS đã ẩn vì subdomain `load` còn DNS only. Chứng chỉ edge khác với kiểm chứng cấp và gia hạn Let's Encrypt tại origin.
+
+## 7. Bằng chứng vận hành
+
+- **7.1–7.2.** Dùng `raw/r3/checks.log` và bảng k6 để minh họa kiểm soát tốc độ, WAF. Trên VPS chỉ đối chiếu cấu hình và log hợp lệ sẵn có. Không chạy k6 hoặc cố tạo quá tải trên máy chung. Không nhận kết quả mô phỏng là bằng chứng Cloudflare thật.
+- **7.3.** Trong giờ yên tải, kiểm dung lượng trước, bật đúng hai timer và chạy thử backup. Kiểm file mã hóa, chủ sở hữu root, quyền 0600, log không có lỗi. Giữ tối đa bảy bộ và có bản ngoài VPS. Không để việc sao lưu tiêu vào biên trống 1.536 MiB.
+
+```bash
+sudo systemctl enable --now sneakerstore-backup.timer sneakerstore-watchdog.timer
+sudo systemctl start sneakerstore-backup.service
+sudo ls -lh /var/backups/sneakerstore
+sudo systemctl list-timers 'sneakerstore*'
+sudo journalctl -u sneakerstore-backup.service -u sneakerstore-watchdog.service -n 30 --no-pager
+```
+
+- **7.4.** Sao chép đúng bộ `STAMP-db.dump.gpg`, `STAMP-uploads.tgz.gpg` và `STAMP.sha256` về môi trường khôi phục cô lập được phép. Trong thư mục riêng dùng `sha256sum -c STAMP.sha256` cho cả hai tệp mã hóa, giải mã bằng GPG trên PC. Tạo lại manifest riêng cho hai file rõ bằng `sha256sum STAMP-db.dump STAMP-uploads.tgz > STAMP.sha256` trong thư mục khác. Giữ bản gốc riêng. Chạy `restore.sh verify /đường/dẫn/STAMP` trong môi trường Linux có project thử với Postgres đang chạy, `SS_PROJECT` trỏ đúng project đó. Kiểm `verify ok`, bảng, dòng, uploads. Đây là thao tác với dữ liệu nhạy cảm, không đưa dữ liệu vào báo cáo hoặc Git. Không chạy restore live để chụp ảnh.
+- **7.5–7.6.** Dùng `recovery.json` và D7 local cho sự cố có chủ đích. Trên VPS ghi timer, health và nhật ký thực. Watchdog kiểm tra mỗi hai phút, tối đa ba lần restart mỗi tên container trong giờ gần nhất. Nếu đạt giới hạn, dừng phát hành và điều tra. Không gửi SIGSTOP/SIGKILL hoặc reboot máy chung.
+
+## 8. CI/CD và quay lui
+
+**8.1.** Chỉ sau khi thành viên 4 duyệt, kiểm guard của image, artifact, nguồn commit và job deploy. Workflow đề xuất có thể bỏ qua deploy khi thiếu secret. Trạng thái xanh không chứng minh đã lên VPS. Đối chiếu tài khoản `ssdeploy` không thuộc sudo/docker, forced command trong `infra/zhost/ssh/ssdeploy.authorized_keys.example`, sudoers chỉ `deploy.sh --manifest-stdin`, host key đã kiểm độc lập và đường SSH 8686 được phép. Không đổi ACL, Serve, tag hay khóa hiện có của Tailscale. Thiếu quyền riêng cho CI thì hoãn CI.
+
+**8.2.** Khi ứng dụng mới lỗi, D3 khôi phục bản đang chạy trước lần thử. Nếu operator cần đổi về phiên bản trước, kiểm tra hai manifest, đủ image local, schema tương thích, backup đã xác minh và lịch cho phép gián đoạn. Dùng `sudo "$z/deploy.sh" --rollback` rồi kiểm mục 5.2–5.6 cùng mục 9. Lệnh thành công hoán đổi hai mốc, lần tiếp theo sẽ đổi ngược. Không dùng lệnh này để cứu lần đầu khi chưa có mốc. Không tự hạ schema. Nếu migration lỗi hoặc khôi phục thất bại, dừng lưu lượng, giữ log cùng bản sao và đánh giá riêng trước khi ghi lại dữ liệu.
+
+## 9. Bảo toàn lab và điều kiện dừng
+
+Chạy lại 1.1–1.6, so với mốc ban đầu. Theo dõi MemAvailable, `vmstat`, PSI, OOM, throttling, dung lượng, inode và độ trễ lab. Dừng ngay khi lab đổi mã hoặc nội dung bất thường, mất đường quản trị, container ra ngoài slice, xuất hiện OOM, MemAvailable dưới 367 MiB hay đĩa còn dưới 1.536 MiB. Tạm ngừng khi swap-in/out kéo dài 30 giây, CPU bận trên 85% trong một phút, steal/iowait trên 10% một phút hoặc p95 lab tăng trên 20% hai cửa sổ liên tiếp. Đối chiếu với chủ lab trước khi tiếp tục.
+
+1. Nếu đã bật tunnel, chạy `shop --profile tunnel stop cloudflared`, đặt lại `COMPOSE_PROFILES=` trống. Chỉ chủ zone quyết định thu hồi đúng CNAME shop đã thêm.
+2. Khi cần ngừng toàn shop, dừng timer đã bật bằng `sudo systemctl disable --now sneakerstore-backup.timer sneakerstore-watchdog.timer`. Xác nhận không đang backup hoặc migrate. Nếu lần đầu chưa có release, đặt `release=$HOME/candidate.env` của đúng lần thử trước khi gọi hàm `shop`.
+3. Chạy `shop --profile tunnel stop`, kiểm tra `shop --profile tunnel ps -a` và lặp mục 1.4. Giữ volume, image, file cấu hình, log và manifest. Không dùng `down -v`, dọn toàn Docker hoặc tác động dịch vụ lab.
+
+## Ảnh và vị trí đưa vào Word
+
+Mỗi mã đại diện một ảnh `P5-<mã>-<mô-tả>.png`. Ghi “chưa thực hiện” nếu thiếu bằng chứng, không thay bằng ảnh mô phỏng mà không ghi nguồn.
+
+| Chương | Mã ảnh và nội dung |
 |---|---|
-| 2.1 Hiện trạng và mã nguồn | P5-0-01, P5-1-01, P5-1-02, P5-1-03, P5-4-02 |
-| 2.2 DNS Cloudflare | P5-0-03 |
-| 2.3 Cloudflare Tunnel riêng | P5-0-02 |
-| 2.4 HTTPS và chuyển hướng | P5-0-04, P5-6-01, P5-6-02 |
-| 2.5 Container, tự khởi động, tự phục hồi | P5-5-01..04, P5-6-05, P5-7-05, P5-7-06 |
-| 2.6 Sao lưu và bảo toàn lab | P5-1-04, P5-7-03, P5-7-04, P5-9-01 |
-| 2.7 CI/CD | P5-8-01, P5-8-02 |
-| 3.1 UFW | P5-1-05, P5-3-03 |
-| 3.2 SSH key, sudo, root login | P5-2-01..03 |
-| 3.3 Fail2ban | P5-3-01, P5-3-02 |
-| 3.4 Rate limiting | P5-7-01 |
-| 3.5 WAF | P5-7-02 |
-| 3.6 Nguồn proxy và IP khách | P5-6-03, P5-6-04 |
-| 3.7 Cô lập DB và phân quyền | Ảnh `isolation.json` lấy từ bằng chứng local, cộng thêm lệnh `docker network inspect sneakerstore_db --format '{{.Internal}}'` → `true` |
-| 3.8 Bảo vệ ENV và bí mật | P5-4-01 |
+| 2.1 Máy và mã nguồn | 0-01 Git, 1-01 RAM/đĩa, 1-02 Docker, 1-03 cổng, 4-02 preflight |
+| 2.2–2.4 DNS, tunnel, HTTPS | 0-02 connector, 0-03 CNAME shop, 0-04 cert, 6-01 HTTPS, 6-02 redirect |
+| 2.5 Container và phục hồi | 5-01 deploy, 5-02 Compose, 5-03 slice, 5-04 trang kín, 6-05 shop HTTPS, 7-05 D7 local, 7-06 timer |
+| 2.6 Bảo toàn lab và backup | 1-04 trước, 9-01 sau, 7-03 backup, 7-04 restore verify |
+| 2.7 CI/CD | 8-01 workflow, 8-02 rollback, ghi môi trường |
+| 3.1–3.3 Host | 1-05 và 3-03 UFW, 2-01 sudo, 2-02 sshd, 2-03 chính sách root, 3-01 jail, 3-02 regex local |
+| 3.4–3.6 Gateway | 7-01 rate limit, 7-02 WAF, 6-03 IP thực đã che, 6-04 cổng origin |
+| 3.7–3.8 DB và bí mật | 5-02 mạng DB và isolation local, 4-01 quyền file, không chụp giá trị |
