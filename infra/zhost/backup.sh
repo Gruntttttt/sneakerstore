@@ -29,11 +29,18 @@ free=$(ss_free_mib "${SS_BACKUP_DIR}")
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 tmp="$(mktemp -d "${SS_BACKUP_DIR}/.tmp-${stamp}-XXXX")"
-trap 'rm -rf "${tmp}"' EXIT
+# Stop a gpg-agent that encryption may have started for the throwaway home, then drop everything.
+trap '[[ -d "${tmp}/.gnupg" ]] && timeout 10 gpgconf --homedir "${tmp}/.gnupg" --kill gpg-agent >/dev/null 2>&1; rm -rf "${tmp}"' EXIT
 
 encrypt() { # $1 = file ; replaces it with file.gpg when a recipient key is configured
   if [[ -s "${RECIPIENT}" ]]; then
-    gpg --batch --yes --quiet --trust-model always --recipient-file "${RECIPIENT}" -o "$1.gpg" --encrypt "$1"
+    # Throwaway gpg home inside this backup's private temp dir: sneakerstore-backup.service runs with
+    # ProtectHome=yes (no /root/.gnupg) and gpg exits 2 when it cannot use its home. Dot dir, so the
+    # globs below never move or checksum it; removed with ${tmp}.
+    local gh="${tmp}/.gnupg"
+    [[ -d "${gh}" ]] || mkdir "${gh}"                     # 0700: umask 077 is set above
+    gpg --homedir "${gh}" --batch --yes --quiet --no-random-seed-file --trust-model always \
+      --recipient-file "${RECIPIENT}" -o "$1.gpg" --encrypt "$1"
     rm -f "$1"
   fi
 }
