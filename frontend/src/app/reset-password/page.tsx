@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
 
+function subscribeHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const token = searchParams.get("token") || "";
+  const fragment = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
+  const token = new URLSearchParams(fragment.slice(1)).get("token") || searchParams.get("token") || "";
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -32,7 +38,9 @@ function ResetPasswordForm() {
         return;
       }
       toast.success("Đặt lại mật khẩu thành công! Vui lòng đăng nhập.");
-      router.push("/login");
+      router.replace("/login");
+    } catch {
+      setError("Không thể kết nối máy chủ. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }

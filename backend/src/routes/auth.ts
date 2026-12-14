@@ -202,17 +202,20 @@ router.post("/forgot-password", async (req, res) => {
       });
 
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-      const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
-      const result = await sendPasswordResetEmail({ to: user.email, resetUrl });
-      if (!result.sent) {
-        res.status(503).json({ error: result.error || "Không thể gửi email đặt lại mật khẩu." });
-        return;
+      // Keep the token in a fragment, outside HTTP access logs.
+      const resetUrl = new URL("/reset-password", appUrl);
+      resetUrl.hash = new URLSearchParams({ token: rawToken }).toString();
+      try {
+        await sendPasswordResetEmail({ to: user.email, resetUrl: resetUrl.href });
+      } catch {
+        await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+        console.error("Password reset email delivery failed");
       }
     }
 
     res.json({
       message:
-        "Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu (hiệu lực 60 phút) đã được gửi.",
+        "Nếu tài khoản hợp lệ, hãy kiểm tra hộp thư và thư rác để nhận liên kết có hiệu lực trong 60 phút.",
     });
   } catch (error) {
     console.error("Forgot password error:", error);
@@ -244,19 +247,27 @@ router.post("/reset-password", async (req, res) => {
 
     const newHash = await hashPassword(parsed.data.password);
 
-    await prisma.$transaction([
-      prisma.user.update({
+    const changed = await prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { id: resetRecord.id, usedAt: null, expiresAt: { gt: new Date() } },
+        data: { usedAt: new Date() },
+      });
+      if (!consumed.count) return false;
+      await tx.user.update({
         where: { id: resetRecord.userId },
         data: { passwordHash: newHash },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: resetRecord.id },
+      });
+      await tx.passwordResetToken.updateMany({
+        where: { userId: resetRecord.userId, usedAt: null },
         data: { usedAt: new Date() },
-      }),
-      prisma.session.deleteMany({
-        where: { userId: resetRecord.userId },
-      }),
-    ]);
+      });
+      await tx.session.deleteMany({ where: { userId: resetRecord.userId } });
+      return true;
+    });
+    if (!changed) {
+      res.status(400).json({ error: "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn." });
+      return;
+    }
 
     res.json({
       message: "Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.",

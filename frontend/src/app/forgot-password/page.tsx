@@ -27,6 +27,8 @@ export default function ForgotPasswordPage() {
       } else {
         setMessage(data.message);
       }
+    } catch {
+      setError("Không thể kết nối máy chủ. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
