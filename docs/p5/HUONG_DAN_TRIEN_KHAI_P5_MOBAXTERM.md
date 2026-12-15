@@ -6,14 +6,15 @@
 
 ## 0. Chuẩn bị trên Windows
 
-**0.1 · Lấy đúng mã local.** Trong PowerShell tại kho chính, kiểm tra bốn nhánh và gói host. Nhánh hạ tầng đang mở trong worktree `work`, chưa có trên remote. Gói `P5_HOST.tar` trong thư mục bàn giao lấy từ Git, giữ quyền thực thi Linux. So SHA-256 với bảng bàn giao. Muốn tự tạo lại từ đúng đầu nhánh được duyệt, dùng lệnh dưới. Không chép cả thư mục dự án, file `.env` local hoặc ZIP bằng chứng lên VPS.
+**0.1 · Lấy đúng mã local.** Trong PowerShell tại kho chính, kiểm tra các nhánh và gói host. Cấu hình hạ tầng đã duyệt nằm trên nhánh tích hợp `integration/zhost-p5`, chưa có trên remote. Nhánh này phải chứa commit đã xác minh `58b372e` (cấu hình cuối S3). Không tạo gói từ `feat/zhost-p5-infra`: nhánh đó dừng ở bản cũ `69afdec`. Gói `P5_HOST.tar` trong thư mục bàn giao lấy từ Git, giữ quyền thực thi Linux. So SHA-256 với bảng bàn giao. Muốn tự tạo lại, dùng lệnh dưới: lệnh ghi ra thư mục tạm, không đè gói bàn giao, và dòng kiểm commit tổ tiên phải in `True` trước khi dùng gói. Không chép cả thư mục dự án, file `.env` local hoặc ZIP bằng chứng lên VPS.
 
 ```powershell
 Set-Location C:\Users\ADMIN\Downloads\sneakerstore
 git branch -vv --list '*p5*'
-git log --oneline e44af40..feat/zhost-p5-infra
-$out = 'C:\Users\ADMIN\Downloads\SneakerStore-P5-e44af40\P5\P5_HOST.tar'
-git archive --format=tar --output=$out feat/zhost-p5-infra docker-compose.prod.yml infra/zhost infra/nginx/nginx.conf infra/nginx/shop infra/postgres infra/cloudflared/config.yml
+git merge-base --is-ancestor 58b372e integration/zhost-p5; $LASTEXITCODE -eq 0
+git log --oneline e44af40..integration/zhost-p5
+$out = "$env:TEMP\P5_HOST.tar"
+git archive --format=tar --output=$out integration/zhost-p5 docker-compose.prod.yml infra/zhost infra/nginx/nginx.conf infra/nginx/shop infra/postgres infra/cloudflared/config.yml
 Get-FileHash -Algorithm SHA256 -LiteralPath $out
 ```
 
