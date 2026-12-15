@@ -6,6 +6,8 @@
 #   preflight.sh --update    new release while the shop runs (deploy.sh, also after a failed first deploy)
 #   preflight.sh --operate   periodic check while the shop runs (24 h observation, before maintenance)
 #   preflight.sh --rollback  operator rollback to the kept previous release (deploy.sh --rollback)
+#   preflight.sh --start     before starting a stopped shop again (after the resource guard): the
+#                            operating budget is a hard requirement here, not a warning
 set -Eeuo pipefail
 SS_SCRIPT=preflight
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -19,54 +21,60 @@ case "$phase" in
   auto|--deploy)
     if [[ -f "$SS_RELEASE_FILE" || -n "$(docker ps -aq --filter "label=com.docker.compose.project=${SS_PROJECT}" 2>/dev/null)" ]]; then
       phase=update; else phase=install; fi ;;
-  --install|--update|--operate|--rollback) phase="${phase#--}" ;;
-  *) ss_die "usage: preflight.sh [--install|--update|--operate|--rollback]" ;;
+  --install|--update|--operate|--rollback|--start) phase="${phase#--}" ;;
+  *) ss_die "usage: preflight.sh [--install|--update|--operate|--rollback|--start]" ;;
 esac
 
-# ---- Budget (MiB), docs/p5/HOAN_THIEN_HA_TANG_P5_ZHOST.md section 7 --------------------------------
+# ---- Budget (MiB), docs/p5/HOAN_THIEN_HA_TANG_P5_ZHOST.md section 7, constants in lib.sh -------------
 # RAM is checked against the host WITHOUT the shop: MemAvailable + anon of the slice (the shop's resident
 # anonymous memory, the part it already holds; kernel memory of the shop is not added back = stricter).
-SLICE=752         # whole shop cgroup cap: PG 160 + API 256 + frontend 192 + gateway 48 + connector 96
-LAB=367           # lab growth up to its own limits, never taken from the labs
-HOST_RUN=64       # host work outside the slice in normal operation
-HOST_PULL=256     # dockerd/containerd outside the slice while pulling and unpacking layers
-MIGRATE_ROOM=256  # inside the slice during an update: migrate job 192 + 64
-RAM_FLOOR=367     # stop condition: below this the shop is stopped, not changed (section 7.4)
+# The slice cap follows the configured mode: 560 closed, 624 with the shop's own connector (tunnel).
+SLICE=$(ss_slice_budget); LAB=$SS_LAB; HOST_RUN=$SS_HOST_RUN; HOST_PULL=$SS_HOST_PULL
+MIGRATE_ROOM=$SS_MIGRATE_ROOM; RAM_FLOOR=$SS_RAM_FLOOR
 # Disk: reserve outside images 4,080 (pull temp, PG+WAL, uploads, logs, backups, host/lab margin);
 # running set (one release + PG/Nginx/cloudflared) rounded 1,280; one more release rounded 640.
 DISK_RESERVE=4080; DISK_RUNNING=1280; DISK_RELEASE=640; DISK_FLOOR=1536
 
-ram_update=$((SLICE + LAB + HOST_PULL))          # 1375: pull while the shop may grow to its cap
-ram_operate=$((SLICE + LAB + HOST_RUN))          # 1183
+ram_update=$((SLICE + LAB + HOST_PULL))          # 1071 closed / 1135 public: pull while the shop may grow to its cap
+ram_operate=$((SLICE + LAB + HOST_RUN))          # 991 / 1055
+ram_install=$((ram_update + HOST_RUN))           # 1135 / 1199
 case "$phase" in
-  # Installing must leave the shop updatable: the update gates below must hold right after install
-  # (install = running set + room for the previous release that every later update keeps + the next).
-  install)  ram_need=$ram_update;  disk_need=$((DISK_RESERVE + DISK_RUNNING + 2 * DISK_RELEASE)) ;;   # 1375 / 6640
+  # Installing must leave the shop updatable: right after install the shop's own host cost (HOST_RUN:
+  # shims, daemon state; S3 staging 2026-12-15: daemons +35..41 MiB quiet, slice kernel memory ~23 MiB not
+  # in anon) is gone from MemAvailable, and the update gate
+  # below must still hold. Disk: running set + room for the previous release every update keeps + the next.
+  install)  ram_need=$ram_install; disk_need=$((DISK_RESERVE + DISK_RUNNING + 2 * DISK_RELEASE)) ;;   # 1135 / 6640
   # Next release + reserve; while no previous release is kept yet, also the slot it will take.
+  # Also the gate for enabling the tunnel (COMPOSE_PROFILES=tunnel makes SLICE 624: connector pull + cap).
   update)   ram_need=$ram_update;  disk_need=$((DISK_RESERVE + DISK_RELEASE))
-            [[ -f "${SS_APP_DIR}/release.prev.env" ]] || disk_need=$((disk_need + DISK_RELEASE)) ;;    # 4720 / 5360
+            [[ -f "${SS_APP_DIR}/release.prev.env" ]] || disk_need=$((disk_need + DISK_RELEASE))    # 4720 / 5360
+            # A new compose file with another PostgreSQL/Nginx digest: this update downloads like an install
+            # while the shop runs. 1192 closed / 1256 public.
+            if ss_base_images_missing; then ram_need=$((SLICE + LAB + SS_HOST_PULL_BASE)); base_pull=1; fi ;;
+  # Starting a stopped shop (no download): the running shop must fit its operating budget.
+  start)    ram_need=$ram_operate; disk_need=$DISK_FLOOR ;;
   # Same caps as normal operation, no download: hard stop floors, warning below the operating budget.
   operate|rollback) ram_need=$RAM_FLOOR; disk_need=$DISK_FLOOR ;;
 esac
 
-echo "== host (phase: ${phase})"
+echo "== host (phase: ${phase}, mode: $(ss_public && echo public || echo closed), slice budget ${SLICE} MiB)"
+[[ -e "$SS_GUARD_LATCH" ]] && bad "shop stopped by the resource guard: $(head -c 300 "$SS_GUARD_LATCH") (inspect, then remove $SS_GUARD_LATCH)"
 . /etc/os-release; [[ "${VERSION_ID}" == 24.04 ]] && ok "Ubuntu ${VERSION_ID}" || warn "OS ${PRETTY_NAME} (tested: 24.04)"
 [[ "$(uname -m)" == x86_64 ]] && ok "amd64" || bad "arch $(uname -m), images are linux/amd64"
 [[ -f /sys/fs/cgroup/cgroup.controllers ]] && ok "cgroup v2" || bad "cgroup v1: slice limits not supported as designed"
-cg=/sys/fs/cgroup/sneakerstore.slice
-anon=0
-if [[ -r "$cg/memory.stat" ]]; then
-  anon=$(awk '$1=="anon" {print int($2/1048576)}' "$cg/memory.stat")
-  anon=${anon:-0}
-  if [[ "$phase" == update ]]; then
-    used=$(($(cat "$cg/memory.current") / 1048576))
-    (( used <= SLICE - MIGRATE_ROOM )) && ok "slice uses $used MiB (migration room $MIGRATE_ROOM)" \
-      || bad "slice uses $used MiB, need $MIGRATE_ROOM MiB headroom for migration"
-  fi
+cg="/sys/fs/cgroup/${SS_CGROUP_PARENT}"
+ss_mem
+anon=$SLICE_ANON avail=$MEM_AVAIL
+if [[ -r "$cg/memory.stat" && "$phase" == update ]]; then
+  # Room for the migrate job: what the slice cannot give back. Its page cache (logs, Nginx cache, image
+  # files) is reclaimed inside the slice before the cap is hit, so memory.current would overstate it.
+  used=$(($(cat "$cg/memory.current") / 1048576))
+  (( SLICE_HARD <= SLICE - MIGRATE_ROOM )) && ok "slice holds $SLICE_HARD MiB it cannot reclaim (current $used MiB), migration room $MIGRATE_ROOM" \
+    || bad "slice holds $SLICE_HARD MiB it cannot reclaim, need $MIGRATE_ROOM MiB of its $SLICE MiB for migration"
 fi
-avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 case "$phase" in
-  install|update)
+  install|update|start)
+    [[ -n "${base_pull:-}" ]] && warn "a base image (PostgreSQL/Nginx) is not on this host: this update downloads it, budget ${ram_need} MiB (maintenance window, or stop the shop first)"
     (( avail + anon >= ram_need )) && ok "MemAvailable $avail MiB + shop anon $anon MiB >= $ram_need" \
       || bad "MemAvailable $avail MiB + shop anon $anon MiB < $ram_need (need $((ram_need - anon)) MiB available now)" ;;
   *)
@@ -99,12 +107,20 @@ systemctl is-enabled docker >/dev/null 2>&1 && ok "docker.service enabled at boo
 echo "== shop isolation"
 if [[ -r "$cg/cpu.max" && -r "$cg/memory.max" && -r "$cg/memory.swap.max" ]]; then
   read -r quota period < "$cg/cpu.max"
+  # The cap must be exactly what the budget assumes for this mode: a larger cap would let the shop take
+  # RAM the gates above never counted, a smaller one would starve the connector.
+  mmax="$(<"$cg/memory.max")"
   [[ "$quota" =~ ^[0-9]+$ ]] && (( quota * 100 == period * 85 )) && \
-    [[ "$(<"$cg/memory.max")" == 788529152 && "$(<"$cg/memory.swap.max")" == 0 ]] \
-    && ok "slice active: 85% CPU, 752 MiB RAM, swap 0" || bad "incorrect shop slice limits"
+    [[ "$mmax" == $((SLICE * 1048576)) && "$(<"$cg/memory.swap.max")" == 0 ]] \
+    && ok "slice active: 85% CPU, ${SLICE} MiB RAM, swap 0" \
+    || bad "incorrect shop slice limits (memory.max=${mmax}, expected $((SLICE * 1048576)) for $(ss_public && echo public || echo closed) mode; tunnel needs sneakerstore.slice.d/20-public.conf)"
 else
   bad "start sneakerstore.slice first"
 fi
+# Automatic stop of the shop (only the shop) when the host runs short: guard.sh every 20 s.
+systemctl is-active --quiet sneakerstore-guard.timer 2>/dev/null \
+  && ok "resource guard active (stops only the shop below ${RAM_FLOOR} MiB, or on memory thrashing)" \
+  || bad "resource guard not active: systemctl enable --now sneakerstore-guard.timer"
 if ss -ltnH 'sport = :8188' | grep -c . >/dev/null; then
   gw="$(ss_container gateway)"
   if [[ -n "$gw" && "$(docker port "$gw" 8080/tcp)" == 127.0.0.1:8188 ]]; then

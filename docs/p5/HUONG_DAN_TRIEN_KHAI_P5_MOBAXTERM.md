@@ -1,6 +1,6 @@
 # Thực hành phần 2 và 3 trên Zhost bằng MobaXterm
 
-**Điểm bắt đầu hiện tại** · Làm bước 0.1 và giai đoạn 1 để thu bằng chứng. Số đo cũ thiếu 249–287 MiB RAM (1.088–1.126 so với 1.375) và 1.213 MiB đĩa (5.427 so với 6.640) để cài mà vẫn cập nhật được. Chưa có bản phát hành GHCR đã xác nhận. Dừng trước mọi thay đổi nếu chưa đủ điều kiện ở [mục 7 báo cáo](HOAN_THIEN_HA_TANG_P5_ZHOST.md#7-ngân-sách-tài-nguyên-trên-zhost). [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md) phân biệt kết quả local với việc cần làm trên VPS.
+**Điểm bắt đầu hiện tại** · Làm bước 0.1 và giai đoạn 1 để thu bằng chứng. Đợt S3 (15/12/2026): đĩa đã đạt 7.080/6.640 MiB. RAM cần MemAvailable + A ≥ 1.135 MiB để cài kín (1.071 để cập nhật, 1.135 để bật công khai). Chỉ cài trong cửa sổ yên, khi máy chưa có shop đạt ngưỡng. Chưa có bản phát hành GHCR đã xác nhận. Dừng trước mọi thay đổi nếu chưa đủ điều kiện ở [mục 7 báo cáo](HOAN_THIEN_HA_TANG_P5_ZHOST.md#7-ngân-sách-tài-nguyên-trên-zhost). [Checklist 14 tiêu chí](CHECKLIST_NGHIEM_THU_P5.md) phân biệt kết quả local với việc cần làm trên VPS.
 
 Đây là quy trình để người phụ trách thực hành sau khi được duyệt. P5 chưa đăng nhập VPS, chưa tạo tunnel, chưa sửa DNS, chưa phát hành. Không chạy các script cũ dưới `infra/scripts/`. Giữ nguyên HAProxy, Apache, MySQL, UFW, SSH 8686, Tailscale và Serve, tunnel lab5, toàn bộ ingress, chứng chỉ, container, volume và lịch tác vụ của lab.
 
@@ -144,21 +144,22 @@ sudo ls -ln "$base/secrets"
 
 Phải thấy `COMPOSE_PROFILES=` trống, `sneakerstore.slice` và `8188`. Bảo toàn mode 0400 của từng secret, 0711 của thư mục con. SMTP có thể để trống cho demo kín. Trước khi nghiệm thu quên mật khẩu cần cấu hình máy chủ gửi thật và nhập mật khẩu vào đúng file qua kênh bí mật. Không ghi mật khẩu vào lịch sử terminal.
 
-**4.6–4.7.** Cài đúng năm unit của shop, nạp định nghĩa và khởi động slice. Không restart daemon Docker.
+**4.6–4.7.** Cài đúng bảy unit của shop, nạp định nghĩa, khởi động slice và bật guard (preflight yêu cầu guard chạy). Không restart daemon Docker.
 
 ```bash
-for unit in sneakerstore.slice sneakerstore-{backup,watchdog}.{service,timer}
+for unit in sneakerstore.slice sneakerstore-{backup,watchdog,guard}.{service,timer}
 do
   sudo test ! -e "/etc/systemd/system/$unit" &&
   sudo install -m 0644 "$z/systemd/$unit" /etc/systemd/system/ || break
 done
 sudo systemctl daemon-reload
 sudo systemctl start sneakerstore.slice
+sudo systemctl enable --now sneakerstore-guard.timer
 sudo systemctl show sneakerstore.slice -p CPUQuotaPerSecUSec -p MemoryMax -p MemorySwapMax
 sudo "$z/preflight.sh" --install
 ```
 
-Chỉ tiếp tục khi cả năm file đúng, quota 850 ms/s, MemoryMax 788529152, swap 0, không có FAIL, mọi WARN đã được đối chiếu. Nếu chưa đủ, giữ shop tắt. Khi hủy cài đặt, chỉ thu hồi đúng file đã thêm theo biên bản, giữ nguyên dữ liệu và bản sao.
+Chỉ tiếp tục khi cả bảy file đúng, guard timer active, quota 850 ms/s, MemoryMax 587202560 (560 MiB), swap 0, không có FAIL, mọi WARN đã được đối chiếu. Nếu chưa đủ, giữ shop tắt. Khi hủy cài đặt, chỉ thu hồi đúng file đã thêm theo biên bản, giữ nguyên dữ liệu và bản sao.
 
 ## 5. Chạy kín
 
@@ -213,6 +214,8 @@ Cần chín dòng `ok`, cả hai endpoint phiên bản đúng. Chạy lại sau 
 
 ## 6. Chỉ công khai khi chủ zone và chủ lab duyệt riêng
 
+**Phương án A (còn lab cũ):** bỏ qua toàn bộ mục này. Đo staging S3 cho thấy khi còn lab cũ, cổng công khai 1.135 MiB thiếu khoảng 27–49 MiB sau khi shop đã chạy. **Phương án B (sau khi sao lưu và gỡ lab không cần, có duyệt):** đo lại 24 giờ, tính lại dự phòng lab theo báo cáo mục 7.5 như một thay đổi riêng, rồi mới làm mục này.
+
 Nếu chưa được duyệt, bỏ qua toàn bộ mục này. Chưa đạt kiểm thử mua hàng thì không mở bán. Việc thử HTTPS công khai cần cửa sổ kiểm tra được chấp thuận.
 
 **6.1 · Thực hiện 0.2–0.4 tại thời điểm này.** Trên PC, sau khi kiểm tra tài khoản và tên chưa dùng, tạo tunnel riêng `cloudflared tunnel create sneakerstore` bằng tài khoản đã đăng nhập và có quyền. Không dùng hoặc ghi đè tunnel, token, cert của lab5. Giữ cert quản trị trên PC. Chuyển JSON của đúng UUID qua SFTP vào thư mục cá nhân quyền 0700, tên `shop-tunnel.json`. Không chép vào `/tmp` dùng chung.
@@ -222,13 +225,29 @@ chmod 600 "$HOME/shop-tunnel.json"
 sudo "$z/make-secrets.sh" --cloudflared "$HOME/shop-tunnel.json"
 sudoedit "$base/infra/cloudflared/config.yml"
 sudoedit "$base/.env.prod"
-sudo "$z/preflight.sh" && shop pull --policy missing cloudflared &&
+# Chế độ công khai: trần slice 624 MiB (560 + connector 64). Thiếu drop-in thì preflight báo sai trần.
+sudo install -d /etc/systemd/system/sneakerstore.slice.d
+sudo install -m 0644 "$z/systemd/sneakerstore.slice.d/20-public.conf" /etc/systemd/system/sneakerstore.slice.d/
+sudo systemctl daemon-reload
+cat /sys/fs/cgroup/sneakerstore.slice/memory.max   # mong đợi 654311424
+sudo "$z/preflight.sh" --update && shop pull --policy missing cloudflared &&
 shop up -d --no-deps --pull never cloudflared
 shop ps cloudflared
 shop logs --tail 30 cloudflared
 ```
 
-Thay đúng `TUNNEL_ID_PLACEHOLDER` và đặt `COMPOSE_PROFILES=tunnel`. Trong triển khai kín image connector có thể chưa có. Lệnh `pull` ở trên lấy đúng bản đã ghim nếu thiếu. Thu hồi bản JSON trung chuyển sau khi xác nhận cài đúng. Xác nhận `Registered tunnel connection`, trạng thái connector ở dashboard, RAM và lab. Cloudflared không có Docker healthcheck trong Compose này. Nếu không đạt, dừng connector theo mục 9.
+Nếu preflight trượt hoặc connector không lên, trả về chế độ kín ngay, không để slice 624 khi không có connector:
+
+```bash
+shop --profile tunnel stop cloudflared 2>/dev/null || true
+sudo sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=/' "$base/.env.prod"
+sudo rm -f /etc/systemd/system/sneakerstore.slice.d/20-public.conf
+sudo systemctl daemon-reload
+cat /sys/fs/cgroup/sneakerstore.slice/memory.max   # mong đợi 587202560 (560 MiB)
+sudo "$z/preflight.sh" --operate                  # mong đợi: mode closed, slice budget 560
+```
+
+Thay đúng `TUNNEL_ID_PLACEHOLDER` và đặt `COMPOSE_PROFILES=tunnel`. Chỉ bật trong cửa sổ yên: chờ ít nhất 10 phút sau mọi lần pull hoặc deploy, vì dockerd giữ thêm tới khoảng 115 MiB trong vài phút sau khi tải image (S3 staging). Cổng `--update` công khai cần MemAvailable + A ≥ 1.135 MiB; trượt thì giữ chế độ kín, không hạ ngưỡng. Trong triển khai kín image connector có thể chưa có. Lệnh `pull` ở trên lấy đúng bản đã ghim nếu thiếu. Thu hồi bản JSON trung chuyển sau khi xác nhận cài đúng. Xác nhận `Registered tunnel connection`, trạng thái connector ở dashboard, RAM và lab. Cloudflared không có Docker healthcheck trong Compose này. Nếu không đạt, dừng connector theo mục 9.
 
 Chỉ khi được phép thêm tên mới, dùng PC chạy `cloudflared tunnel route dns sneakerstore sneakerstore.duonghieuduc.id.vn`. Xác nhận một CNAME proxied mới trên đúng zone. Không dùng tùy chọn ghi đè. Nếu đã có bản ghi cùng tên, dừng. Giữ SSL/TLS mode và các tunnel khác.
 
@@ -272,9 +291,10 @@ sudo journalctl -u sneakerstore-backup.service -u sneakerstore-watchdog.service 
 
 Chạy lại 1.1–1.6, so với mốc ban đầu. Theo dõi MemAvailable, `vmstat`, PSI, OOM, throttling, dung lượng, inode và độ trễ lab. Dừng ngay khi lab đổi mã hoặc nội dung bất thường, mất đường quản trị, container ra ngoài slice, xuất hiện OOM, MemAvailable dưới 367 MiB hay đĩa còn dưới 1.536 MiB. Tạm ngừng khi swap-in/out kéo dài 30 giây, CPU bận trên 85% trong một phút, steal/iowait trên 10% một phút hoặc p95 lab tăng trên 20% hai cửa sổ liên tiếp. Đối chiếu với chủ lab trước khi tiếp tục.
 
-1. Nếu đã bật tunnel, chạy `shop --profile tunnel stop cloudflared`, đặt lại `COMPOSE_PROFILES=` trống. Chỉ chủ zone quyết định thu hồi đúng CNAME shop đã thêm.
+1. Nếu đã bật tunnel, chạy `shop --profile tunnel stop cloudflared`, đặt lại `COMPOSE_PROFILES=` trống, gỡ `/etc/systemd/system/sneakerstore.slice.d/20-public.conf` rồi `sudo systemctl daemon-reload` (trần về 560 MiB, `memory.max` 587202560). Chỉ chủ zone quyết định thu hồi đúng CNAME shop đã thêm.
 2. Khi cần ngừng toàn shop, dừng timer đã bật bằng `sudo systemctl disable --now sneakerstore-backup.timer sneakerstore-watchdog.timer`. Xác nhận không đang backup hoặc migrate. Nếu lần đầu chưa có release, đặt `release=$HOME/candidate.env` của đúng lần thử trước khi gọi hàm `shop`.
 3. Chạy `shop --profile tunnel stop`, kiểm tra `shop --profile tunnel ps -a` và lặp mục 1.4. Giữ volume, image, file cấu hình, log và manifest. Không dùng `down -v`, dọn toàn Docker hoặc tác động dịch vụ lab.
+4. **Chốt chặn tài nguyên (guard).** `sneakerstore-guard.timer` chạy 20 giây một lần, ngoài slice. Khi MemAvailable dưới 367 MiB, hoặc PSI bộ nhớ full ≥ 10% trong lúc MemAvailable dưới 734 MiB (kiểm lại sau 5 giây), nó chỉ dừng container của shop, ghi chốt `/var/lib/sneakerstore/guard.stopped` và từ chối mọi deploy cho tới khi người vận hành xem nguyên nhân. Khôi phục theo thứ tự: (1) chờ lab ổn định; (2) `sudo "$z/preflight.sh" --start`: kiểm đủ RAM để chạy lại shop (ngân sách vận hành 991 MiB kín / 1.055 công khai là yêu cầu cứng, không chỉ ngưỡng dừng 367); lần này **chỉ được có đúng một FAIL là dòng chốt guard**, các dòng RAM và đĩa phải OK; (3) `sudo rm "/var/lib/sneakerstore/guard.stopped"`; (4) chạy lại `--start`, phải 0 FAIL; (5) `shop up -d --wait --pull never postgres backend frontend gateway` (thêm `cloudflared` nếu đang công khai) và `verify.sh`. Deploy và rollback đều bị từ chối khi chốt còn, watchdog không khởi động lại container nào. Không xóa chốt khi lab vẫn đang thiếu RAM.
 
 ## Ảnh và vị trí đưa vào Word
 

@@ -32,8 +32,9 @@ select 'migrations', count(*) from _prisma_migrations where finished_at is not n
 if [[ "${mode}" == verify ]]; then
   name="${SS_PROJECT}-restore-verify-$$"
   ss_log "starting throwaway PostgreSQL ${name} (network none, tmpfs) ..."
+  # In the shop slice (its tmpfs data is charged to this 192m cap): run it only with that much slice headroom.
   docker run -d --rm --name "${name}" --network none --tmpfs /var/lib/postgresql/data:rw,size=512m \
-    --memory 192m --memory-swap 192m -e POSTGRES_PASSWORD="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
+    --cgroup-parent "${SS_CGROUP_PARENT}" --memory 192m --memory-swap 192m -e POSTGRES_PASSWORD="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')" \
     -e POSTGRES_DB=sneakerstore "${pg_image}" >/dev/null
   trap 'docker rm -f "${name}" >/dev/null 2>&1 || true' EXIT
   for _ in $(seq 60); do docker exec -u postgres "${name}" pg_isready -q -h /var/run/postgresql && break; sleep 1; done
@@ -71,6 +72,7 @@ docker exec -u postgres "${pg}" psql -q -v ON_ERROR_STOP=1 -d sneakerstore -c \
 if [[ -f "${uploads}" && -n "${uploads_vol}" ]]; then
   ss_log "restoring uploads into volume ${uploads_vol} ..."
   docker run --rm -i --network none --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges \
+    --cgroup-parent "${SS_CGROUP_PARENT}" --memory 64m --memory-swap 64m \
     -v "${uploads_vol}:/u" --entrypoint sh "${gw_image}" -c 'find /u -mindepth 1 -delete && tar -xzf - -C /u' < "${uploads}"
 fi
 

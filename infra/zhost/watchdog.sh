@@ -7,6 +7,8 @@ set -Eeuo pipefail
 SS_SCRIPT=watchdog
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 ss_lock 0
+# The resource guard stopped the shop on purpose: never bring a container back while its latch exists.
+[[ ! -e "$SS_GUARD_LATCH" ]] || exit 0
 umask 077
 state="${SS_WATCHDOG_STATE:-/var/lib/sneakerstore/watchdog}"
 mkdir -p "${state}"

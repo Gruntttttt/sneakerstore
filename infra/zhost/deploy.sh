@@ -180,6 +180,7 @@ if [[ "${mode}" != --worker ]]; then
       parse_manifest < "$2"; kind=deploy ;;
     *) ss_die "usage: deploy.sh --manifest FILE | --manifest-stdin | --rollback | --ack-interrupted ID" ;;
   esac
+  [[ ! -e "$SS_GUARD_LATCH" ]] || ss_die "the resource guard stopped the shop: $(head -c 300 "$SS_GUARD_LATCH"). Inspect the host and the labs, then remove $SS_GUARD_LATCH"
   private_dir "${RUNS}"
   check_interrupted
   # Keep the newest 30 finished runs.
@@ -213,6 +214,28 @@ token=""
 if [[ -f "${RUNTIME}/${id}.token" ]]; then token="$(<"${RUNTIME}/${id}.token")"; rm -f "${RUNTIME}/${id}.token"; fi
 ss_lock 1800
 ss_log "run ${id}: ${kind} worker running (pid $$, lock held)"
+[[ ! -e "$SS_GUARD_LATCH" ]] || ss_die "the resource guard stopped the shop meanwhile: $(head -c 300 "$SS_GUARD_LATCH")"
+
+# Pull guard. Downloads and unpacking run in dockerd/containerd, which the labs share and which sit outside
+# the shop slice. Abort the pull -- nothing of the running shop has been changed at that point -- as soon
+# as it eats into what the labs and the shop at its cap need: MemAvailable + shop anon below slice cap +
+# lab growth (the pull used more than its HOST_PULL share), MemAvailable below the stop floor, or the host
+# thrashing (memory PSI full avg10 >= SS_PSI_FULL). Killing the client cancels the daemon's pull.
+guarded() {
+  local pid slice
+  slice="$(ss_slice_budget)"
+  "$@" & pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    ss_mem
+    if (( MEM_AVAIL < SS_RAM_FLOOR || MEM_AVAIL + SLICE_ANON < slice + SS_LAB || PSI_FULL10 >= SS_PSI_FULL )); then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      ss_die "pull guard: MemAvailable ${MEM_AVAIL} MiB + shop anon ${SLICE_ANON} MiB (need $((slice + SS_LAB))), memory PSI full ${PSI_FULL10}% while pulling: aborted before any change, labs keep priority"
+    fi
+    sleep 1
+  done
+  wait "$pid"
+}
 
 pull_images() {
   local cfg="" img
@@ -223,7 +246,7 @@ pull_images() {
   for img in $(sed -n 's/^[A-Z_]*IMAGE=//p' "${next}"); do
     if [[ "${SS_SKIP_PULL:-0}" == 1 ]] && docker image inspect "${img}" >/dev/null 2>&1; then continue; fi
     ss_log "pulling ${img%%@*} ..."
-    DOCKER_CONFIG="${cfg:-${DOCKER_CONFIG:-${HOME:-/root}/.docker}}" docker pull -q "${img}" >/dev/null
+    guarded env DOCKER_CONFIG="${cfg:-${DOCKER_CONFIG:-${HOME:-/root}/.docker}}" docker pull -q "${img}" >/dev/null
   done
   [[ -n "${cfg}" ]] && rm -rf "${cfg}"
   GHCR_TOKEN=""
@@ -291,7 +314,7 @@ fi
 services="$(SS_RELEASE="$next" ss_compose config --services)"
 for svc in postgres gateway cloudflared; do
   if grep -Fxq "$svc" <<< "$services"; then
-    SS_RELEASE="$next" ss_compose pull --policy missing "$svc"
+    SS_RELEASE="$next" guarded ss_compose pull --policy missing "$svc"
   fi
 done
 pull_images

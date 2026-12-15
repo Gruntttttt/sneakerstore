@@ -10,7 +10,9 @@
 # The labs keep HAProxy 80/443, Grafana 3000, Kuma 3001, Prometheus 9090, Apache, MySQL, lab5 tunnel.
 #
 # All containers are placed in the systemd slice "sneakerstore.slice" (infra/systemd), which caps the
-# WHOLE stack (CPUQuota=85%, MemoryMax). Per-container limits below are an inner safety net only.
+# WHOLE stack (CPUQuota=85%, MemoryMax 560M closed / 624M with the tunnel). Per-container limits below are an
+# inner safety net: PG 144 + API 224 + frontend 160 + gateway 32 (+ connector 64) = the slice cap. Measured
+# peaks under k6 (P5 r1-r3): 100 / 182 / 121 / 13, cloudflared of lab5 on the VPS 14 MiB anon.
 #
 # Required env (see .env.prod.example): BACKEND_IMAGE, FRONTEND_IMAGE, MIGRATE_IMAGE (digest pinned),
 # APP_VERSION, NEXT_PUBLIC_APP_URL, SECRETS_DIR. Secrets are files, never environment values.
@@ -37,8 +39,8 @@ services:
     # Entrypoint needs these to fix ownership of PGDATA and drop to uid 70.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     restart: unless-stopped
-    mem_limit: 160m
-    memswap_limit: 160m
+    mem_limit: 144m
+    memswap_limit: 144m
     cpus: 0.60
     cpu_shares: 1024
     pids_limit: 96
@@ -100,8 +102,8 @@ services:
     image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required (digest-pinned)}
     init: true
     restart: unless-stopped
-    mem_limit: 256m
-    memswap_limit: 256m
+    mem_limit: 224m
+    memswap_limit: 224m
     cpus: 0.75
     cpu_shares: 1024
     pids_limit: 128
@@ -167,8 +169,8 @@ services:
     image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required (digest-pinned)}
     init: true
     restart: unless-stopped
-    mem_limit: 192m
-    memswap_limit: 192m
+    mem_limit: 160m
+    memswap_limit: 160m
     cpus: 0.75
     cpu_shares: 1024
     pids_limit: 128
@@ -184,7 +186,7 @@ services:
       HOSTNAME: 0.0.0.0
       APP_VERSION: ${APP_VERSION:?APP_VERSION is required}
       TRUST_SHOP_PROXY: "true"
-      NODE_OPTIONS: "--max-old-space-size=128"
+      NODE_OPTIONS: "--max-old-space-size=104"
       MALLOC_ARENA_MAX: "2"
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?NEXT_PUBLIC_APP_URL is required}
       BACKEND_INTERNAL_URL: http://backend:4000
@@ -213,8 +215,8 @@ services:
     <<: *hardening
     image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     restart: unless-stopped
-    mem_limit: 48m
-    memswap_limit: 48m
+    mem_limit: 32m
+    memswap_limit: 32m
     cpus: 0.40
     cpu_shares: 2048
     pids_limit: 32
@@ -267,8 +269,8 @@ services:
     profiles: ["tunnel"]
     user: "65532:101"
     restart: unless-stopped
-    mem_limit: 96m
-    memswap_limit: 96m
+    mem_limit: 64m
+    memswap_limit: 64m
     cpus: 0.40
     cpu_shares: 2048
     pids_limit: 64

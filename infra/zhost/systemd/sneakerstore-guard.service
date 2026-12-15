@@ -1,0 +1,13 @@
+[Unit]
+Description=Stop ONLY the SneakerStore shop when the shared host runs short of memory
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Deliberately NOT in sneakerstore.slice: the guard must still run when the shop is at its own cap, and it
+# must not count against the shop budget. Small and bounded instead.
+MemoryMax=64M
+ExecStart=/opt/sneakerstore/infra/zhost/guard.sh
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -10,7 +10,7 @@ Nhánh `feat/zhost-p5-infra` dựa trên `e44af40`. Bằng chứng từ staging 
 | Việc | Kết luận và căn cứ |
 |---|---|
 | Duyệt mã hạ tầng | **Sẵn sàng để review local.** Đợt 15/12 sửa ba lỗi review: backup mã hóa dưới `ProtectHome=yes`, ngưỡng tài nguyên theo pha, deploy chạy tiếp khi mất SSH. D0–D9 đạt trong một lượt; B1 kiểm backup trong sandbox của unit. Hai lỗi workflow chuyển thành viên 4 (mục 12). Các nhánh đề xuất được xét riêng. |
-| Bắt đầu thực hành phần 2–3 | **Làm bước 0.1 và giai đoạn 1 chỉ đọc.** Theo ngân sách tính lại, hồ sơ cũ thiếu **249–287 MiB RAM** (1.088–1.126 so với 1.375) và **1.213 MiB đĩa** (5.427 so với 6.640) để cài mà vẫn cập nhật được. Xem mục 7 trước khi quyết định. |
+| Bắt đầu thực hành phần 2–3 | **Đợt S3 (15/12/2026).** Đĩa trên VPS đã đạt (7.080 so với 6.640 MiB). RAM: khi còn lab cũ, máy chưa có shop ở mức bình thường khoảng 1.160 MiB đủ cài kín (1.135) nhưng không đủ bật công khai (1.135 sau khi shop đã chạy, thiếu khoảng 27–49 MiB). Mức thấp nhất 886 MiB không cho cài hay cập nhật. Xem mục 7.2 và 7.2c. |
 | Cài kín | **Chưa duyệt theo số liệu hiện có.** `preflight.sh --install` sẽ từ chối máy như hồ sơ cũ. Đo lại nền, xác nhận cửa sổ với chủ lab, kiểm bản phát hành. Không xóa gì của lab để đạt ngưỡng. Giữ profile tunnel tắt và chỉ dùng loopback. |
 | Cập nhật, công khai, bán hàng | **Chưa đủ bằng chứng.** Chưa kiểm GHCR, CI thật, DNS, TLS, connector và tải lab đồng thời. CD chưa bật. Đối chứng `ctl1` dừng sớm. k6 auth/checkout trượt cả ba lượt. Không cam kết số người dùng đồng thời hoặc không gián đoạn. |
 
@@ -230,27 +230,65 @@ Hai tài liệu khảo sát tại kho chính, `docs/DANH_GIA_VPS_THUC_TE_VA_TAI_
 | Khoản | Ngân sách và quyết định |
 |---|---|
 | CPU | Tổng shop tối đa 0,85 vCPU theo chu kỳ, CPUWeight 80, IOWeight 50. Quota riêng của PG/API/FE/gateway/connector lần lượt 0,60/0,75/0,75/0,40/0,40. Không cộng thành công suất. 15% còn lại không bảo đảm độ trễ của lab. Không build trên VPS. |
-| RAM | PG 160 + API 256 + frontend 192 + gateway 48 = 656 MiB trong chế độ kín. Thêm connector 96 thành 752 MiB. MemorySwapMax 0, TasksMax 768. Giữ trần 752 ngay cả khi chưa công khai. Migrate tối đa 192 MiB và job trong slice cùng chia sẻ trần. |
-| Dự phòng lab | Hồ sơ ước lượng 366,3 MiB nếu lab6 tăng tới tổng giới hạn. Làm tròn 367. Không cộng lại RAM lab đã tiêu trong MemAvailable. Cộng 64 MiB dự phòng công việc host lúc chạy thường, 256 MiB khi tải image. Cần đo lại vì Docker daemon không nằm trong slice. |
-| Quy đổi | MemAvailable đo khi shop đang chạy đã bị trừ phần shop chiếm. Preflight so **MemAvailable + A** với ngưỡng, A là `anon` của slice (MiB, làm tròn xuống). Bộ nhớ kernel của shop không được cộng lại nên phép so nghiêng về chặt. Mọi ngưỡng dưới đây vì vậy là ngưỡng của máy khi chưa tính shop. |
+| RAM | Đợt S3 (15/12/2026): PG 144 + API 224 + frontend 160 (heap 104) + gateway 32 = **560 MiB** khi kín. Connector 64 chỉ cộng khi bật tunnel bằng drop-in `sneakerstore.slice.d/20-public.conf`, thành **624 MiB**. MemorySwapMax 0. Migrate tối đa 192 MiB trong cùng trần. Helper của backup/restore chạy trong slice, 64 MiB. |
+| Dự phòng lab | 367 MiB cho lab6 tăng tới tổng giới hạn của nó. Không lấy lại RAM lab đã dùng. |
+| Ngoài slice | HOST_RUN 64: daemon tăng thêm khi shop chạy (đo lúc yên +35–41 MiB) và bộ nhớ kernel của slice không nằm trong anon (~23 MiB). HOST_PULL **144**: daemon, worker, page cache bẩn và trang lab bị đẩy ra swap khi tải image. Bản `69afdec` dùng 256 là ước lượng chưa đo. Đo chặt trên staging 1 vCPU/2 GiB qua 5 lần cập nhật được 76–129 MiB, cộng 12% thành 144. Đây là mức hạ so với 256, dựa trên số đo, và có pull guard làm chốt an toàn khi thực tế vượt. |
+| Quy đổi | Preflight so **MemAvailable + A**, A là `anon` của slice. Bộ nhớ kernel của shop không được cộng lại nên phép so nghiêng về chặt. Ngưỡng là ngưỡng của máy khi chưa có shop. |
+| Chốt chặn | `guard.sh` chạy 20 s một lần, ngoài slice. Khi MemAvailable < 367, hoặc PSI full ≥ 10% trong lúc MemAvailable < 734, nó chỉ dừng shop và ghi chốt. Trong lúc pull, deploy tự hủy khi MemAvailable + A < trần slice + 367. |
 
-Bảng 7.2b tính lại cho bốn pha ngày 15/12/2026. Bản 710972e đặt ngưỡng cài 1.183 MiB nhưng ngưỡng cập nhật quy đổi ra 1.375 MiB, nên máy vừa đạt ngưỡng cài sẽ bị chặn ở mọi lần cập nhật sau (chỉ còn `--rollback`). Ngưỡng cài nay là mức lớn nhất của các pha mà shop phải làm được sau khi cài. Không hạ ngưỡng nào.
-
-| Pha (`preflight.sh`) | RAM | Đĩa trống trên / và Docker root | Hậu quả khi trượt |
+| Pha (`preflight.sh`) | RAM, kín / công khai | Đĩa | Hậu quả khi trượt |
 |---|---|---|---|
-| Cài mới `--install` | MemAvailable + A ≥ 752 + 367 + 256 = **1.375** | 4.080 + 1.280 + 640 + 640 = **6.640** | Không cài |
-| Cập nhật (mặc định khi đã có release hoặc container) | MemAvailable + A ≥ **1.375**, `memory.current` ≤ 496 cho migrate 192 + 64 | 4.080 + 640 = **4.720** khi đã giữ bản trước, **5.360** khi chưa có (lần cập nhật đầu, thử lại sau lần đầu lỗi) | Không cập nhật, bản đang chạy giữ nguyên |
-| Vận hành `--operate` | FAIL dưới **367** (ngưỡng dừng). WARN khi MemAvailable + A < 752 + 367 + 64 = 1.183 | FAIL dưới **1.536**. WARN dưới 4.720 (lần cập nhật sau sẽ bị chặn) | Dừng shop theo hướng dẫn mục 9, không thay đổi |
-| Rollback `--rollback` | Như vận hành. Không tải image, worker kiểm đủ image của mốc trước trước khi dừng dịch vụ | Như vận hành | Không đổi bản, cứu bằng restore hoặc dừng shop |
+| Cài mới `--install` | ≥ 560 + 367 + 144 + 64 = **1.135** / 1.199 | **6.640** | Không cài |
+| Cập nhật, bật tunnel `--update` | ≥ 560 + 367 + 144 = **1.071** / **1.135**. Phần slice không thu hồi được ≤ trần − 256 cho migrate | 4.720, hoặc 5.360 khi chưa có bản trước | Không cập nhật, bản đang chạy giữ nguyên |
+| Cập nhật có đổi image nền (PostgreSQL/Nginx chưa có trên máy) | ≥ 560 + 367 + 265 = **1.192** / 1.256 (HOST_PULL_BASE 265 = đỉnh cài 237 + 12%). Preflight tự nhận ra và cảnh báo | Như cập nhật | Cửa sổ bảo trì, hoặc dừng shop trước khi tải |
+| Vận hành `--operate` | FAIL dưới **367**. WARN dưới 991 / 1.055 | FAIL dưới 1.536 | Dừng shop theo mục 9 |
+| Khởi động lại sau guard `--start` | FAIL dưới **991** / 1.055 (yêu cầu cứng) | FAIL dưới 1.536 | Giữ shop dừng |
+| Rollback `--rollback` | Như vận hành, không tải image | Như vận hành | Không đổi bản |
 
 Chuỗi đĩa nhất quán: cài ở 6.640 thì còn ít nhất 5.360 sau khi tải bộ chạy 1.280, đủ cho lần cập nhật đầu. Lần đó giữ thêm một bản (640), còn 4.720 cho mỗi lần sau, vì sau mỗi lần cleanup chỉ còn bản hiện tại và bản trước. Thử nghiệm ranh giới từng pha: `raw/config-tests/host-gates.txt` (19 ca ngưỡng, gồm ngưỡng cũ 1.183/5.360 nay bị từ chối). Bản 710972e: `host-gates-710972e.txt`.
 
-| Hồ sơ khảo sát cũ | Cài mới cần | Thiếu |
-|---|---|---|
-| MemAvailable 1.088–1.126 MiB | 1.375 MiB | **249–287 MiB** (trước đây ghi 57–95 MiB) |
-| Đĩa trống khoảng 5.427 MiB | 6.640 MiB | **1.213 MiB** (trước đây ghi dư 67 MiB cho một bản) |
+Ranh giới ±1 MiB của các ngưỡng trên: 19/19 ca đúng trên staging. Mức 1.375 MiB cũ không còn dùng vì hai thay đổi có số đo: trần slice 752 xuống 560/624, và HOST_PULL 256 (ước lượng) xuống 144 (đo được, mức đo tạm 128 bị nâng lên sau khi thấy đỉnh 129). Dự phòng lab 367 và ngưỡng dừng 367 không đổi.
 
-Các ngưỡng trên thay mức 900 MiB cảnh báo của bản nháp. Đỉnh lấy mẫu cao nhất 466,1 MiB với edge giả lập không chứng minh trần đủ trong lúc pull, migrate, backup, restore và khi cloudflared thật hoạt động. Không chạy đồng thời job nặng. Kiểm tra restore tạm trên máy riêng. Không dùng swap của lab làm ngân sách shop.
+**Cài mới đo chặt 237 MiB ngoài slice** (gồm image nền PostgreSQL, Nginx, cloudflared). Con số này lớn hơn HOST_PULL + HOST_RUN = 208 nhưng vẫn nằm trong ngân sách cài, vì lúc tải shop chưa chạy: slice gần như trống (tối đa 127 MiB ở cùng thời điểm), tổng 237 + 127 = 364 MiB so với phần dành cho shop 560 + 144 + 64 = 768 MiB. Khi **cập nhật có đổi image nền** (đổi `docker-compose.prod.yml`), việc tải giống cài mới trong lúc shop đang chạy và có thể ở trần: 560 + 367 + 237 = 1.164 MiB kín, 624 + 367 + 237 = 1.228 công khai; cộng cùng dự phòng 12% như HOST_PULL thành **1.192 / 1.256**. Preflight `--update` tự dùng mức này khi image PostgreSQL/Nginx đã ghim chưa có trên máy. Image connector không tính vào đây (riêng nó đo 31 MiB). Pull guard vẫn hủy nếu thiếu. Khởi động lại shop sau khi guard dừng dùng `--start`, yêu cầu cứng ngân sách vận hành.
+
+### 7.2c. Kết quả đợt S3 trên staging (15/12/2026)
+
+Máy ảo KVM 1 vCPU, 2.048 MiB (MemTotal 1.967 MiB), swap 2 GiB, Ubuntu 24.04.5, kernel 6.8.0-155, Docker 29.1.3 với containerd image store. Lab giả lập gồm MySQL 8, Apache/PHP sau HAProxy và lab6 (Grafana, Uptime Kuma, Prometheus, node-exporter, Nginx) với cùng giới hạn như VPS. VM được hiệu chỉnh về MemAvailable khoảng 1.160 MiB, swap đã dùng khoảng 600 MiB như VPS. Đây là mô phỏng, không phải số đo trên VPS.
+
+| Hạng mục | Kết quả |
+|---|---|
+| r1–r3 (bản c, đề xuất thành viên 1, chỉ dùng trên staging) và r4 (bản i) | Cài từ máy trống, cập nhật và rollback đều đạt. Không OOM, không container khởi động lại, lab probe 0 lỗi. Slice đỉnh 228 MiB không thu hồi được (current 346). |
+| k6 | Tương đương P5 gốc: lỗi chỉ là 503 cắt tải SSR có chủ đích và 429 giới hạn tốc độ. Stress nocache 29,6–35,3% (P5 gốc 25,4–28%). |
+| D0–D9, B2 | DRILL_OK |
+| G1, G2 | Guard chỉ dừng shop khi MemAvailable < 367. Pull guard hủy cập nhật trước mọi thay đổi. |
+| W1: máy chưa có shop chỉ còn 886 MiB | Cập nhật và deploy bị từ chối. Shop vẫn phục vụ k6 với 0% lỗi. Guard không kích hoạt. |
+| W2, W3: lab6 khởi động lại, MySQL đọc lại từ swap | Shop không lỗi, guard không kích hoạt |
+| Chi phí ngoài anon khi shop chạy yên | 52–74 MiB. Ngay sau pull, dockerd giữ thêm tới khoảng 115 MiB trong vài phút |
+| Cloudflared thật (quick tunnel, image đã ghim, 64 MiB trong slice 624) | Tunnel đăng ký, URL công khai 200, HSTS/CSP đúng, WAF 403 cho `/.env`, `.git`, `wp-login`, UA sqlmap. Cloudflared tối đa 26 MiB anon, không OOM. Gỡ xong URL trả 530. |
+
+Bằng chứng đã che IP và URL: `P5/raw/s3/` trong bộ bàn giao (không nằm trong Git).
+
+### 7.2d. Hạn chế còn mở
+
+1. **k6 chưa đạt.** Browse nocache 14,7–22% lỗi, auth multi 21,5–24,1%, auth single 56,4–58,5%, independent 11,8–12,2%: 503 cắt tải SSR và 429 giới hạn tốc độ. Stress nocache 29,6–35,3%, kém P5 gốc (25,4–28%), có thể do heap frontend 104 hoặc khác môi trường. Chưa mở bán.
+2. **Upload ảnh chưa kiểm chứng với trần mới.** Kế hoạch k6 không có upload. Backend chỉ lên 92/224 MiB trong S3; P5 r1–r3 (có bước ảnh của harness) ghi đỉnh 182 MiB. Trần 224 giữ nguyên vì lý do này, chưa có bằng chứng đủ cho thao tác quản trị tải nhiều ảnh lớn.
+3. **Named tunnel production chưa kiểm thử.** Quick tunnel chỉ nhận `--url` TCP, nên staging dùng cầu nối socat tới socket của gateway. Production dùng ingress `unix:/run/gw/gw.sock` trực tiếp, cần kiểm khi bật thật.
+4. **RAM công khai chưa đủ khi còn lab cũ.** Mục 7.5.
+5. **Staging không phải VPS.** Số đo là mô phỏng 1 vCPU/2 GiB. Hai request 27–39 s ở r3 nằm ở chuyển cổng QEMU, không ở gateway.
+6. **dockerd giữ heap sau pull.** Cổng có thể trượt tạm thời trong vài phút sau mỗi lần pull; chờ rồi đo lại, không hạ ngưỡng.
+
+### 7.5. Hai phương án vận hành
+
+**A. Còn lab cũ (đến khi chấm điểm xong).** Máy chưa có shop ở mức bình thường khoảng 1.160 MiB (thấp nhất 886 lúc lab6 khởi động lại).
+
+| Mức RAM khi chưa có shop | Cài kín 1.135 | Cập nhật kín 1.071 | Bật công khai 1.135 |
+|---|---|---|---|
+| ~1.160 | Đạt, dư ~25 | Đạt, dư 15–37 (sau cài còn 1.086–1.108) | Không đạt, thiếu 27–49 |
+| 886 | Không | Không, shop vẫn chạy | Không |
+
+Chỉ triển khai kín, trong cửa sổ yên. Bỏ qua mục 6 của hướng dẫn. Guard bảo vệ lab khi máy xuống dưới 367 MiB.
+
+**B. Sau khi sao lưu và gỡ lab không cần.** Chỉ sau khi chủ máy duyệt việc gỡ từng lab và lab đã được sao lưu. Đo lại tối thiểu 24 giờ. `SS_LAB` (367) là dự phòng cho lab6 tăng tới tổng giới hạn của nó; chỉ được tính lại theo giới hạn của các lab còn lại, thành một thay đổi riêng có số đo và duyệt riêng. Sau đó mới xét bật công khai theo mục 6 hướng dẫn (cổng 1.135 MiB với `SS_LAB` hiện tại).
 
 ### 7.3. Ổ đĩa
 

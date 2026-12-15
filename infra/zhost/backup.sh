@@ -54,7 +54,10 @@ tables=$(grep -c ' TABLE DATA ' "${tmp}/toc.txt" || true)
 (( tables > 0 )) || ss_die "dump contains no table data"
 
 ss_log "archiving uploads volume ..."
+# Inside the shop slice like every other shop container (without --cgroup-parent Docker would put this
+# helper in system.slice, outside the shop budget), with its own small cap.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --cgroup-parent "${SS_CGROUP_PARENT}" --memory 64m --memory-swap 64m \
   --volumes-from "${gw}:ro" --entrypoint tar "$(docker inspect -f '{{.Config.Image}}' "${gw}")" \
   -C /srv/uploads -czf - . > "${tmp}/${stamp}-uploads.tgz"
 
