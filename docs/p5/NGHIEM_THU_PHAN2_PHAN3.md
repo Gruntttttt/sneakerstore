@@ -32,7 +32,7 @@ Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7
 | 3.4 | Rate limiting chống spam và từ chối dịch vụ | Nginx: `ss_web` 30 r/s, `ss_api` 20 r/s, `ss_auth` 30 r/phút/IP, `ss_upload` 20 r/phút, `ss_auth_all` 8 r/s toàn site, `limit_conn` 40/IP; thêm giới hạn 240 request ở backend. Thử qua Cloudflare: 11 request đăng nhập được xử lý, 4 request sau nhận `429 RATE_LIMITED`, sau đó tự mở lại; các trang khác vẫn 200. IP khách lấy từ `CF-Connecting-IP` chỉ trên socket tin cậy (R1) | **Đạt** | – |
 | 3.5 | Cloudflare chống DDoS, lọc độc hại, bảo vệ IP gốc; kiểm tra CDN, Tunnel, WAF, truy cập bỏ qua Cloudflare | Proxied qua Cloudflare (chống DDoS tự động). **CDN:** ảnh `cf-cache-status: HIT`. **Tunnel:** riêng, ra ngoài, không cổng vào. **Lọc:** Cloudflare chặn bot (curl gặp trang "Sorry, you have been blocked"); gateway chặn `/.env`, `/.git/config`, `/xmlrpc.php`, XSS, path traversal (403), TRACE (405). **Bỏ qua Cloudflare:** gọi thẳng `160.30.160.22` với Host của shop chỉ ra trang Lab hoặc 404, không ra shop | **Đạt** | Bổ sung ảnh chụp Security Events trên Cloudflare. Đề xuất một rule WAF chỉ áp dụng cho hostname shop, vì phép thử SQLi vẫn qua được biên (ứng dụng dùng truy vấn tham số hóa nên không bị lỗi) |
 | 3.6 | Cô lập Database | Không publish 5432; host không nghe 5432; container chỉ ở mạng `sneakerstore_db` (`internal=true`). `pg_hba`: `postgres` chỉ qua socket (peer), 3 role ứng dụng chỉ trong mạng nội bộ bằng SCRAM, còn lại `reject`. Role ứng dụng không phải superuser, không được tạo bảng (C13, R4) | **Đạt** | – |
-| 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), container đọc qua `*_FILE`; biến môi trường của 5 container không có giá trị bí mật nào (`p5-check3` S7); `.env.prod` (0600 root) chỉ có cấu hình (C14). Mã nguồn: đề xuất `proposal/p5-37-no-demo-passwords` (`8b50922`, `ff56d82`) đã **merge vào `integration/zhost-p5` trên máy local** (`a7c1000`): seed, `qa-e2e.mjs`, k6 và README không còn mật khẩu; `git grep` không còn chuỗi nào. Lịch sử git: không có khóa riêng, token GitHub hay JSON tunnel; chỉ có mật khẩu dev/CI cục bộ trong file mẫu cũ (đã xóa ngày 14/12) | **Đạt một phần** | Còn: (1) **push** `integration/zhost-p5` để GitHub có bản sạch (cần duyệt); (2) **ngoại lệ:** `ci-cd.yml` của người 4 có `POSTGRES_PASSWORD: postgres` và `AUTH_SECRET` thử nghiệm cho database tạm trong CI, không phải thông tin production, không sửa vì là CI/CD của người 4 |
+| 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), container đọc qua `*_FILE`; biến môi trường của 5 container không có giá trị bí mật nào (`p5-check3` S7); `.env.prod` (0600 root) chỉ có cấu hình (C14). Mã nguồn: đề xuất `proposal/p5-37-no-demo-passwords` (`8b50922`, `ff56d82`) đã **merge vào `integration/zhost-p5`** (`a7c1000`) và **push lên GitHub** ngày 16/12 (nhánh mới, CI chỉ chạy trên `main` nên không build/deploy): seed, `qa-e2e.mjs`, k6 và README không còn mật khẩu; `git grep` không còn chuỗi nào. Lịch sử git: không có khóa riêng, token GitHub hay JSON tunnel; chỉ có mật khẩu dev/CI cục bộ trong file mẫu cũ (đã xóa ngày 14/12) | **Đạt, có ngoại lệ** | **Ngoại lệ:** (1) nhánh `main` trên GitHub vẫn còn seed cũ cho tới khi nhóm merge `integration/zhost-p5` (không tự merge `main` theo ràng buộc); (2) `ci-cd.yml` của người 4 có `POSTGRES_PASSWORD: postgres` và `AUTH_SECRET` thử nghiệm cho database tạm trong CI, không phải thông tin production, không sửa vì là CI/CD của người 4 |
 
 ## 3. Thay đổi đã thực hiện trên production trong đợt này
 
@@ -51,7 +51,7 @@ Chỉ tính mục **Đạt** có bằng chứng. Mục đạt một phần khôn
 | Phần | Đạt | Đạt một phần | Chưa đạt | Tỷ lệ |
 |---|---|---|---|---|
 | Phần 2 | 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7 (có ngoại lệ) | – | – | **7/7 = 100%** |
-| Phần 3 | 3.1 (có ngoại lệ), 3.4, 3.5, 3.6 | 3.7 | 3.2, 3.3 | **4/7 = 57%** |
+| Phần 3 | 3.1 (có ngoại lệ), 3.4, 3.5, 3.6, 3.7 (có ngoại lệ) | – | 3.2, 3.3 | **5/7 = 71%** |
 
 Nếu được duyệt, các bước đã chuẩn bị sẽ nâng lên:
 
@@ -59,7 +59,6 @@ Nếu được duyệt, các bước đã chuẩn bị sẽ nâng lên:
 |---|---|---|
 | `fail2ban` với IP của 4 thiết bị nhóm | Duyệt | 3.3 → Đạt |
 | `vpsadmin`, nhóm thử đăng nhập, rồi `sshroot` | Duyệt và nhóm đổi tên đăng nhập | 3.2 → Đạt |
-| Push `integration/zhost-p5` (đã có merge `a7c1000`) | Người phụ trách duyệt push | 3.7 → Đạt |
 
 ## 5. Phép thử sự cố gateway (2.7), 16/12 05:57:58 UTC
 
