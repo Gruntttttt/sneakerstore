@@ -1,0 +1,7 @@
+{
+  "name": "sneakerstore-perf-web",
+  "private": true,
+  "description": "Client-side measurement of the public site (Chrome headless). Not part of any image.",
+  "type": "module",
+  "dependencies": { "puppeteer-core": "26.2.0" }
+}
