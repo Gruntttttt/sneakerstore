@@ -41,6 +41,7 @@ Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7
 | 05:32:39 | Sửa 503: keepalive 4 s, cache ảnh riêng 30 ngày, nạp sẵn 189 ảnh (chỉ reload Nginx) | 2.3, 2.4 | `/var/backups/sneakerstore-perf/20261216T053239Z-503fix` | `sudo bash /home/ssadmin/ss-perf/pkg503/rollback-503fix.sh` | 45/45 LABS_OK |
 | 05:41:44 | Cài timer watchdog và backup, chạy thử mỗi cái 1 lần | 2.7 | `/var/backups/sneakerstore-perf/20261216T054144Z-p5-timers` | `sudo bash /home/ssadmin/ss-perf/pkg-p5/p5-harden.sh rollback timers` | LABS_OK trước và sau, theo dõi 20 s/lần |
 | 05:57:58 | Phép thử sự cố: kill -9 gateway một lần (không phải thay đổi cấu hình) | 2.7 | Không cần | Không cần: Docker dựng lại đúng container cũ | LABS_OK trước, sau và 6 phút sau |
+| khoảng 06:40–06:59 | 3 custom rule WAF trên Cloudflare chỉ cho hostname shop (người phụ trách tạo trên dashboard) | 3.5 | Không cần (rule mới, không sửa rule cũ) | Tắt công tắc rule | LABS_OK lúc 07:01 |
 
 Tài nguyên sau hai thay đổi: MemAvailable 982–990 MiB, slice shop 357 MiB trên trần 624 MiB, không có OOM, đĩa trống khoảng 5,4 GiB. Window A và Window B giữ nguyên (`APP_VERSION=6a38cdb-fe458b116`).
 
