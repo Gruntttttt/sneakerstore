@@ -33,7 +33,8 @@ export default async function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-zinc-500">
+        // min-h-screen: keep the footer below the fold until the catalog streams in (no layout shift).
+        <div className="mx-auto min-h-screen max-w-7xl px-4 py-12 text-sm text-zinc-500">
           Đang tải danh sách sản phẩm...
         </div>
       }
