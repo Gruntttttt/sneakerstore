@@ -305,8 +305,39 @@ Cách đọc:
 - **5 phản hồi 503 trong 5.226 request** từ lúc deploy đến 04:26 UTC. File: `windowB/07-postB-root-collect.txt`, `08-gateway-errors.txt`. Có hai nguyên nhân, đều nằm trong cấu hình có từ `6a38cdb` (mốc trước tối ưu đã có 17 lỗi 503 trong 12 giờ):
   - **04:09:10, 4 ảnh WebP: `no live upstreams`.** Upstream frontend để `max_conns=8`. Đây là lượt tải lại của lượt đo đầu tiên `afterB1` (trang chủ máy tính): trang mới yêu cầu nhiều WebP cùng lúc khi cache Nginx chưa có URL nào, quá 8 kết nối tới frontend. 4 ảnh trả 503 và Cloudflare không cache lỗi, nên **4 ảnh bị thiếu trong lần xem trang đó**. Từ lượt sau, ảnh do cache Nginx (30 phút không dùng thì xóa) và Cloudflare (`HIT` 100% trong `afterB2`) phục vụ. Người dùng đầu tiên sau mỗi lần deploy, hoặc sau 30 phút không ai xem ảnh, có thể gặp lại lỗi này.
   - **04:22:37, `GET /?_rsc=…` (prefetch của Next.js, nằm đúng trong lượt đo bị timeout ở trên; chưa chứng minh được hai việc liên quan nhau): `Connection reset by peer`. Nginx giữ kết nối rảnh tới frontend 30 s, còn Node.js đóng sau 5 s mặc định, nên Nginx đôi khi dùng lại một kết nối vừa bị đóng.
-  - Đề xuất sửa: mục 6. Chưa áp dụng.
+  - Đã sửa trên production lúc 05:32 UTC: xem mục 5.8.
 - **Tạo admin production lúc khoảng 04:16 UTC.** Production chưa có tài khoản quản trị: seed demo bị chặn khi `NODE_ENV=production`. Người phụ trách tạo bằng `npm run admin:create` theo hướng dẫn P5. Việc này trùng lượt đo `afterB2` phần máy tính; tác động là một container tạm khoảng 1 phút, +58 MiB trong slice.
+
+### 5.8 Sửa hai nguyên nhân 503 (đã triển khai 05:32:39–05:33:04 UTC)
+
+Chỉ đổi 2 file cấu hình Nginx, không image mới, không khởi động lại container: ghi đè tại chỗ, `nginx -t`, reload êm.
+
+| Nguyên nhân | Thay đổi |
+|---|---|
+| Kết nối rảnh bị Node.js đóng trước (`Connection reset by peer`) | `keepalive_timeout 30s → 4s` cho upstream `ss_frontend` và `ss_backend`, ngắn hơn 5 s mặc định của Node.js |
+| Cache ảnh trống sau deploy hoặc sau 30 phút, vượt `max_conns=8` (`no live upstreams`) | Vùng cache riêng `ss_img` cho `/images/_v/` (khóa 1 MiB, tối đa 64 MiB trên đĩa, giữ 30 ngày); nạp sẵn tuần tự 189 biến thể ảnh sau mỗi lần áp dụng (`warm-images.sh`). `max_conns` giữ nguyên vì nó bảo vệ RAM của frontend |
+
+**Kiểm thử trước khi làm trên production** (`fix503/local-reproduction.txt`, `fix503/test-apply-rollback-503fix.txt`):
+
+- Tái hiện được nguyên nhân thứ hai trên máy local: 40 request ảnh cùng lúc khi cache trống cho 27 lỗi 503 với bản cũ. Bản mới chưa nạp sẵn vẫn có 30 lỗi, nên bước nạp sẵn là bắt buộc. Sau khi nạp sẵn, 60 và 69 request cùng lúc đều `200 HIT`.
+- Không tái hiện được nguyên nhân thứ nhất sau 41 lần thử. Bản sửa dựa trên phân tích cấu hình (30 s so với 5 s).
+- Kịch bản apply/rollback: 22/22 tình huống đạt.
+
+**Trên production** (`fix503/apply503.log`, `fix503/after-503fix-verify.txt`, `fix503/monitor-during-503fix.log`):
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Điều kiện trước khi làm | LABS_OK; MemAvailable 990 MiB; đĩa trống 5.459 MiB; 0 dòng OOM trong 6 giờ; checksum gói đúng |
+| `nginx -t`, reload | OK; `/healthz`, `/frontend-health`, `/api/health/live`, `/products` đều 200 sau 3 s |
+| Nạp sẵn ảnh | 189 request trong 21 s, 189 × 200, 0 lỗi |
+| 40 request ảnh song song tới gateway (trường hợp từng gây 503) | 40 × 200 (trước khi sửa: 4 × 503 ngay sau Window B) |
+| Header ảnh | `X-Cache: HIT`, `Cache-Control: public, max-age=31536000, immutable`; qua Cloudflare `cf-cache-status: HIT` |
+| RAM slice shop | 357 → 366 MiB ngay sau khi nạp sẵn (page cache, thu hồi được), về 357 MiB sau 9 phút |
+| Lab | LABS_OK trước, trong (theo dõi 20 s/lần) và sau |
+
+Bản sao lưu: `/var/backups/sneakerstore-perf/20261216T053239Z-503fix`. Rollback: `sudo bash /home/ssadmin/ss-perf/pkg503/rollback-503fix.sh` (ghi đè lại tại chỗ, `nginx -t`, reload).
+
+Lưu ý vận hành: sau bản sửa này, `apply-perf.sh` sẽ coi `locations.conf` là đã bị đổi và từ chối chạy. Khi cần chạy lại, phải cập nhật danh sách checksum của gói perf trước.
 
 ## 6. Không làm và lý do
 
@@ -318,7 +349,6 @@ Cách đọc:
 | Đổi chu kỳ Guard, watchdog hay ngưỡng preflight | Bị cấm |
 | Cache HTML hay API cá nhân ở Cloudflare | Bị cấm. HTML vẫn `private, no-store` |
 | Đổi cấu hình zone Cloudflare | Zone dùng chung với lab |
-| Sửa nguyên nhân 503 (mục 5.7) ngay trong đợt này | Là đổi cấu hình Nginx của nhóm, cần duyệt và một cửa sổ riêng. Đề xuất, chỉ đổi file cấu hình, không cần image mới: (1) `keepalive_timeout 4s` cho upstream `ss_frontend` và `ss_backend`, ngắn hơn 5 s của Node.js, để hết lỗi reset; (2) một `proxy_cache_path` riêng cho `/images/_v/` với `inactive=30d` (trên đĩa, tối đa 64 MiB), để ảnh có hash không phải lấy lại từ frontend sau 30 phút; (3) sau mỗi deploy, chạy tuần tự một vòng tải trước các biến thể ảnh qua gateway loopback. Không nâng `max_conns` vì nó bảo vệ RAM của frontend |
 
 ## 7. Bằng chứng
 
@@ -341,6 +371,9 @@ Script tái lập nằm trong `infra/zhost/perf/`.
 | `feat/zhost-p5-perf` (từ `6a38cdb`) | `603b7de` | Healthcheck exec form, 30 s |
 | | `92a282f` | Nginx `/images/_v/` immutable |
 | | `f91495e`, `ab4bc95`, `2c07949` | Gói perf: lab-check, collect, apply/rollback, bộ đo web. Sửa cách đo LCP, script dùng được cho Window B |
+| | `878ba8e` | Sửa 503: keepalive 4 s, cache riêng 30 ngày cho ảnh có hash |
+| | `dd363e5`, `1fb11e2` | `apply-503fix.sh`, `rollback-503fix.sh`, `warm-images.sh`, danh sách 189 ảnh |
+| | `ffb959c`, `facefde` | Script thu thập bằng chứng phần 2–3 (chỉ đọc) và `p5-harden.sh` (từng bước, có rollback) |
 | `proposal/p5-nguoi1-image-perf` (từ `6a38cdb`) | `a61f0b9` | Biến thể WebP lúc build, manifest, kiểm tra SSIM |
 | | `35f3455` | `ResponsiveImage`, srcset/sizes, ưu tiên LCP |
 | | `458b116` | Giữ chiều cao catalog để sửa CLS |
@@ -350,5 +383,5 @@ Chưa push nhánh nào, chưa merge. Chỉ có image `ghcr.io/gruntttttt/sneaker
 **Cần làm tiếp:**
 
 1. Người 1 merge nhánh `proposal/p5-nguoi1-image-perf` vào luồng chính theo quy trình của nhóm, để lần build CI tiếp theo không đưa frontend về bản chưa có WebP.
-2. Nhóm xét đề xuất sửa 503 ở mục 6.
+2. Theo dõi log gateway vài ngày để xác nhận không còn 503 (đã sửa lúc 05:32 UTC, mục 5.8).
 3. Đo lại CPU/RAM sau 24 giờ để có mức ổn định.

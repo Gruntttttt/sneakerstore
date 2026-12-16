@@ -1,0 +1,68 @@
+# Nghiệm thu phần 2 (triển khai trên VPS) và phần 3 (bảo mật) – SneakerStore
+
+Ngày đối chiếu: 16/12/2026, 05:13–05:45 UTC. Đối tượng: production `https://sneakerstore.duonghieuduc.id.vn`, VPS Zhost dùng chung với Lab5, Lab6 và các dịch vụ giám sát.
+
+Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7 mục phần 3). Một mục chỉ được ghi **Đạt** khi có bằng chứng lấy từ VPS thật, từ Internet hoặc từ mã nguồn. Ràng buộc của VPS dùng chung được ghi thành **ngoại lệ**, không tính là đạt.
+
+## 1. Cách lấy bằng chứng
+
+| Nguồn | Cách lấy | File (thư mục `p5/` trong bộ bằng chứng) |
+|---|---|---|
+| VPS, chỉ đọc, quyền root | `p5-evidence-collect.sh` (C1–C14) và `p5-check2.sh` (R1–R7), người phụ trách chạy bằng `sudo`. Không in giá trị bí mật, IP khách hay IP bị chặn | `p5-evidence-20261216T051311Z.txt`, `p5-check2-20261216T053229Z.txt` |
+| Cấu hình production | Bản nén không chứa bí mật (bỏ `.env.prod`, `secrets/`, khóa, JSON tunnel), có bước tự kiểm tra | `prod-config-20261216T053229Z.tgz` (59 mục, sha256 `d937227d…23c2`) |
+| Từ Internet | Máy của người phụ trách: DNS, TLS, cổng IP public, header, WAF, gọi thẳng IP gốc | `external-checks.txt`, `external-checks-round2.txt` |
+| Rate limit | 15–16 request đăng nhập với body rỗng (bị từ chối ở bước kiểm tra dữ liệu, không đụng tài khoản nào) | `ratelimit-test.txt` |
+| Lab | `lab-check.sh` trước, trong (20 s/lần) và sau mỗi thay đổi | `monitor-during-timers.log`, `../fix503/monitor-during-503fix.log` |
+
+## 2. Bảng tổng hợp
+
+| Mục | Yêu cầu | Hiện trạng và bằng chứng | Kết quả | Còn thiếu và phương án |
+|---|---|---|---|---|
+| 2.1 | VPS Linux 1 vCPU, 2 GB RAM, 20 GB SSD | Ubuntu 24.04.5 LTS trên KVM, kernel 6.8.0-31; `nproc`=1; `MemTotal` 2.015.392 kB; ổ `vda` 20G, phân vùng `/` 18.771 MiB (`p5/vps-spec.txt`, `vps/01-baseline-nosudo.txt`) | **Đạt** | Ổ ảo virtio không cho biết loại SSD/HDD từ bên trong máy; loại SSD dựa theo gói của nhà cung cấp |
+| 2.2 | Môi trường máy chủ, Web Server, Backend, Database | Docker Compose: Nginx 1.30.6 (gateway), backend Node.js, frontend Next.js, PostgreSQL 17, cloudflared; tất cả `healthy`, có giới hạn RAM/CPU, `cap_drop ALL`, `no-new-privileges`; backend, frontend, gateway chạy bằng user thường và filesystem chỉ đọc (C1) | **Đạt** | – |
+| 2.3 | Truy cập được qua Internet | Trang chủ, danh sách, chi tiết sản phẩm trả 200 từ Internet; 60 lượt đo hiệu năng trên site public (`web/`) | **Đạt** | – |
+| 2.4 | Reverse proxy, ẩn cổng nội bộ | Mọi request đi qua gateway Nginx. Frontend 3000, backend 4000, PostgreSQL 5432 không publish ra host; gateway chỉ ở `127.0.0.1:8188` và socket Unix cho tunnel (C2). Quét từ ngoài: 3000, 3001, 4000, 5432, 8080, 8188, 9090 đều đóng | **Đạt** | – |
+| 2.5 | Tên miền riêng, DNS qua Cloudflare | NS `cheryl/hassan.ns.cloudflare.com`; `sneakerstore.duonghieuduc.id.vn` trả IP anycast Cloudflare (proxied). Tunnel riêng của shop `a3d56478…`, ingress chỉ một hostname, còn lại 404 (C3) | **Đạt** | Chụp màn hình bản ghi DNS (CNAME tới tunnel, proxied) cho báo cáo Word |
+| 2.6 | SSL/TLS, HTTPS, chuyển HTTP→HTTPS, tự gia hạn | Chứng chỉ biên do Cloudflare quản lý: Let's Encrypt, wildcard `*.duonghieuduc.id.vn`, 12/12/2026–12/03/2027, Cloudflare tự cấp lại. `http://` → `301` sang `https://`; HSTS `max-age=31536000` (chỉ host này). Đoạn Cloudflare → VPS đi trong tunnel mã hóa, không cần chứng chỉ ở máy chủ | **Đạt** | Đề xuất cho chủ domain: biên Cloudflare vẫn nhận TLS 1.0/1.1; nâng tối thiểu lên 1.2 là cài đặt toàn domain nên không tự đổi |
+| 2.7 | Tự khởi động khi VPS khởi động lại hoặc gặp sự cố | Docker và containerd `enabled`; 5 container `restart=unless-stopped`; guard timer chạy 20 s/lần. **Đã cài thêm lúc 05:41 UTC** watchdog (2 phút/lần, tự khởi động lại container `unhealthy`, tối đa 3 lần/giờ) và backup hằng ngày, chạy thử thành công (`p5-timers.log`) | **Đạt một phần** | Chưa có phép thử sự cố thực tế. Đề xuất bước `crashtest` (kill -9 gateway, đo thời gian tự dựng lại, shop gián đoạn 1–3 s), chờ duyệt. Thử reboot: **ngoại lệ**, không reboot VPS dùng chung |
+| 3.1 | Firewall chỉ mở SSH, HTTP, HTTPS | UFW `active`, mặc định chặn chiều vào. Cho phép 80/443 (HAProxy chung), SSH 8686 **chỉ trên `tailscale0`**. Shop không cần cổng vào nào (tunnel đi ra) (C7) | **Đạt, có ngoại lệ** | **Ngoại lệ:** cổng 8404 (process `haproxy`, của Lab) đang mở ra Internet. Không thuộc shop nên không sửa; đã ghi để báo chủ Lab |
+| 3.2 | SSH key, hạn chế mật khẩu, không cho root đăng nhập trực tiếp | `passwordauthentication no`, `kbdinteractiveauthentication no`, `pubkeyauthentication yes`; SSH chỉ qua Tailscale. **`permitrootlogin without-password`**: root có 2 key RSA, 75 lần đăng nhập bằng key trong 30 ngày, gần nhất 15/12, có 1 phiên root đang mở (R2). Key root thuộc người khác (đã xác nhận) | **Chưa đạt** | Chờ phối hợp: cấp tài khoản sudo riêng cho người đang dùng root, sau đó chạy bước `sshroot` (`PermitRootLogin no`, `sshd -t`, reload, không đóng phiên đang mở). Lưu ý: dòng `Include sshd_config.d` đang bị comment, nên phải sửa file chính |
+| 3.3 | Fail2ban phát hiện và chặn IP bất thường | Fail2ban 1.0.2, jail `sshd` chạy, chặn bằng nftables; bộ lọc nhận đúng 12/12 dòng thử. **Nhưng `ignoreip` gồm cả dải Tailscale** (100.64.0.0/10 và fd7a:115c:a1e0::/48), mà SSH chỉ vào được qua Tailscale, nên thực tế jail không chặn được ai (R5) | **Chưa đạt** | Bước `fail2ban`: chỉ bỏ qua IP Tailscale của người phụ trách, ban 1 giờ tăng dần, thử chặn và gỡ chặn bằng 203.0.113.7 (TEST-NET). Chưa được duyệt vì có thể ảnh hưởng người dùng Lab đăng nhập qua Tailscale; cần thống nhất danh sách IP cần bỏ qua |
+| 3.4 | Rate limiting chống spam và từ chối dịch vụ | Nginx: `ss_web` 30 r/s, `ss_api` 20 r/s, `ss_auth` 30 r/phút/IP, `ss_upload` 20 r/phút, `ss_auth_all` 8 r/s toàn site, `limit_conn` 40/IP; thêm giới hạn 240 request ở backend. Thử qua Cloudflare: 11 request đăng nhập được xử lý, 4 request sau nhận `429 RATE_LIMITED`, sau đó tự mở lại; các trang khác vẫn 200. IP khách lấy từ `CF-Connecting-IP` chỉ trên socket tin cậy (R1) | **Đạt** | – |
+| 3.5 | Cloudflare chống DDoS, lọc độc hại, bảo vệ IP gốc; kiểm tra CDN, Tunnel, WAF, truy cập bỏ qua Cloudflare | Proxied qua Cloudflare (chống DDoS tự động). **CDN:** ảnh `cf-cache-status: HIT`. **Tunnel:** riêng, ra ngoài, không cổng vào. **Lọc:** Cloudflare chặn bot (curl gặp trang "Sorry, you have been blocked"); gateway chặn `/.env`, `/.git/config`, `/xmlrpc.php`, XSS, path traversal (403), TRACE (405). **Bỏ qua Cloudflare:** gọi thẳng `160.30.160.22` với Host của shop chỉ ra trang Lab hoặc 404, không ra shop | **Đạt** | Bổ sung ảnh chụp Security Events trên Cloudflare. Đề xuất một rule WAF chỉ áp dụng cho hostname shop, vì phép thử SQLi vẫn qua được biên (ứng dụng dùng truy vấn tham số hóa nên không bị lỗi) |
+| 3.6 | Cô lập Database | Không publish 5432; host không nghe 5432; container chỉ ở mạng `sneakerstore_db` (`internal=true`). `pg_hba`: `postgres` chỉ qua socket (peer), 3 role ứng dụng chỉ trong mạng nội bộ bằng SCRAM, còn lại `reject`. Role ứng dụng không phải superuser, không được tạo bảng (C13, R4) | **Đạt** | – |
+| 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), đọc qua biến `*_FILE`; `.env.prod` (0600 root) chỉ có cấu hình, không có mật khẩu (C14). Repo: không có `.env` hay khóa bị commit. **Còn mật khẩu demo dev** trong `backend/prisma/seed.ts` (giá trị mặc định) và `scripts/qa-e2e.mjs` | **Đạt một phần** | Production đạt. Đề xuất nhánh riêng: seed và QA đọc mật khẩu từ biến môi trường, không có giá trị mặc định. Mã của thành viên khác, chưa sửa |
+
+## 3. Thay đổi đã thực hiện trên production trong đợt này
+
+| Giờ (UTC) | Thay đổi | Phục vụ mục | Sao lưu | Rollback | Lab |
+|---|---|---|---|---|---|
+| 05:32:39 | Sửa 503: keepalive 4 s, cache ảnh riêng 30 ngày, nạp sẵn 189 ảnh (chỉ reload Nginx) | 2.3, 2.4 | `/var/backups/sneakerstore-perf/20261216T053239Z-503fix` | `sudo bash /home/ssadmin/ss-perf/pkg503/rollback-503fix.sh` | 45/45 LABS_OK |
+| 05:41:44 | Cài timer watchdog và backup, chạy thử mỗi cái 1 lần | 2.7 | `/var/backups/sneakerstore-perf/20261216T054144Z-p5-timers` | `sudo bash /home/ssadmin/ss-perf/pkg-p5/p5-harden.sh rollback timers` | LABS_OK trước và sau, theo dõi 20 s/lần |
+
+Tài nguyên sau hai thay đổi: MemAvailable 982–990 MiB, slice shop 357 MiB trên trần 624 MiB, không có OOM, đĩa trống khoảng 5,4 GiB. Window A và Window B giữ nguyên (`APP_VERSION=6a38cdb-fe458b116`).
+
+## 4. Tỷ lệ hoàn thành
+
+Chỉ tính mục **Đạt** có bằng chứng. Mục đạt một phần không được cộng.
+
+| Phần | Đạt | Đạt một phần | Chưa đạt | Tỷ lệ |
+|---|---|---|---|---|
+| Phần 2 | 2.1, 2.2, 2.3, 2.4, 2.5, 2.6 | 2.7 | – | **6/7 = 86%** |
+| Phần 3 | 3.1 (có ngoại lệ), 3.4, 3.5, 3.6 | 3.7 | 3.2, 3.3 | **4/7 = 57%** |
+
+Nếu được duyệt, các bước đã chuẩn bị sẽ nâng lên:
+
+| Bước | Điều kiện | Mục |
+|---|---|---|
+| `crashtest` | Duyệt gián đoạn 1–3 s | 2.7 → Đạt (phần 2: 7/7) |
+| `fail2ban` | Thống nhất danh sách IP Tailscale được bỏ qua | 3.3 → Đạt |
+| `sshroot` | Người đang dùng root có tài khoản sudo riêng và đồng ý | 3.2 → Đạt |
+| Seed/QA đọc mật khẩu từ biến môi trường | Thành viên sở hữu mã duyệt | 3.7 → Đạt |
+
+## 5. Ngoại lệ do VPS dùng chung
+
+- Không reboot VPS để thử 2.7. Bằng chứng thay thế: cấu hình tự khởi động, watchdog, phép thử `crashtest` (khi được duyệt).
+- Cổng 8404 (HAProxy của Lab) mở ra Internet: thuộc Lab, không sửa UFW.
+- Cài đặt toàn domain trên Cloudflare (TLS tối thiểu, các rule áp cho mọi hostname) không tự đổi.
+- Đăng nhập root và danh sách IP Fail2ban bỏ qua liên quan tới người dùng khác của VPS: cần phối hợp trước khi đổi.
