@@ -164,8 +164,8 @@ apply_vpsadmin() {
   id "$ADMIN_USER"; passwd -S "$ADMIN_USER" | awk '{print "password state: " $2 " (L/NP = no password login)"}'
   ssh-keygen -lf "/home/$ADMIN_USER/.ssh/authorized_keys" | awk '{print "authorized key: " $NF " " $2}'
   sudo -l -U "$ADMIN_USER" | tail -2
-  sshd -T -C "user=$ADMIN_USER,host=check,addr=100.111.2.122" | grep -iE '^(usepam|pubkeyauthentication|passwordauthentication|allowusers|denyusers) '
-  echo "Team: in MobaXterm change the user name from root to $ADMIN_USER (same key, port 8686, Tailscale IP 100.88.234.54), then: sudo -i"
+  sshd -T -C "user=$ADMIN_USER,host=check,addr=${CHECK_ADDR:-100.64.0.2}" | grep -iE '^(usepam|pubkeyauthentication|passwordauthentication|allowusers|denyusers) '
+  echo "Team: in MobaXterm change the user name from root to $ADMIN_USER (same key, port 8686, the VPS Tailscale IP), then: sudo -i"
 }
 rollback_vpsadmin() {
   [[ "$(sshd -T | awk '/^permitrootlogin /{print $2}')" == no ]] && die "root login is disabled: roll back sshroot first, or the team would lose access"
