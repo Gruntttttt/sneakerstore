@@ -30,3 +30,6 @@ Thumbs.db
 /release.env
 /release.prev.env
 /release*.env.new
+
+# Build-time WebP variants (npm run images / prebuild)
+/frontend/public/images/_v/

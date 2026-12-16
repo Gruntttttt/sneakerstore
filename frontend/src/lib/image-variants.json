@@ -1,0 +1,443 @@
+{
+  "/images/banners/collection-1.jpg": {
+    "w": 1200,
+    "h": 801,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1200
+    ],
+    "hash": "33b4cea752"
+  },
+  "/images/banners/collection-2.jpg": {
+    "w": 1200,
+    "h": 800,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1200
+    ],
+    "hash": "9532b89f83"
+  },
+  "/images/banners/collection-3.jpg": {
+    "w": 1200,
+    "h": 1501,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1200
+    ],
+    "hash": "da0e15041a"
+  },
+  "/images/banners/hero-1.jpg": {
+    "w": 1600,
+    "h": 2400,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1280,
+      1600
+    ],
+    "hash": "dce299a67d"
+  },
+  "/images/banners/hero-2.jpg": {
+    "w": 1600,
+    "h": 1067,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1280,
+      1600
+    ],
+    "hash": "3edfbe75b2"
+  },
+  "/images/banners/promo-1.jpg": {
+    "w": 1600,
+    "h": 1068,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      1024,
+      1280,
+      1600
+    ],
+    "hash": "7c2ca56744"
+  },
+  "/images/shoes/sneaker-01.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "a5796225fc"
+  },
+  "/images/shoes/sneaker-02.jpg": {
+    "w": 900,
+    "h": 643,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "f701cf362a"
+  },
+  "/images/shoes/sneaker-03.jpg": {
+    "w": 900,
+    "h": 720,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "37a941de21"
+  },
+  "/images/shoes/sneaker-04.jpg": {
+    "w": 900,
+    "h": 720,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "0ddeb49f15"
+  },
+  "/images/shoes/sneaker-05.jpg": {
+    "w": 900,
+    "h": 1350,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "dc7e724d7e"
+  },
+  "/images/shoes/sneaker-06.jpg": {
+    "w": 900,
+    "h": 643,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "a1246d1026"
+  },
+  "/images/shoes/sneaker-07.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "f65f45a046"
+  },
+  "/images/shoes/sneaker-08.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "d3cc9e554c"
+  },
+  "/images/shoes/sneaker-09.jpg": {
+    "w": 900,
+    "h": 1313,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "85c721d9f8"
+  },
+  "/images/shoes/sneaker-10.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "192b373ca9"
+  },
+  "/images/shoes/sneaker-11.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "41fdfb947c"
+  },
+  "/images/shoes/sneaker-12.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "a0c77cde94"
+  },
+  "/images/shoes/sneaker-13.jpg": {
+    "w": 900,
+    "h": 1260,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "cdc6ff1599"
+  },
+  "/images/shoes/sneaker-14.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "755218c216"
+  },
+  "/images/shoes/sneaker-15.jpg": {
+    "w": 900,
+    "h": 675,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "a4d4eb2385"
+  },
+  "/images/shoes/sneaker-16.jpg": {
+    "w": 900,
+    "h": 628,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "c2f41a3478"
+  },
+  "/images/shoes/sneaker-17.jpg": {
+    "w": 900,
+    "h": 601,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "c2273442a9"
+  },
+  "/images/shoes/sneaker-18.jpg": {
+    "w": 900,
+    "h": 1350,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "1c9a06e657"
+  },
+  "/images/shoes/sneaker-19.jpg": {
+    "w": 900,
+    "h": 1350,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "5fa86b8408"
+  },
+  "/images/shoes/sneaker-20.jpg": {
+    "w": 900,
+    "h": 1350,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "82d5831221"
+  },
+  "/images/shoes/sneaker-21.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "7485614ea5"
+  },
+  "/images/shoes/sneaker-22.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "5c781d554b"
+  },
+  "/images/shoes/sneaker-23.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "b6ca4e63d4"
+  },
+  "/images/shoes/sneaker-24.jpg": {
+    "w": 900,
+    "h": 601,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "071028ba9c"
+  },
+  "/images/shoes/sneaker-25.jpg": {
+    "w": 900,
+    "h": 601,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "0ff5d62735"
+  },
+  "/images/shoes/sneaker-26.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "f55bc7a1a9"
+  },
+  "/images/shoes/sneaker-27.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "c1786c8c69"
+  },
+  "/images/shoes/sneaker-28.jpg": {
+    "w": 900,
+    "h": 1125,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "31a1acf050"
+  },
+  "/images/shoes/sneaker-29.jpg": {
+    "w": 900,
+    "h": 594,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "cdd93573dd"
+  },
+  "/images/shoes/sneaker-30.jpg": {
+    "w": 900,
+    "h": 600,
+    "widths": [
+      320,
+      480,
+      640,
+      800,
+      900
+    ],
+    "hash": "22e3dbd914"
+  }
+}
