@@ -2,8 +2,9 @@
 # P5 phase 2-3 fixes on the real VPS, one step at a time, each with backup, verification and rollback.
 #   sudo bash p5-harden.sh apply timers                 2.7: install watchdog + backup timers shipped in the release
 #   sudo bash p5-harden.sh apply crashtest              2.7: kill -9 the gateway, measure Docker's automatic recovery
-#   sudo bash p5-harden.sh apply fail2ban <ip> [<ip>]   3.3: jail without the tailnet-wide whitelist (operator IPs only)
-#   sudo bash p5-harden.sh apply sshroot                3.2: PermitRootLogin no (ONLY after the root-key owners agreed)
+#   sudo bash p5-harden.sh apply fail2ban <ip> [<ip>]   3.3: jail without the tailnet-wide whitelist (team device IPs only)
+#   sudo bash p5-harden.sh apply vpsadmin               3.2 phase 1: account vpsadmin (sudo) with the team's shared root key
+#   sudo bash p5-harden.sh apply sshroot                3.2 phase 2: PermitRootLogin no (after the team logged in as vpsadmin)
 #   sudo bash p5-harden.sh rollback <step> [backup-dir] restore the state saved by "apply <step>"
 # Every step: labs checked before and after, backup in /var/backups/sneakerstore-perf/<UTC>-p5-<step>,
 # pointer LAST-p5-<step>. Nothing here restarts Docker, the labs, HAProxy, UFW or the lab tunnel.
@@ -19,7 +20,7 @@ el() { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.1f", a-b}'; }
 ctr() { docker ps -aq --filter label=com.docker.compose.project=sneakerstore --filter "label=com.docker.compose.service=$1"; }
 [[ $EUID -eq 0 ]] || { echo "run with sudo"; exit 1; }
 ACTION="${1:-}"; STEP="${2:-}"; shift 2 || true
-[[ "$ACTION" =~ ^(apply|rollback)$ && "$STEP" =~ ^(timers|crashtest|fail2ban|sshroot)$ ]] || { sed -n 2,9p "$0"; exit 2; }
+[[ "$ACTION" =~ ^(apply|rollback)$ && "$STEP" =~ ^(timers|crashtest|fail2ban|vpsadmin|sshroot)$ ]] || { sed -n 2,9p "$0"; exit 2; }
 (cd "$PKG" && sha256sum -c --quiet SHA256SUMS-p5) || die "package checksum mismatch"
 
 UNITS=(sneakerstore-watchdog.service sneakerstore-watchdog.timer sneakerstore-backup.service sneakerstore-backup.timer)
@@ -98,7 +99,8 @@ apply_fail2ban() {
   cat > "$JAIL" <<EOF
 # /etc/fail2ban/jail.d/99-sneakerstore-sshd.local  (p5-harden.sh $ts)
 # SSH listens on 8686 and UFW allows it only on tailscale0, so every offender is a tailnet device.
-# The whole tailnet is NOT whitelisted (that disabled the jail): only the operator's own Tailscale IPs.
+# The whole tailnet is NOT whitelisted (that disabled the jail): only the Tailscale IPs of the team devices that
+# log in to this VPS (p5-check3 S1/S3). Normal mode: failed public keys do not count, mistyped users/passwords do.
 [sshd]
 enabled  = true
 port     = 8686
@@ -135,8 +137,53 @@ rollback_fail2ban() {
   fail2ban-client reload sshd; sleep 2; fail2ban-client get sshd ignoreip | tail -n +2
 }
 
+# ------------------------------------------------------------------------------------------------ vpsadmin
+ADMIN_USER=vpsadmin
+SUDOF=/etc/sudoers.d/91-vpsadmin
+SHARED_FP="${SHARED_FP:-SHA256:XbRxM8wphoaFO1T46EASarJPI6Dd8LU9ycEj1MomOlw}"
+apply_vpsadmin() {
+  id "$ADMIN_USER" >/dev/null 2>&1 && die "$ADMIN_USER already exists"
+  [[ -f /root/.ssh/authorized_keys ]] || die "no /root/.ssh/authorized_keys"
+  local key="" line fp
+  while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    fp="$(ssh-keygen -lf <(printf '%s\n' "$line") 2>/dev/null | awk '{print $2}')"
+    [[ "$fp" == "$SHARED_FP" ]] && key+="$line"$'\n'
+  done < /root/.ssh/authorized_keys
+  [[ "$(printf '%s' "$key" | grep -c .)" == 1 ]] || die "shared key $SHARED_FP not found exactly once in root's authorized_keys"
+  newbk; echo "$ADMIN_USER" > "$BK/created-user"
+  say "create $ADMIN_USER: no password (key login only), the team's shared key, sudo without password"
+  adduser --disabled-password --gecos "Shared VPS admin (replaces direct root SSH)" "$ADMIN_USER" >/dev/null
+  install -d -m 0700 -o "$ADMIN_USER" -g "$ADMIN_USER" "/home/$ADMIN_USER/.ssh"
+  printf '%s' "$key" > "/home/$ADMIN_USER/.ssh/authorized_keys"
+  chown "$ADMIN_USER:$ADMIN_USER" "/home/$ADMIN_USER/.ssh/authorized_keys"; chmod 0600 "/home/$ADMIN_USER/.ssh/authorized_keys"
+  local tmp; tmp="$(mktemp)"; printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$ADMIN_USER" > "$tmp"
+  if ! visudo -cf "$tmp" >/dev/null; then rm -f "$tmp"; rollback_vpsadmin; die "sudoers line rejected by visudo"; fi
+  install -m 0440 -o root -g root "$tmp" "$SUDOF"; rm -f "$tmp"
+  visudo -c >/dev/null || { rollback_vpsadmin; die "visudo -c failed after install (rolled back)"; }
+  id "$ADMIN_USER"; passwd -S "$ADMIN_USER" | awk '{print "password state: " $2 " (L/NP = no password login)"}'
+  ssh-keygen -lf "/home/$ADMIN_USER/.ssh/authorized_keys" | awk '{print "authorized key: " $NF " " $2}'
+  sudo -l -U "$ADMIN_USER" | tail -2
+  sshd -T -C "user=$ADMIN_USER,host=check,addr=100.111.2.122" | grep -iE '^(usepam|pubkeyauthentication|passwordauthentication|allowusers|denyusers) '
+  echo "Team: in MobaXterm change the user name from root to $ADMIN_USER (same key, port 8686, Tailscale IP 100.88.234.54), then: sudo -i"
+}
+rollback_vpsadmin() {
+  [[ "$(sshd -T | awk '/^permitrootlogin /{print $2}')" == no ]] && die "root login is disabled: roll back sshroot first, or the team would lose access"
+  [[ -n "${BK:-}" ]] || lastbk "${1:-}"
+  rm -f "$SUDOF"
+  if id "$ADMIN_USER" >/dev/null 2>&1; then
+    pgrep -u "$ADMIN_USER" >/dev/null && die "$ADMIN_USER has running processes (open sessions): close them first"
+    deluser --remove-home "$ADMIN_USER" >/dev/null
+  fi
+  id "$ADMIN_USER" 2>&1 | tail -1; ls "$SUDOF" 2>&1 | tail -1
+}
+
 # ------------------------------------------------------------------------------------------------ sshroot
 apply_sshroot() {
+  id "$ADMIN_USER" >/dev/null 2>&1 || die "$ADMIN_USER does not exist: apply vpsadmin first"
+  local tried; tried="$(journalctl -u ssh -u sshd --since -30d --no-pager -o cat 2>/dev/null | grep -c "Accepted publickey for $ADMIN_USER ")"
+  echo "successful $ADMIN_USER logins in 30 days: $tried"
+  [[ "$tried" -ge 1 || "${FORCE:-0}" == 1 ]] || die "nobody has logged in as $ADMIN_USER yet: the team must test it first (FORCE=1 to override)"
   [[ "$(grep -cE '^\s*PermitRootLogin\s' "$SSHD")" == 1 ]] || die "expected exactly one active PermitRootLogin line in $SSHD"
   grep -qE '^\s*#\s*Include /etc/ssh/sshd_config.d' "$SSHD" && echo "note: Include of sshd_config.d is commented out, so the main file is edited"
   echo "root logins (publickey) in the last 7 days: $(journalctl -u ssh -u sshd --since -7d --no-pager -o cat 2>/dev/null | grep -c 'Accepted publickey for root')"
