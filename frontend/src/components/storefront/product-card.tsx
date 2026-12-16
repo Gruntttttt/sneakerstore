@@ -6,6 +6,7 @@ import { useStore } from "@/store/use-store";
 import { calcDiscountPercent, formatVND } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export interface ProductCardData {
   id: string;
@@ -20,7 +21,19 @@ export interface ProductCardData {
   variants: { stock: number }[];
 }
 
-export function ProductCard({ product }: { product: ProductCardData }) {
+// Slot width in the usual grid "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" (max-w-7xl):
+// lets the browser pick the smallest WebP variant that is still sharp on this screen.
+const GRID4_SIZES =
+  "(min-width: 1280px) 296px, (min-width: 1024px) 23vw, (min-width: 640px) 47vw, calc(100vw - 32px)";
+
+export function ProductCard({
+  product,
+  imageSizes = GRID4_SIZES,
+}: {
+  product: ProductCardData;
+  /** CSS width of the card image for srcset selection; override when the grid differs. */
+  imageSizes?: string;
+}) {
   const router = useRouter();
   const { wishlistIds, toggleWishlist } = useStore();
   const isWished = wishlistIds.includes(product.id);
@@ -50,10 +63,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         href={`/products/${product.slug}`}
         className="relative block aspect-[4/3] overflow-hidden bg-zinc-100"
       >
-        <img
+        <ResponsiveImage
           src={primaryImg}
           alt={product.images[0]?.alt || product.name}
-          loading="lazy"
+          sizes={imageSizes}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
 

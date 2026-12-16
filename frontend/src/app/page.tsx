@@ -5,6 +5,7 @@ import type { BannerDTO, BrandDTO, ProductCardDTO } from "@/lib/types";
 import { HeroSection } from "@/components/storefront/hero-section";
 import { ProductCard } from "@/components/storefront/product-card";
 import { BackendUnavailable } from "@/components/layout/backend-unavailable";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export const dynamic = "force-dynamic";
 
@@ -89,9 +90,10 @@ export default async function HomePage() {
               className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md"
             >
               <div className="aspect-[4/3] overflow-hidden bg-zinc-100">
-                <img
+                <ResponsiveImage
                   src={cat.image}
                   alt={cat.title}
+                  sizes="(min-width: 1280px) 300px, (min-width: 1024px) 25vw, 50vw"
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
               </div>
@@ -136,9 +138,10 @@ export default async function HomePage() {
       {promo && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="relative overflow-hidden rounded-3xl bg-zinc-950 text-white">
-            <img
+            <ResponsiveImage
               src={promo.imageUrl}
               alt={promo.title}
+              sizes="(min-width: 1280px) 1232px, calc(100vw - 32px)"
               className="absolute inset-0 h-full w-full object-cover opacity-55"
             />
             <div className="relative z-10 flex flex-col items-start justify-between gap-6 p-8 sm:p-12 lg:flex-row lg:items-center">
@@ -208,9 +211,10 @@ export default async function HomePage() {
                 href={col.linkUrl || "/products"}
                 className="group relative overflow-hidden rounded-2xl bg-zinc-900 min-h-[240px] flex items-end p-6 text-white"
               >
-                <img
+                <ResponsiveImage
                   src={col.imageUrl}
                   alt={col.title}
+                  sizes="(min-width: 1280px) 400px, (min-width: 768px) 33vw, calc(100vw - 32px)"
                   className="absolute inset-0 h-full w-full object-cover opacity-80 transition duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />

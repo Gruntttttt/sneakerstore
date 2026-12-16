@@ -396,7 +396,12 @@ export function ProductCatalog({
             <>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {products.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    // 3 columns inside lg:col-span-3 of 4, 2 columns from sm, 1 on phones
+                    imageSizes="(min-width: 1280px) 296px, (min-width: 1024px) 36vw, (min-width: 640px) 47vw, calc(100vw - 32px)"
+                  />
                 ))}
               </div>
 

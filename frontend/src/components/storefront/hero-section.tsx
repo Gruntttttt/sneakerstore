@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export interface HeroBannerItem {
   id: string;
@@ -32,7 +33,9 @@ export function HeroSection({ banners }: { banners: HeroBannerItem[] }) {
     <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
       <div className="relative overflow-hidden rounded-3xl bg-zinc-950 text-white shadow-xl">
         <div className="relative min-h-[380px] sm:min-h-[440px] lg:min-h-[500px] flex items-center">
-          <AnimatePresence mode="wait">
+          {/* initial={false}: the first banner is server-rendered fully visible, so the LCP image
+              paints without waiting for JS hydration; later slides still animate as before. */}
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={active.id}
               initial={{ opacity: 0, scale: 1.02 }}
@@ -41,9 +44,12 @@ export function HeroSection({ banners }: { banners: HeroBannerItem[] }) {
               transition={{ duration: 0.45 }}
               className="absolute inset-0"
             >
-              <img
+              <ResponsiveImage
                 src={active.imageUrl}
                 alt={active.title}
+                sizes="(min-width: 1280px) 1232px, calc(100vw - 32px)"
+                loading={index === 0 ? "eager" : "lazy"}
+                fetchPriority={index === 0 ? "high" : "auto"}
                 className="h-full w-full object-cover opacity-85"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/90 via-zinc-950/55 to-transparent" />

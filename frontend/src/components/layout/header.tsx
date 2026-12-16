@@ -17,6 +17,7 @@ import {
 import { useStore } from "@/store/use-store";
 import { formatVND } from "@/lib/utils";
 import { toast } from "sonner";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 interface SearchSuggestion {
   id: string;
@@ -193,9 +194,10 @@ export function Header() {
                         onClick={() => setShowSuggestions(false)}
                         className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-zinc-50 transition"
                       >
-                        <img
+                        <ResponsiveImage
                           src={item.images[0]?.url || "/images/shoes/sneaker-01.jpg"}
                           alt={item.name}
+                          sizes="44px"
                           className="h-11 w-11 rounded-lg bg-zinc-100 object-cover"
                         />
                         <div className="min-w-0 flex-1">

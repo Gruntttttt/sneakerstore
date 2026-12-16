@@ -8,6 +8,7 @@ import { useStore } from "@/store/use-store";
 import { formatVND } from "@/lib/utils";
 import { Button, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 export default function CartPage() {
   const router = useRouter();
@@ -134,7 +135,7 @@ export default function CartPage() {
                 href={`/products/${item.productSlug}`}
                 className="h-24 w-28 shrink-0 overflow-hidden rounded-xl bg-zinc-100"
               >
-                <img src={item.imageUrl} alt={item.productName} className="h-full w-full object-cover" />
+                <ResponsiveImage src={item.imageUrl} alt={item.productName} sizes="112px" className="h-full w-full object-cover" />
               </Link>
 
               <div className="min-w-0 flex-1">

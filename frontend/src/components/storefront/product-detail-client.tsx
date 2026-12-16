@@ -20,6 +20,7 @@ import { useStore } from "@/store/use-store";
 import { calcDiscountPercent, formatVND, getEffectivePrice } from "@/lib/utils";
 import { Button, Textarea, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
+import { ResponsiveImage } from "@/components/ui/responsive-image";
 
 interface VariantDTO {
   id: string;
@@ -222,9 +223,12 @@ export function ProductDetailClient({
         {/* Left: Gallery */}
         <div className="lg:col-span-7 space-y-4">
           <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100">
-            <img
+            <ResponsiveImage
               src={images[activeImageIdx]?.url || images[0].url}
               alt={images[activeImageIdx]?.alt || product.name}
+              sizes="(min-width: 1280px) 720px, (min-width: 1024px) 58vw, calc(100vw - 32px)"
+              loading="eager"
+              fetchPriority="high"
               className="h-full w-full object-cover"
             />
             {discount > 0 && (
@@ -247,7 +251,12 @@ export function ProductDetailClient({
                       : "border-transparent opacity-70 hover:opacity-100"
                   }`}
                 >
-                  <img src={img.url} alt={img.alt || product.name} className="h-full w-full object-cover" />
+                  <ResponsiveImage
+                    src={img.url}
+                    alt={img.alt || product.name}
+                    sizes="(min-width: 1280px) 170px, (min-width: 1024px) 14vw, 25vw"
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               ))}
             </div>
