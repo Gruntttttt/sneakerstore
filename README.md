@@ -61,8 +61,12 @@ Mở [cửa hàng](http://localhost:3000/products) để xem các sản phẩm. 
 
 | Vai trò | Email | Mật khẩu |
 | --- | --- | --- |
-| **Admin** | `admin@sneakerstore.vn` | `Admin@Sneaker2026!` |
-| **Customer** | `customer@sneakerstore.vn` | `Customer@123!` |
+| **Admin** | `admin@sneakerstore.vn` (đổi bằng `SEED_ADMIN_EMAIL`) | giá trị `SEED_ADMIN_PASSWORD` |
+| **Customer** | `customer@sneakerstore.vn` | giá trị `SEED_CUSTOMER_PASSWORD` |
+
+Mã nguồn không chứa mật khẩu. Đặt hai biến trên trong môi trường (hoặc `backend/.env`, không commit) trước khi chạy seed. Nếu không đặt, seed tự sinh mật khẩu và in **một lần** ra màn hình lúc nạp dữ liệu mẫu; hãy lưu lại. Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số. Seed demo không chạy khi `NODE_ENV=production`; production tạo quản trị viên bằng `npm run admin:create`.
+
+Script `scripts/qa-e2e.mjs` đọc `QA_ADMIN_PASSWORD`, `QA_CUSTOMER_PASSWORD` (và `QA_ADMIN_EMAIL` nếu đổi email) từ môi trường.
 
 ## 4. Lệnh kiểm tra chất lượng toàn dự án
 
