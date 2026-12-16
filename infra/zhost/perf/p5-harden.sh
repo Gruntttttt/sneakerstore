@@ -164,4 +164,4 @@ if ! labs after; then
   [[ $ACTION == apply && $STEP != crashtest ]] && { say "rolling back $STEP"; "rollback_${STEP}"; }
   exit 1
 fi
-say "done: $ACTION $STEP ${BK:+(backup $BK)}  rollback: sudo bash $PKG/p5-harden.sh rollback $STEP"
+if [[ $STEP == crashtest ]]; then say "done: $ACTION $STEP (nothing to roll back: Docker restarted the same container)"; else say "done: $ACTION $STEP ${BK:+(backup $BK)}  rollback: sudo bash $PKG/p5-harden.sh rollback $STEP"; fi
