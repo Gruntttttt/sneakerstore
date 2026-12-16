@@ -8,10 +8,10 @@
 # Without --frontend-image the running digests are redeployed (no pull): only the config changes.
 #
 # Safety: refuses unless the labs are OK, the package checksums match and the host files are exactly
-# the reviewed 6a38cdb versions. Backs up config + release.env first. Undo: sudo bash rollback-perf.sh <backup dir>
+# the reviewed 6a38cdb versions (or already this package). Backs up config + release.env first. Undo: sudo bash rollback-perf.sh <backup dir>
 set -euo pipefail
 PKG="$(cd "$(dirname "$0")" && pwd)"
-APP=/opt/sneakerstore
+APP="${SS_APP_DIR:-/opt/sneakerstore}"
 fe_image="" ; app_version=""
 while (($#)); do
   case "$1" in
@@ -30,11 +30,14 @@ bash "$PKG/lab-check.sh" apply-before || die "a lab check is not OK: nothing cha
 say "1/7 package checksums"
 ( cd "$PKG" && sha256sum --quiet -c SHA256SUMS ) || die "package files differ from SHA256SUMS: nothing changed"
 
-say "2/7 host files must be the reviewed 6a38cdb versions"
-sha256sum --quiet -c - <<EOF || die "host config drifted from 6a38cdb: nothing changed (inspect first)"
-f72a559b2ff56f676f473a7ba87be9b89676f72d0a272126612a5bfbb354ecc0  $APP/docker-compose.prod.yml
-f1f3fc2d868f13c99050d410832df3d0939ec1bd20380c36a36a1ca5ddbe0e40  $APP/infra/nginx/shop/locations.conf
-EOF
+say "2/7 host files must be the reviewed 6a38cdb versions or already this package (window B after A)"
+known_file() { # host file, 6a38cdb sha, package file
+  local h; h="$(sha256sum "$1" | cut -d' ' -f1)"
+  [[ "$h" == "$2" || "$h" == "$(sha256sum "$3" | cut -d' ' -f1)" ]]
+}
+known_file "$APP/docker-compose.prod.yml" f72a559b2ff56f676f473a7ba87be9b89676f72d0a272126612a5bfbb354ecc0 "$PKG/files/docker-compose.prod.yml" \
+  && known_file "$APP/infra/nginx/shop/locations.conf" f1f3fc2d868f13c99050d410832df3d0939ec1bd20380c36a36a1ca5ddbe0e40 "$PKG/files/infra/nginx/shop/locations.conf" \
+  || die "host config drifted from 6a38cdb and from this package: nothing changed (inspect first)"
 
 ts="$(date -u +%Y%m%dT%H%M%SZ)"
 BK="/var/backups/sneakerstore-perf/$ts"
@@ -73,7 +76,7 @@ skip=1
 if [[ -n "$fe_image" ]] && ! docker image inspect "$fe_image" >/dev/null 2>&1; then skip=0; fi
 if ! SS_SKIP_PULL=$skip "$APP/infra/zhost/deploy.sh" --manifest "$next"; then
   restore_files
-  die "deploy.sh failed (it already restored the running images if it had switched). Config files are back to 6a38cdb; to also recreate containers with the old healthchecks run: sudo bash $PKG/rollback-perf.sh $BK"
+  die "deploy.sh failed (it already restored the running images if it had switched). Config files are back to the state before this run; to also recreate the containers from it run: sudo bash $PKG/rollback-perf.sh $BK"
 fi
 
 say "7/7 labs after the change"
