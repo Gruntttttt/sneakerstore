@@ -1,6 +1,6 @@
 # Nghiệm thu phần 2 (triển khai trên VPS) và phần 3 (bảo mật) – SneakerStore
 
-Ngày đối chiếu: 16/12/2026, 05:13–06:04 UTC. Đối tượng: production `https://sneakerstore.duonghieuduc.id.vn`, VPS Zhost dùng chung với Lab5, Lab6 và các dịch vụ giám sát.
+Ngày đối chiếu: 16/12/2026, 05:13–07:01 UTC. Đối tượng: production `https://sneakerstore.duonghieuduc.id.vn`, VPS Zhost dùng chung với Lab5, Lab6 và các dịch vụ giám sát.
 
 Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7 mục phần 3). Một mục chỉ được ghi **Đạt** khi có bằng chứng lấy từ VPS thật, từ Internet hoặc từ mã nguồn. Ràng buộc của VPS dùng chung được ghi thành **ngoại lệ**, không tính là đạt.
 
@@ -30,7 +30,7 @@ Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7
 | 3.2 | SSH key, hạn chế mật khẩu, không cho root đăng nhập trực tiếp | `passwordauthentication no`, `kbdinteractiveauthentication no`, `pubkeyauthentication yes`; SSH chỉ qua Tailscale. **`permitrootlogin without-password`.** Bản đồ truy cập 30 ngày, chỉ từ journal (`p5-check3` S1–S3; lần đếm trước gộp cả auth.log nên bị trùng): root đăng nhập 43 lần bằng **một key RSA dùng chung** từ 4 thiết bị Tailscale của nhóm (có laptop người phụ trách) và 1 IP public ngày 12/12; 31 lần bằng mật khẩu từ IP public 28/11–12/12, trước khi tắt mật khẩu. Key root thứ hai không dùng trong 30 ngày | **Chưa đạt** | Hai giai đoạn để không ai mất quyền vào VPS: (1) `apply vpsadmin` tạo tài khoản `vpsadmin` chỉ đăng nhập bằng key, mang đúng key dùng chung, sudo; nhóm đổi tên đăng nhập từ `root` sang `vpsadmin` và thử; (2) `apply sshroot` đặt `PermitRootLogin no`, script từ chối chạy nếu chưa ai đăng nhập được bằng `vpsadmin`. Về lâu dài: mỗi thành viên một tài khoản và key riêng |
 | 3.3 | Fail2ban phát hiện và chặn IP bất thường | Fail2ban 1.0.2, jail `sshd` chạy, chặn bằng nftables; bộ lọc nhận đúng 12/12 dòng thử. **Nhưng `ignoreip` gồm cả dải Tailscale** (100.64.0.0/10 và fd7a:115c:a1e0::/48), mà SSH chỉ vào được qua Tailscale, nên thực tế jail không chặn được ai (R5) | **Chưa đạt** | `apply fail2ban` với 8 địa chỉ (IPv4 và IPv6) của 4 thiết bị nhóm thay cho cả dải, giữ `mode = normal`, ban 1 giờ tăng dần tới 1 tuần, thử chặn và gỡ chặn bằng 203.0.113.7. Dữ liệu 30 ngày (`p5-check3` S4): thiết bị nhóm chỉ có lỗi key (không bị tính ở mode normal); cửa sổ 10 phút tệ nhất của một IP public là 7 lỗi vào ngày 12/12, trước khi giới hạn SSH qua Tailscale |
 | 3.4 | Rate limiting chống spam và từ chối dịch vụ | Nginx: `ss_web` 30 r/s, `ss_api` 20 r/s, `ss_auth` 30 r/phút/IP, `ss_upload` 20 r/phút, `ss_auth_all` 8 r/s toàn site, `limit_conn` 40/IP; thêm giới hạn 240 request ở backend. Thử qua Cloudflare: 11 request đăng nhập được xử lý, 4 request sau nhận `429 RATE_LIMITED`, sau đó tự mở lại; các trang khác vẫn 200. IP khách lấy từ `CF-Connecting-IP` chỉ trên socket tin cậy (R1) | **Đạt** | – |
-| 3.5 | Cloudflare chống DDoS, lọc độc hại, bảo vệ IP gốc; kiểm tra CDN, Tunnel, WAF, truy cập bỏ qua Cloudflare | Proxied qua Cloudflare (chống DDoS tự động). **CDN:** ảnh `cf-cache-status: HIT`. **Tunnel:** riêng, ra ngoài, không cổng vào. **Lọc:** Cloudflare chặn bot (curl gặp trang "Sorry, you have been blocked"); gateway chặn `/.env`, `/.git/config`, `/xmlrpc.php`, XSS, path traversal (403), TRACE (405). **Bỏ qua Cloudflare:** gọi thẳng `160.30.160.22` với Host của shop chỉ ra trang Lab hoặc 404, không ra shop | **Đạt** | Bổ sung ảnh chụp Security Events trên Cloudflare. Đề xuất một rule WAF chỉ áp dụng cho hostname shop, vì phép thử SQLi vẫn qua được biên (ứng dụng dùng truy vấn tham số hóa nên không bị lỗi) |
+| 3.5 | Cloudflare chống DDoS, lọc độc hại, bảo vệ IP gốc; kiểm tra CDN, Tunnel, WAF, truy cập bỏ qua Cloudflare | Proxied qua Cloudflare (chống DDoS tự động). **CDN:** ảnh `cf-cache-status: HIT`. **Tunnel:** riêng, ra ngoài, không cổng vào. **Bỏ qua Cloudflare:** gọi thẳng `160.30.160.22` với Host của shop chỉ ra trang Lab hoặc 404, không ra shop. **WAF (16/12, 06:59 UTC):** 3 custom rule chỉ cho hostname shop (SS-1 đường dẫn dò lỗ hổng: Block; SS-2 phương thức lạ: Block; SS-3 chuỗi XSS/SQLi/traversal trong query: Managed Challenge) cùng rule có sẵn `Block-Curl-Bot`. Trước: 11/12 phép thử bị chặn ở gateway trên VPS, phép thử SQLi lọt qua cả hai lớp. Sau: **12/12 bị chặn ngay ở biên Cloudflare**, 8/8 phép thử hợp lệ vẫn qua; kiểm thử chức năng bằng trình duyệt và API không có lỗi nào do WAF; Lab LABS_OK (mục 6) | **Đạt** | Ảnh chụp dashboard (`cf-01`→`cf-14`) bổ sung theo `HUONG_DAN_BANG_CHUNG_CLOUDFLARE.md`. Sau 1 tuần xem Security Events rồi cân nhắc chuyển SS-3 từ Managed Challenge sang Block |
 | 3.6 | Cô lập Database | Không publish 5432; host không nghe 5432; container chỉ ở mạng `sneakerstore_db` (`internal=true`). `pg_hba`: `postgres` chỉ qua socket (peer), 3 role ứng dụng chỉ trong mạng nội bộ bằng SCRAM, còn lại `reject`. Role ứng dụng không phải superuser, không được tạo bảng (C13, R4) | **Đạt** | – |
 | 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), container đọc qua `*_FILE`; biến môi trường của 5 container không có giá trị bí mật nào (`p5-check3` S7); `.env.prod` (0600 root) chỉ có cấu hình (C14). Mã nguồn: đề xuất `proposal/p5-37-no-demo-passwords` (`8b50922`, `ff56d82`) đã **merge vào `integration/zhost-p5`** (`a7c1000`) và **push lên GitHub** ngày 16/12 (nhánh mới, CI chỉ chạy trên `main` nên không build/deploy): seed, `qa-e2e.mjs`, k6 và README không còn mật khẩu; `git grep` không còn chuỗi nào. Lịch sử git: không có khóa riêng, token GitHub hay JSON tunnel; chỉ có mật khẩu dev/CI cục bộ trong file mẫu cũ (đã xóa ngày 14/12) | **Đạt, có ngoại lệ** | **Ngoại lệ:** (1) nhánh `main` trên GitHub vẫn còn seed cũ cho tới khi nhóm merge `integration/zhost-p5` (không tự merge `main` theo ràng buộc); (2) `ci-cd.yml` của người 4 có `POSTGRES_PASSWORD: postgres` và `AUTH_SECRET` thử nghiệm cho database tạm trong CI, không phải thông tin production, không sửa vì là CI/CD của người 4 |
 
@@ -75,7 +75,31 @@ Duyệt: chỉ gateway SneakerStore, một lần, không đụng container Lab, 
 
 Ghi chú: dòng `exit code of the killed run=0` trong log là trạng thái của lần chạy mới sau khi Docker khởi động lại, không phải mã thoát của tiến trình bị kill.
 
-## 6. Ngoại lệ do VPS dùng chung
+## 6. WAF riêng cho hostname SneakerStore (3.5), 16/12 06:38–07:01 UTC
+
+Rule do người phụ trách tạo trên dashboard Cloudflare, đúng biểu thức trong `HUONG_DAN_BANG_CHUNG_CLOUDFLARE.md`. Mỗi rule bắt đầu bằng `http.host eq "sneakerstore.duonghieuduc.id.vn"` nên không áp dụng cho hostname nào của Lab. Rule `Block-Curl-Bot` có sẵn được giữ nguyên.
+
+| Phép thử từ Internet (User-Agent trình duyệt) | Trước (06:38) | Sau (06:59) |
+|---|---|---|
+| `/.env`, `/.git/config`, `/xmlrpc.php`, `/wp-login.php`, `/phpmyadmin/`, `/cgi-bin/test` | 403 tại gateway VPS | **403 tại Cloudflare** (SS-1, trang "Sorry, you have been blocked") |
+| `?q=<script>…`, `?category=1 UNION SELECT…`, `?f=../../etc/passwd` | 403 tại gateway VPS | **403 Cloudflare Managed Challenge** (SS-3, `cf-mitigated: challenge`) |
+| `?id=1' OR '1'='1` | **200, lọt qua cả hai lớp** | **403 Cloudflare Managed Challenge** (SS-3) |
+| `PROPFIND /` | 405 tại gateway VPS | **403 tại Cloudflare** (SS-2) |
+| `TRACE /` | 405 tại Cloudflare (Cloudflare tự từ chối) | 405 tại Cloudflare |
+| `/`, `/products`, `/products?q=nike air`, `/api/products`, `/api/health`, `/robots.txt`, `OPTIONS /api/products` | 200/204 | 200/204 |
+| `/.well-known/security.txt` (đường dẫn được loại trừ khỏi SS-1) | 404 từ ứng dụng | 404 từ ứng dụng (không bị chặn) |
+
+**Kiểm thử chức năng sau khi bật WAF** (Chrome headless, `p5/waf-functional-check.txt`, ảnh `screenshots/p5-waf/`):
+- Trang chủ, `/products`, chi tiết `/products/nike-air-velocity-1`, `/search?q=nike`, `/cart`, `/login`, `/admin` đều 200. Ảnh hiển thị đủ (trang chủ 13/25 vì các ảnh dưới màn hình đầu chỉ tải khi cuộn).
+- 414 response, chỉ 2 lỗi và đều đúng mong đợi: `POST /api/auth/login` sai mật khẩu trả 401 (tài khoản thử không tồn tại), `POST /api/auth/register` dữ liệu sai trả 400. Như vậy POST JSON đi qua WAF bình thường.
+- `/api/auth/me`, `/api/products/suggestions` 200.
+- Ghi nhận ngoài phạm vi WAF: trình duyệt báo CSP chặn script `static.cloudflareinsights.com/beacon.min.js` do Cloudflare Web Analytics tự chèn. Không ảnh hưởng chức năng, không do 3 rule mới (rule chặn không chèn script). Hướng xử lý: tắt chèn tự động Web Analytics cho hostname này, hoặc thêm domain đó vào CSP. Chưa đổi.
+
+**Lab và tài nguyên:** LABS_OK lúc 07:01 UTC; MemAvailable 988 MiB; slice shop 298 MiB; 3 timer của shop vẫn chạy. Window A/B, bản sửa 503, watchdog và backup không đổi.
+
+**Rollback:** tắt công tắc SS-1, SS-2, SS-3 trên dashboard (Security → WAF → Custom rules), có hiệu lực ngay.
+
+## 7. Ngoại lệ do VPS dùng chung
 
 - Không reboot VPS để thử 2.7. Bằng chứng thay thế: cấu hình tự khởi động, watchdog, phép thử `crashtest` đã chạy (phục hồi sau 1,2 s).
 - Cổng 8404 (HAProxy của Lab) mở ra Internet: thuộc Lab, không sửa UFW.
