@@ -5,7 +5,8 @@ const files = process.argv.slice(2);
 const sets = files.map(load);
 const med = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
 const METRICS = [
-  ['ttfb', 'TTFB ms', 0], ['fcp', 'FCP ms', 0], ['lcp', 'LCP ms', 0], ['cls', 'CLS', 3],
+  ['ttfb', 'TTFB ms', 0], ['fcp', 'FCP ms', 0], ['lcp', 'LCP ms (lúc tải, trước cuộn)', 0], ['cls', 'CLS (trước cuộn)', 3], ['clsAfterScroll', 'CLS (cả khi cuộn)', 3],
+  ['heroEndMs', 'Ảnh hero tải xong ms', 0], ['heroKiB', 'Ảnh hero KiB', 0],
   ['bannerMaxEndMs', 'Banner tải xong ms', 0], ['productMaxEndMs', 'Ảnh SP cuối xong ms', 0], ['productAvgDurMs', 'Ảnh SP TB/ảnh ms', 0],
   ['images', 'Số ảnh', 0], ['bannerBodyKiB', 'Banner KiB', 0], ['productBodyKiB', 'Ảnh SP KiB', 0], ['imgBodyKiB', 'Tổng ảnh KiB', 0],
   ['imgTransferKiB', 'Ảnh qua mạng KiB', 0], ['totalTransferKiB', 'Tổng qua mạng KiB', 0], ['load', 'onload ms', 0],

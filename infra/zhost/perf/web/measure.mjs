@@ -34,6 +34,9 @@ async function loadOnce(page, client, url, headersByUrl) {
   const t0 = Date.now();
   const resp = await page.goto(url, { waitUntil: 'networkidle0', timeout: 90000 });
   const wall = Date.now() - t0;
+  // LCP/CLS as a visitor sees them: taken BEFORE the synthetic scroll below (a programmatic scroll is
+  // not user input, so Chrome would keep promoting lazy images further down to "largest").
+  const atLoad = await page.evaluate(() => ({ lcp: window.__lcp, lcpEl: window.__lcpEl, cls: window.__cls }));
   // Cuộn hết trang để ảnh lazy cũng được tính (giống người dùng xem hết trang), rồi chờ mạng yên
   await page.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); }
@@ -58,10 +61,12 @@ async function loadOnce(page, client, url, headersByUrl) {
   const imgs = m.res.filter(r => /\.(jpe?g|png|webp|avif)(\?|$)/i.test(r.url) || r.url.includes('/_next/image'));
   for (const i of imgs) i.cf = headersByUrl.get(i.url) || {};
   const sum = (a, k) => a.reduce((s, x) => s + (x[k] || 0), 0);
-  const banner = imgs.filter(i => i.url.includes('/images/banners/'));
-  const product = imgs.filter(i => !i.url.includes('/images/banners/'));
+  const isBanner = i => /\/images\/(_v\/)?banners\//.test(i.url);
+  const banner = imgs.filter(isBanner);
+  const product = imgs.filter(i => !isBanner(i));
   return {
-    status: resp ? resp.status() : null, wall, ls: m.ls, ttfb: m.ttfb, ttfbReq: m.ttfbReq, fcp: m.fcp, lcp: m.lcp, lcpEl: m.lcpEl, cls: m.cls,
+    status: resp ? resp.status() : null, wall, ls: m.ls, ttfb: m.ttfb, ttfbReq: m.ttfbReq, fcp: m.fcp, lcp: atLoad.lcp, lcpEl: atLoad.lcpEl, cls: atLoad.cls, lcpAfterScroll: m.lcp, lcpElAfterScroll: m.lcpEl, clsAfterScroll: m.cls,
+    heroEndMs: (imgs.find(i => /hero-/.test(i.url)) || {}).end ?? null, heroKiB: ((imgs.find(i => /hero-/.test(i.url)) || {}).encoded || 0) / 1024,
     dcl: m.domContentLoaded, load: m.load, docCf: headersByUrl.get(url) || {},
     images: imgs.length, imgTransferKiB: sum(imgs, 'transfer') / 1024, imgBodyKiB: sum(imgs, 'encoded') / 1024,
     bannerCount: banner.length, bannerBodyKiB: sum(banner, 'encoded') / 1024,

@@ -67,7 +67,10 @@ if [[ -n "$gw" ]]; then
 fi
 
 say "6/7 deploy.sh (gates, backup, verify, automatic rollback)"
-skip=1; [[ -n "$fe_image" ]] && skip=0
+# Images already on the host (the running ones, or a frontend pre-pulled by the operator) are not pulled
+# again; a missing frontend image is pulled by deploy.sh under the resource guard (root's GHCR login).
+skip=1
+if [[ -n "$fe_image" ]] && ! docker image inspect "$fe_image" >/dev/null 2>&1; then skip=0; fi
 if ! SS_SKIP_PULL=$skip "$APP/infra/zhost/deploy.sh" --manifest "$next"; then
   restore_files
   die "deploy.sh failed (it already restored the running images if it had switched). Config files are back to 6a38cdb; to also recreate containers with the old healthchecks run: sudo bash $PKG/rollback-perf.sh $BK"
