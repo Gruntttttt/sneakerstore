@@ -31,7 +31,7 @@ Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7
 | 3.4 | Rate limiting chống spam và từ chối dịch vụ | Nginx: `ss_web` 30 r/s, `ss_api` 20 r/s, `ss_auth` 30 r/phút/IP, `ss_upload` 20 r/phút, `ss_auth_all` 8 r/s toàn site, `limit_conn` 40/IP; thêm giới hạn 240 request ở backend. Thử qua Cloudflare: 11 request đăng nhập được xử lý, 4 request sau nhận `429 RATE_LIMITED`, sau đó tự mở lại; các trang khác vẫn 200. IP khách lấy từ `CF-Connecting-IP` chỉ trên socket tin cậy (R1) | **Đạt** | – |
 | 3.5 | Cloudflare chống DDoS, lọc độc hại, bảo vệ IP gốc; kiểm tra CDN, Tunnel, WAF, truy cập bỏ qua Cloudflare | Proxied qua Cloudflare (chống DDoS tự động). **CDN:** ảnh `cf-cache-status: HIT`. **Tunnel:** riêng, ra ngoài, không cổng vào. **Lọc:** Cloudflare chặn bot (curl gặp trang "Sorry, you have been blocked"); gateway chặn `/.env`, `/.git/config`, `/xmlrpc.php`, XSS, path traversal (403), TRACE (405). **Bỏ qua Cloudflare:** gọi thẳng `160.30.160.22` với Host của shop chỉ ra trang Lab hoặc 404, không ra shop | **Đạt** | Bổ sung ảnh chụp Security Events trên Cloudflare. Đề xuất một rule WAF chỉ áp dụng cho hostname shop, vì phép thử SQLi vẫn qua được biên (ứng dụng dùng truy vấn tham số hóa nên không bị lỗi) |
 | 3.6 | Cô lập Database | Không publish 5432; host không nghe 5432; container chỉ ở mạng `sneakerstore_db` (`internal=true`). `pg_hba`: `postgres` chỉ qua socket (peer), 3 role ứng dụng chỉ trong mạng nội bộ bằng SCRAM, còn lại `reject`. Role ứng dụng không phải superuser, không được tạo bảng (C13, R4) | **Đạt** | – |
-| 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), đọc qua biến `*_FILE`; `.env.prod` (0600 root) chỉ có cấu hình, không có mật khẩu (C14). Repo: không có `.env` hay khóa bị commit. **Còn mật khẩu demo dev** trong `backend/prisma/seed.ts` (giá trị mặc định) và `scripts/qa-e2e.mjs` | **Đạt một phần** | Production đạt. Đề xuất nhánh riêng: seed và QA đọc mật khẩu từ biến môi trường, không có giá trị mặc định. Mã của thành viên khác, chưa sửa |
+| 3.7 | Cấu hình và thông tin xác thực qua biến môi trường hoặc secrets | Production: mật khẩu, khóa phiên, URL DB nằm trong Docker secrets (`/opt/sneakerstore/secrets`, mode 0400), đọc qua biến `*_FILE`; `.env.prod` (0600 root) chỉ có cấu hình, không có mật khẩu (C14). Repo: không có `.env` hay khóa bị commit. **Còn mật khẩu demo dev** trong `backend/prisma/seed.ts` (giá trị mặc định) và `scripts/qa-e2e.mjs` | **Đạt một phần** | Production đạt. Đã chuẩn bị nhánh đề xuất `proposal/p5-37-no-demo-passwords` (commit `8b50922`, từ `6a38cdb`): seed lấy `SEED_ADMIN_PASSWORD`/`SEED_CUSTOMER_PASSWORD` từ môi trường hoặc tự sinh và in một lần; QA đọc `QA_*_PASSWORD`; README mục 3 cập nhật. Typecheck `seed.ts` và `node --check` đạt. Chưa merge: cần chủ mã duyệt |
 
 ## 3. Thay đổi đã thực hiện trên production trong đợt này
 
@@ -58,7 +58,7 @@ Nếu được duyệt, các bước đã chuẩn bị sẽ nâng lên:
 | `crashtest` | Duyệt gián đoạn 1–3 s | 2.7 → Đạt (phần 2: 7/7) |
 | `fail2ban` | Thống nhất danh sách IP Tailscale được bỏ qua | 3.3 → Đạt |
 | `sshroot` | Người đang dùng root có tài khoản sudo riêng và đồng ý | 3.2 → Đạt |
-| Seed/QA đọc mật khẩu từ biến môi trường | Thành viên sở hữu mã duyệt | 3.7 → Đạt |
+| Merge `proposal/p5-37-no-demo-passwords` (`8b50922`) | Thành viên sở hữu mã duyệt | 3.7 → Đạt |
 
 ## 5. Ngoại lệ do VPS dùng chung
 
