@@ -25,6 +25,17 @@ x-logging: &logging
     max-size: "3m"
     max-file: "2"
 
+# Healthchecks (perf 2026-12-16): every probe is a "docker exec" (runc + process start inside the
+# container's cgroup). Measured on the VPS: ~85-95 ms CPU per probe, ~74% of the whole shop's CPU at
+# 10-15 s intervals, and the main cause of CFS throttling of gateway/postgres. Exec form (no /bin/sh,
+# no gosu), 30 s interval, fast probes only while starting (start_interval, Docker >= 25).
+# Detection of a hung service: 3 x 30 s, then watchdog (2 min) restarts it.
+x-healthcheck-timing: &hc_timing
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_interval: 3s
+
 x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
@@ -63,11 +74,10 @@ services:
       - ./infra/postgres/initdb:/docker-entrypoint-initdb.d:ro
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
     healthcheck:
-      test: ["CMD-SHELL", "gosu postgres pg_isready -q -h /var/run/postgresql -U postgres -d sneakerstore"]
-      interval: 10s
-      timeout: 5s
+      <<: *hc_timing
+      # pg_isready only asks the postmaster whether it accepts connections (no login, no password).
+      test: ["CMD", "pg_isready", "-q", "-h", "/var/run/postgresql", "-U", "postgres", "-d", "sneakerstore"]
       start_period: 90s
-      retries: 6
     logging: *logging
     networks:
       - db
@@ -158,6 +168,10 @@ services:
       - smtp_pass
     volumes:
       - uploads:/app/uploads
+    healthcheck:   # same probe as the image's HEALTHCHECK, exec form and slower (see x-healthcheck-timing)
+      <<: *hc_timing
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:4000/api/health/live"]
+      start_period: 30s
     logging: *logging
     networks:
       - db
@@ -194,6 +208,10 @@ services:
     depends_on:
       backend:
         condition: service_started
+    healthcheck:   # same probe as the image's HEALTHCHECK, exec form and slower (see x-healthcheck-timing)
+      <<: *hc_timing
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:3000/frontend-health"]
+      start_period: 30s
     logging: *logging
     networks:
       - app
@@ -248,11 +266,9 @@ services:
     ports:
       - "127.0.0.1:${GATEWAY_LOOPBACK_PORT:-8188}:8080"
     healthcheck:
+      <<: *hc_timing
       test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 15s
-      timeout: 5s
       start_period: 10s
-      retries: 3
     logging:
       driver: local
       options:
