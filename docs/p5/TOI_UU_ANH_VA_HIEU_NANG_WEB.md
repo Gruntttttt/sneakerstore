@@ -1,17 +1,27 @@
 # Tối ưu tài nguyên và tốc độ tải ảnh SneakerStore trên VPS Zhost
 
-**Ngày 16/12/2026.** Đã triển khai thật Window A (healthcheck và Nginx) lúc 02:52–02:53 UTC, kết quả thành công, mọi lab bình thường. Window B (ảnh WebP) mới đẩy image lên GHCR, **chưa triển khai**, chờ người phụ trách và người 1 duyệt.
+**Ngày 16/12/2026.** Đã triển khai thật hai đợt trên production, cả hai thành công, mọi lab bình thường:
 
-| Hạng mục | Kết quả đã kiểm chứng |
+- **Window A** (healthcheck và Nginx) lúc 02:52–02:53 UTC.
+- **Window B** (ảnh WebP, mã frontend của người 1 đã được người 1 duyệt) lúc 04:06:25–04:07:19 UTC.
+
+Production hiện chạy `APP_VERSION=6a38cdb-fe458b116`.
+
+| Hạng mục | Kết quả đã kiểm chứng trên production |
 |---|---|
-| CPU toàn bộ shop | **3,667% → 2,067% của 1 vCPU (−43,6%)**, đo cgroup trên VPS, hai cửa sổ không có tải đo của nhóm |
+| **LCP di động 4G, trang chủ** | **9.204 → 3.552 ms (−61,4%)**. Banner hero tải xong 9.146 → 3.410 ms (−62,7%) |
+| LCP di động 4G, chi tiết / `/products` | 3.240 → 2.224 ms (−31,4%) / 4.576 → 3.960 ms (−13,5%) |
+| LCP máy tính, trang chủ / `/products` | 800 → 484 ms (−39,5%) / 1.324 → 988 ms (−25,4%) |
+| **CLS `/products` máy tính** | **0,385 → 0,000** (trung vị 5 lượt; trước đó 0,385 là mức "kém") |
+| Dung lượng ảnh mỗi trang | Máy tính −81,0% / −88,9% / −82,3% (trang chủ / `/products` / chi tiết). Di động trang chủ −52,9%, chi tiết −61,1% |
+| Thời gian tải mỗi ảnh, di động 4G | Banner hero 8.842 → 3.033 ms, banner khác −77,1%, ảnh sản phẩm −38% đến −80% |
+| CPU toàn bộ shop | **3,667% → 1,988% của 1 vCPU (−45,8%)**. Window A −43,6%; Window B không làm tăng CPU (2,067% → 1,988%) |
 | CPU dành cho healthcheck | **95,4 → 47,9 giây CPU mỗi giờ (−49,8%)** |
-| PostgreSQL / Nginx | CPU −60,4% / −48,8%. Nginx vẫn bị giới hạn CPU ở 27% chu kỳ hoạt động, do chính tiến trình healthcheck (mục 4.3) |
-| RAM | Không giảm trần, không có OOM. Anon của shop 172,7 MiB sau Window A. Chưa kết luận RAM giảm vì container vừa khởi động lại |
-| Lab | 13 lần kiểm tra bằng `lab-check.sh`, **0 lỗi**: 1 trước, 12 sau (1 ngay sau deploy, 10 trong 10 phút theo dõi, 1 lúc 03:45 UTC), cộng 2 lần do `apply-perf.sh` tự chạy trước và sau deploy. HAProxy, Apache2, MySQL, Grafana, Uptime Kuma, Prometheus, tunnel lab5 không bị chạm tới |
-| Ảnh (ước tính Window B, cục bộ) | Dung lượng ảnh mỗi trang −56% đến −89%. **LCP di động 4G trang chủ 8.312 → 2.524 ms (−69,6%)** trên cùng dữ liệu và mạng giả lập. Số production chỉ có sau khi triển khai |
-| Chất lượng ảnh | WebP q86, SSIM trung bình 0,986, thấp nhất 0,966 so với JPEG gốc cùng độ rộng. Ảnh chụp toàn trang cũ/mới: cùng kích thước, ≤ 0,28% điểm ảnh lệch quá 32/255 |
-| CLS /products (máy tính, lạnh) | Production đang ở 0,385, mức kém. Bản sửa nằm trong Window B |
+| RAM | Không giảm trần, không có OOM. MemAvailable 978–1.028 MiB sau Window B (trước tối ưu 979–984). Frontend 87 MiB / trần 160 MiB |
+| Giao diện | Ảnh chụp production trước/sau Window B: cùng kích thước, ≤ 0,29% điểm ảnh lệch quá 32/255 |
+| Chất lượng ảnh | WebP q86, SSIM trung bình 0,986, thấp nhất 0,966 so với JPEG gốc cùng độ rộng |
+| Lab | **0 lỗi**: Window A 13 lần kiểm tra; Window B 90 lần mỗi 20 s từ 04:04:57 đến 04:35:21 UTC, cộng 2 lần trong `apply-perf.sh` và 1 lần lúc 04:45. HAProxy, Apache2, MySQL, Grafana, Uptime Kuma, Prometheus, tunnel lab5 không bị chạm tới |
+| Còn tồn tại | 503 lẻ tẻ do giới hạn kết nối và keepalive Nginx → frontend, có từ trước (mục 5.7). 1/60 lượt đo bị timeout phía Cloudflare/trình duyệt |
 
 ## 1. Phạm vi và ràng buộc đã giữ
 
@@ -119,7 +129,7 @@ Cách đọc kết quả:
 
 **Web sau Window A.** Window A không đổi ảnh hay HTML. Ở cấu hình mobile4g có kiểm soát, các trung vị chỉ lệch khoảng ±2%, cho thấy bộ đo ổn định. TTFB không đổi ngoài dao động mạng: desktop nóng 105 → 107 ms. Ở cấu hình desktop không giới hạn, LCP lạnh lệch tới 45–58%. Không quy lệch này cho Window A vì ảnh đều được phục vụ từ biên Cloudflare (`HIT`).
 
-## 5. Window B: tối ưu ảnh (đã chuẩn bị, chưa triển khai)
+## 5. Window B: tối ưu ảnh (đã triển khai 04:06–04:07 UTC)
 
 ### 5.1 Thiết kế
 
@@ -179,23 +189,124 @@ Bộ `beforeB`, 03:34–03:43 UTC, 5 lượt, 0 lỗi. Trung vị kèm min–max
 
 Bảng đầy đủ: `web/beforeB-summary.md`.
 
-### 5.5 Kế hoạch triển khai, chờ duyệt
+### 5.5 Triển khai thực tế
 
-| Bước | Việc | Ai làm | Gián đoạn |
-|---|---|---|---|
-| B0 | Người 1 duyệt nhánh `proposal/p5-nguoi1-image-perf`. Người phụ trách duyệt triển khai | Nhóm | Không |
-| B1 | Ghi lại thư mục backup của Window A: `sudo cat /var/backups/sneakerstore-perf/LAST`. Lưu log deploy của Window A từ `/var/lib/sneakerstore/deploy/` | Người phụ trách | Không |
-| B2 | `bash ~/ss-perf/lab-check.sh`. Kiểm tra đĩa: dự kiến tốn thêm khoảng 100 MB trong trường hợp xấu nhất, còn khoảng 5.440 MiB, đủ cổng 5.360 MiB nhưng **chỉ dư khoảng 80 MiB** | Claude hoặc người phụ trách | Không |
-| B3 | Kéo image trước giờ triển khai: `sudo docker pull ghcr.io/gruntttttt/sneakerstore-frontend@sha256:03f4e0f65ae253dcd9260fe0e6a8d9059bda95480b25cda4a3c2f01c01be45ae`. Nếu báo unauthorized: `sudo docker login ghcr.io` bằng token chỉ có `read:packages`, pull, rồi `sudo docker logout ghcr.io`. Cách khác: để `deploy.sh` tự pull dưới Resource Guard | Người phụ trách | Không |
-| B4 | `sudo bash ~/ss-perf/pkg/apply-perf.sh --frontend-image ghcr.io/gruntttttt/sneakerstore-frontend@sha256:03f4e0f6…45ae --app-version 6a38cdb-fe458b116` | Người phụ trách | 30–60 s. Frontend và backend được tạo lại vì `APP_VERSION` đổi. Postgres và gateway giữ nguyên vì cấu hình không đổi |
-| B5 | Theo dõi 10 phút. Đo lại web bằng đúng `measure.mjs` 5 lượt, chụp màn hình, đo CPU/RAM bằng snapshot. Đo hai lần để thấy lượt đầu Cloudflare `MISS` với URL mới | Claude | Không |
-| B6 | Rollback nếu cần: `sudo bash ~/ss-perf/pkg/rollback-perf.sh` đưa về sau Window A với frontend cũ. Muốn về hẳn `6a38cdb`: `rollback-perf.sh <thư mục backup Window A>` | Người phụ trách | 30–60 s |
+**Kiểm tra trước khi pull** (chỉ đọc), 03:59–04:04 UTC:
 
-Rủi ro đã biết:
+- **Digest GHCR.** Tải manifest thô của image mới và cũ, tính SHA-256. Image mới khớp `03f4e0f65ae253dcd9260fe0e6a8d9059bda95480b25cda4a3c2f01c01be45ae`, image cũ khớp `0301145b…8152`. Image mới: linux/amd64, manifest v2, 10 layer.
+- **Layer cần tải.** So diffID với image production: layer 0–6 trùng nội dung (cùng base `node:24-slim` đã ghim). Chỉ layer 7–9 (khoảng 21,5 MiB nén: mã ứng dụng và biến thể WebP) là mới. Layer 0 được nén lại khác nên vẫn tải 26,9 MiB, không tốn thêm đĩa. File: `windowB/layer-diff.txt`.
+- **RAM và đĩa** theo đúng công thức của `preflight.sh`. Đĩa 5.540 MiB ≥ 5.360 MiB (dư 180 MiB). RAM MemAvailable + anon của shop 1.163 ≥ 1.135 MiB (dư 28 MiB). Pull guard 1.163 ≥ 991 MiB. Chỗ cho migrate 185 ≤ 368 MiB. File: `windowB/01-precheck-B.txt`.
+- **`preflight.sh --update` chạy với sudo:** 0 lỗi, 0 cảnh báo. Image frontend cũ có trên host. Root chưa đăng nhập GHCR. Không có latch của Guard. Backup Window A: `/var/backups/sneakerstore-perf/20261216T025239Z`. File: `windowB/03-preB-root-check.txt`.
 
-- Biên đĩa nhỏ. Nếu preflight từ chối, không có gì thay đổi.
-- Quyền pull GHCR của root chưa được kiểm tra.
-- Trình duyệt không hỗ trợ WebP nhận JPEG gốc như hiện nay.
+**Triển khai.** Người phụ trách chạy ba lệnh trong MobaXterm:
+
+1. `sudo docker login ghcr.io` bằng token chỉ đọc.
+2. `apply-perf.sh --frontend-image …@sha256:03f4e0f6…45ae --app-version 6a38cdb-fe458b116`.
+3. `sudo docker logout ghcr.io`. Đã xác minh sau đó: root không còn mục `ghcr.io`.
+
+Diễn biến của `deploy.sh` (file: `windowB/05-applyB.log`):
+
+- **04:06:25** Preflight lần nữa: 0 lỗi. RAM 970 + 165 = 1.135 MiB, **đúng bằng cổng**. Qua cổng nhưng không còn dư.
+- **04:06:31–04:06:52** Pull tuần tự dưới pull guard. Backend và migrate đã có sẵn; frontend tải 15 s.
+- **04:06:55** Sao lưu CSDL vào `/var/backups/sneakerstore/20261216T040652Z`. Không có migration mới.
+- **04:06:58–04:07:15** Tạo lại backend và frontend. Postgres, gateway và cloudflared không đổi.
+- **04:07:17** Verify: 9/9 OK, gồm version `6a38cdb-fe458b116` ở cả API và frontend. Trạng thái 0.
+
+Thời gian chuyển container nằm trong khoảng 04:06:55–04:07:15 (dưới 20 s). Log gateway không ghi request lỗi nào trong khoảng này.
+
+**Rollback đã sẵn sàng:**
+
+- `release.prev.env` giữ manifest sau Window A (frontend `0301145b…`), và image cũ vẫn trên host (file: `windowB/07-postB-root-collect.txt`).
+- Về trạng thái sau Window A: `sudo bash ~/ss-perf/pkg/rollback-perf.sh`.
+- Về hẳn `6a38cdb` cấu hình gốc: `sudo bash ~/ss-perf/pkg/rollback-perf.sh /var/backups/sneakerstore-perf/20261216T025239Z`.
+
+**Cache.** Kiểm tra tại gateway (file: `windowB/06-headers-after-B.txt`):
+
+- `/images/_v/*.webp` trả `public, max-age=31536000, immutable`: lần đầu `MISS`, sau đó `HIT`.
+- JPEG gốc vẫn 200, dùng làm dự phòng.
+- HTML vẫn `private, no-store` với trình duyệt. Micro-cache HTML của gateway có từ `6a38cdb`, chỉ cho khách chưa đăng nhập.
+- `/api/cart` và `/api/auth/me` không cache. `/api/admin/*` trả 401 khi không có phiên.
+
+### 5.6 Kết quả production trước và sau Window B
+
+**Cách đo.** Dùng đúng script và lệnh của mốc `beforeB`: `PAGES=home,products,products/nike-air-velocity-1 node measure.mjs <nhãn> 5`. Đo hai lượt liền nhau.
+
+- `afterB1` (04:09–04:15 UTC): URL WebP mới còn `MISS` ở Cloudflare. Lượt 1 trang chủ máy tính, cache lạnh, vẫn nhận HTML cũ từ micro-cache HTML của gateway (phục vụ bản cũ trong lúc cập nhật), nên hiển thị JPEG gốc. Ảnh vẫn đúng vì JPEG được giữ lại.
+- `afterB2` (04:15–04:24 UTC): ảnh đã `HIT` ở Cloudflare (100% ảnh), cùng điều kiện với `beforeB`. **Bảng dưới dùng `afterB2`.**
+
+Bảng đầy đủ: `web/compare-beforeB-vs-afterB2.md`. Lượt `afterB1`: `web/compare-beforeB-vs-afterB1.md`.
+
+**Cache trình duyệt lạnh**, trung vị 5 lượt kèm min–max:
+
+| Trang | Cấu hình | LCP trước | LCP sau | Thay đổi | CLS trước → sau | Ảnh KiB trước → sau |
+|---|---|---:|---:|---:|---|---|
+| Trang chủ | mobile4g | 9.204 (8.668–9.416) | 3.552 (3.480–4.432) | **−61,4%** | 0 → 0 | 1.756 → 826 (−52,9%) |
+| `/products` | mobile4g | 4.576 (4.348–5.832) | 3.960 (3.580–4.980) | −13,5% | 0 → 0 | 411 → 450 (+9,6%)¹ |
+| Chi tiết | mobile4g | 3.240 (2.648–3.496) | 2.224 (1.860–2.760)² | −31,4% | 0 → 0 | 495 → 193 (−61,1%) |
+| Trang chủ | desktop | 800 (732–1.632) | 484 (356–992) | −39,5% | 0 → 0 | 1.865 → 354 (−81,0%) |
+| `/products` | desktop | 1.324 (892–1.656) | 988 (896–1.124) | −25,4% | **0,385 → 0,000** | 977 → 109 (−88,9%) |
+| Chi tiết | desktop | 576 (512–656) | 552 (532–620) | −4,2% | 0 → 0 | 495 → 88 (−82,3%) |
+
+1. Bản mới tải 11 ảnh thay vì 7 trước khi trang xong. Mỗi ảnh nhỏ hơn: trung vị 65,1 → 39,3 KiB (−39,6%).
+2. 4 lượt: 1 lượt bị timeout, xem mục 5.7.
+
+**Cache trình duyệt nóng (tải lại):**
+
+- Trang chủ di động: LCP 1.164 → 344 ms (−70,4%).
+- Trang chủ máy tính: LCP 272 → 192 ms (−29,4%).
+- `/products` máy tính: LCP 572 → 456 ms (−20,3%).
+
+**TTFB** không đổi ngoài dao động mạng: nóng 152 → 152 ms ở di động, 113 → 119 ms ở máy tính trang chủ. Window B không đổi backend hay HTML.
+
+**Thời gian tải mỗi ảnh**, cache lạnh, trung vị mọi ảnh trong 5 lượt (file: `web/image-timing-beforeB-vs-afterB2.md`, script `infra/zhost/perf/web/image-timing.mjs`):
+
+| Cấu hình | Loại ảnh | ms/ảnh trước | ms/ảnh sau | Thay đổi | KiB/ảnh trước → sau |
+|---|---|---:|---:|---:|---|
+| mobile4g | Banner hero | 8.842 | 3.033 | −65,7% | 380,2 → 95,2 |
+| mobile4g | Banner khác | 6.878 | 1.574 | −77,1% | 150,7 → 48,7 |
+| mobile4g | Ảnh SP, trang chủ | 2.251 | 1.065 | −52,7% | 74,3 → 32,0 |
+| mobile4g | Ảnh SP, `/products` | 1.743 | 1.078 | −38,2% | 65,1 → 39,3 |
+| mobile4g | Ảnh SP, chi tiết | 2.125 | 429 | −79,8% | 72,9 → 19,8 |
+| desktop | Banner hero | 152 | 147 | −3,3% | 380,2 → 123,2 |
+| desktop | Banner khác | 186 | 49 | −73,6% | 150,7 → 21,2 |
+| desktop | Ảnh SP (3 trang) | 136–150 | 59–70 | −53% đến −57% | 73–76 → 8–9 |
+
+**Vì sao dùng thời gian tải từng ảnh thay cho "banner tải xong".** Chỉ số "Banner tải xong" (ảnh banner cuối cùng xong) tăng sau Window B: máy tính 467 → 2.658 ms. Nguyên nhân là banner dưới màn hình đầu nay `loading="lazy"`, chỉ bắt đầu tải khi script cuộn tới, khoảng 2,2 s sau khi trang tải. Từng banner chỉ mất 45–53 ms thay vì 306–340 ms. Đây là hành vi mong muốn của lazy loading, không phải chậm đi, nên số đó không dùng để so sánh.
+
+**CPU và RAM.** Cửa sổ không có tải đo 04:24:48–04:45:02 UTC (1.213 s). File: `windowB/cg-afterB-rate.txt`.
+
+| Container | Trước tối ưu | Sau Window A | Sau Window B |
+|---|---:|---:|---:|
+| Toàn bộ slice | 3,667% | 2,067% | **1,988%** |
+| frontend | 0,692% | 0,412% | 0,376% |
+| backend | 0,634% | 0,405% | 0,336% |
+| postgres | 1,198% | 0,474% | 0,487% |
+| gateway | 0,631% | 0,323% | 0,318% |
+| cloudflared | 0,511% | 0,454% | 0,470% |
+| RAM frontend / anon | 117,7 / 95,0 MiB | 86,0 / 74,4 MiB | 87,1 / 80,9 MiB |
+
+Cách đọc:
+
+- **CPU.** Window B không làm tăng CPU; chênh lệch so với sau Window A nằm trong mức dao động.
+- **RAM frontend** 87 MiB, còn xa trần 160 MiB. Container mới chạy 20 phút nên chưa so được mức ổn định.
+- **Host.** MemAvailable 978–1.028 MiB, swap 564–565 MiB do lab, `oom_kill` 0.
+- **Lúc deploy.** MemAvailable thấp nhất 897 MiB lúc 04:06:59, khi tạo lại container. Lần 884 MiB lúc 04:16 là container tạm của `admin:create` (+58 MiB trong slice).
+
+**Giao diện production.** Chụp màn hình đầu 3 trang × 2 cấu hình, trước và sau Window B (`screenshots/production-before-B/`, `production-after-B/`): cùng kích thước, 0,000–0,291% điểm ảnh lệch quá 32/255, sai khác trung bình ≤ 1,21/255. Ảnh trình duyệt chọn đúng như thiết kế:
+
+- Máy tính: hero WebP 1280, ảnh lưới 320, ảnh chi tiết 800.
+- Di động: hero 1024, ảnh lưới và chi tiết 900.
+
+### 5.7 Sự cố và ghi chú trong lúc đo
+
+- **1/60 lượt đo bị timeout.** Lượt `afterB2` mobile4g, chi tiết sản phẩm, lạnh, lượt 3, 04:22:38–04:24:08: hết 90 s mà trang chưa đạt trạng thái mạng rảnh.
+  - Log gateway cho thấy trang đã trả 200 trong 0,156 s lúc 04:22:34 và không có request nào chậm quá 5 s. Lượt tải lại ngay sau đó thành công.
+  - Kết luận: request bị treo giữa trình duyệt và Cloudflare, không phải ở máy chủ. Lượt này bị loại, ô đó còn n=4.
+- **5 phản hồi 503 trong 5.226 request** từ lúc deploy đến 04:26 UTC. File: `windowB/07-postB-root-collect.txt`, `08-gateway-errors.txt`. Có hai nguyên nhân, đều nằm trong cấu hình có từ `6a38cdb` (mốc trước tối ưu đã có 17 lỗi 503 trong 12 giờ):
+  - **04:09:10, 4 ảnh WebP: `no live upstreams`.** Upstream frontend để `max_conns=8`. Đây là lượt tải lại của lượt đo đầu tiên `afterB1` (trang chủ máy tính): trang mới yêu cầu nhiều WebP cùng lúc khi cache Nginx chưa có URL nào, quá 8 kết nối tới frontend. 4 ảnh trả 503 và Cloudflare không cache lỗi, nên **4 ảnh bị thiếu trong lần xem trang đó**. Từ lượt sau, ảnh do cache Nginx (30 phút không dùng thì xóa) và Cloudflare (`HIT` 100% trong `afterB2`) phục vụ. Người dùng đầu tiên sau mỗi lần deploy, hoặc sau 30 phút không ai xem ảnh, có thể gặp lại lỗi này.
+  - **04:22:37, `GET /?_rsc=…` (prefetch của Next.js, nằm đúng trong lượt đo bị timeout ở trên; chưa chứng minh được hai việc liên quan nhau): `Connection reset by peer`. Nginx giữ kết nối rảnh tới frontend 30 s, còn Node.js đóng sau 5 s mặc định, nên Nginx đôi khi dùng lại một kết nối vừa bị đóng.
+  - Đề xuất sửa: mục 6. Chưa áp dụng.
+- **Tạo admin production lúc khoảng 04:16 UTC.** Production chưa có tài khoản quản trị: seed demo bị chặn khi `NODE_ENV=production`. Người phụ trách tạo bằng `npm run admin:create` theo hướng dẫn P5. Việc này trùng lượt đo `afterB2` phần máy tính; tác động là một container tạm khoảng 1 phút, +58 MiB trong slice.
 
 ## 6. Không làm và lý do
 
@@ -207,16 +318,18 @@ Rủi ro đã biết:
 | Đổi chu kỳ Guard, watchdog hay ngưỡng preflight | Bị cấm |
 | Cache HTML hay API cá nhân ở Cloudflare | Bị cấm. HTML vẫn `private, no-store` |
 | Đổi cấu hình zone Cloudflare | Zone dùng chung với lab |
+| Sửa nguyên nhân 503 (mục 5.7) ngay trong đợt này | Là đổi cấu hình Nginx của nhóm, cần duyệt và một cửa sổ riêng. Đề xuất, chỉ đổi file cấu hình, không cần image mới: (1) `keepalive_timeout 4s` cho upstream `ss_frontend` và `ss_backend`, ngắn hơn 5 s của Node.js, để hết lỗi reset; (2) một `proxy_cache_path` riêng cho `/images/_v/` với `inactive=30d` (trên đĩa, tối đa 64 MiB), để ảnh có hash không phải lấy lại từ frontend sau 30 phút; (3) sau mỗi deploy, chạy tuần tự một vòng tải trước các biến thể ảnh qua gateway loopback. Không nâng `max_conns` vì nó bảo vệ RAM của frontend |
 
 ## 7. Bằng chứng
 
 Thư mục lưu trữ trên Windows: `C:\Users\ADMIN\Documents\SneakerStore-LuuTru\toi-uu-2026-12-16\`. Xem `README.md` trong thư mục để biết danh mục file. Các nhóm chính:
 
-- `vps/`: số liệu nền, cgroup, kết quả thu thập chỉ đọc, các lần kiểm tra lab.
-- `web/`: JSON thô, log và bảng so sánh.
+- `vps/`: số liệu nền, cgroup, kết quả thu thập chỉ đọc, các lần kiểm tra lab trước và sau Window A.
+- `windowB/`: kiểm tra trước pull, manifest GHCR và so sánh layer, log `apply-perf`, theo dõi lab 90 lần, header cache, log gateway, CPU/RAM sau Window B.
+- `web/`: JSON thô, log và bảng so sánh, gồm `compare-beforeB-vs-afterB2.md` và `image-timing-beforeB-vs-afterB2.md`.
 - `web-local/`: số liệu đo old/new trên máy local.
-- `screenshots/`: ảnh chụp production và ảnh so sánh old/new kèm diff.
-- `charts/`: biểu đồ PNG và SVG kèm số liệu JSON.
+- `screenshots/`: ảnh chụp production trước và sau Window B kèm diff, ảnh so sánh old/new trên máy local.
+- `charts/`: biểu đồ PNG và SVG kèm số liệu JSON. Biểu đồ production Window B: `B-prod-lcp-mobile`, `B-prod-lcp-desktop`, `B-prod-bytes`, `B-prod-per-image`.
 - Log build, log push GHCR, kết quả thử script và SSIM.
 
 Script tái lập nằm trong `infra/zhost/perf/`.
@@ -232,4 +345,10 @@ Script tái lập nằm trong `infra/zhost/perf/`.
 | | `35f3455` | `ResponsiveImage`, srcset/sizes, ưu tiên LCP |
 | | `458b116` | Giữ chiều cao catalog để sửa CLS |
 
-Chưa push nhánh nào, chưa merge. Chỉ có image `ghcr.io/gruntttttt/sneakerstore-frontend:proposal-imgperf-458b116` (digest `sha256:03f4e0f6…45ae`) được đẩy lên GHCR theo yêu cầu.
+Chưa push nhánh nào, chưa merge. Chỉ có image `ghcr.io/gruntttttt/sneakerstore-frontend:proposal-imgperf-458b116` (digest `sha256:03f4e0f6…45ae`) được đẩy lên GHCR theo yêu cầu. Image này đang chạy trên production. Tag `latest` và CI/CD của người 4 không bị đổi.
+
+**Cần làm tiếp:**
+
+1. Người 1 merge nhánh `proposal/p5-nguoi1-image-perf` vào luồng chính theo quy trình của nhóm, để lần build CI tiếp theo không đưa frontend về bản chưa có WebP.
+2. Nhóm xét đề xuất sửa 503 ở mục 6.
+3. Đo lại CPU/RAM sau 24 giờ để có mức ổn định.
