@@ -382,6 +382,6 @@ Chưa push nhánh nào, chưa merge. Chỉ có image `ghcr.io/gruntttttt/sneaker
 
 **Cần làm tiếp:**
 
-1. Người 1 merge nhánh `proposal/p5-nguoi1-image-perf` vào luồng chính theo quy trình của nhóm, để lần build CI tiếp theo không đưa frontend về bản chưa có WebP.
+1. Mã của `proposal/p5-nguoi1-image-perf` đã nằm trong nhánh bàn giao `release/sneakerstore-p2-p3-final` (xem [BAN_GIAO_RELEASE_P2_P3.md](BAN_GIAO_RELEASE_P2_P3.md)). Nhóm cần merge nhánh này vào `main` theo quy trình, để lần build CI tiếp theo không đưa frontend về bản chưa có WebP.
 2. Theo dõi log gateway vài ngày để xác nhận không còn 503 (đã sửa lúc 05:32 UTC, mục 5.8).
 3. Đo lại CPU/RAM sau 24 giờ để có mức ổn định.

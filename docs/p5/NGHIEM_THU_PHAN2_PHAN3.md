@@ -4,6 +4,8 @@ Ngày đối chiếu: 16/12/2026, 05:13–07:01 UTC. Đối tượng: production
 
 Tiêu chuẩn: 14 yêu cầu chính thức của đề bài (7 mục phần 2, 7 mục phần 3). Một mục chỉ được ghi **Đạt** khi có bằng chứng lấy từ VPS thật, từ Internet hoặc từ mã nguồn. Ràng buộc của VPS dùng chung được ghi thành **ngoại lệ**, không tính là đạt.
 
+Mã nguồn bàn giao: nhánh `release/sneakerstore-p2-p3-final`. Bảng đối chiếu hash commit trong báo cáo này với nhánh đó, kết quả kiểm thử và việc còn tồn đọng nằm trong [BAN_GIAO_RELEASE_P2_P3.md](BAN_GIAO_RELEASE_P2_P3.md).
+
 ## 1. Cách lấy bằng chứng
 
 | Nguồn | Cách lấy | File (thư mục `p5/` trong bộ bằng chứng) |
