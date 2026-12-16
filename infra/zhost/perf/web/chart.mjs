@@ -10,7 +10,7 @@ const C = ['#257de0', '#f47230'];
 const W = 960, labelW = 260, right = 150, barH = 18, gap = 2, groupGap = 22, top = 96;
 const max = Math.max(...spec.rows.flatMap(r => r.values)) || 1;
 const plotW = W - labelW - right;
-const fmt = v => (spec.decimals != null ? v.toFixed(spec.decimals) : (v >= 100 ? Math.round(v).toLocaleString('vi-VN') : v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })));
+const fmt = v => (spec.decimals != null ? v.toLocaleString('vi-VN', { minimumFractionDigits: spec.decimals, maximumFractionDigits: spec.decimals }) : (v >= 100 ? Math.round(v).toLocaleString('vi-VN') : v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })));
 let y = top, body = '';
 for (const r of spec.rows) {
   body += `<text x="${labelW - 12}" y="${y + barH + gap / 2 + 5}" text-anchor="end" class="lbl">${r.label}</text>`;
@@ -21,12 +21,12 @@ for (const r of spec.rows) {
   });
   if (r.values.length === 2 && r.values[0] > 0) {
     const d = (r.values[1] - r.values[0]) / r.values[0] * 100;
-    body += `<text x="${W - 8}" y="${y + barH + gap / 2 + 5}" text-anchor="end" class="delta">${d > 0 ? '+' : ''}${d.toFixed(1)}%</text>`;
+    body += `<text x="${W - 8}" y="${y + barH + gap / 2 + 5}" text-anchor="end" class="delta">${d > 0 ? '+' : ''}${d.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</text>`;
   }
   y += 2 * barH + gap + groupGap;
 }
 const H = y + 40;
-const legend = spec.series.map((s, i) => `<rect x="${labelW + i * 150}" y="62" width="12" height="12" rx="2" fill="${C[i]}"/><text x="${labelW + i * 150 + 18}" y="72" class="leg">${s}</text>`).join('');
+let lx = 16; const legend = spec.series.map((s, i) => { const x = lx; lx += 18 + s.length * 7.4 + 28; return `<rect x="${x}" y="62" width="12" height="12" rx="2" fill="${C[i]}"/><text x="${x + 18}" y="72" class="leg">${s}</text>`; }).join('');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <style>text{font-family:Segoe UI,Arial,sans-serif;fill:#191919}.t{font-size:20px;font-weight:600}.s,.note{font-size:13px;fill:#666}.lbl{font-size:14px}.val{font-size:13px}.leg{font-size:13px}.delta{font-size:13px;font-weight:600}</style>
 <rect width="100%" height="100%" fill="#ffffff"/>
