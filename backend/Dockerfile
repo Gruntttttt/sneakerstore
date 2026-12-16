@@ -20,6 +20,49 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# ---- sharp for x86-64-v1 -----------------------------------------------------------------------------
+# sharp's prebuilt linux-x64 binaries (and its wasm32 fallback, which needs Wasm SIMD = SSE4.1) require
+# x86-64-v2. The Zhost VPS CPU ("Common KVM processor", QEMU kvm64) has no popcnt/ssse3/sse4, so libvips
+# and sharp are built from source for the x86-64 baseline. Codecs are Debian bookworm packages (built for
+# the same baseline, security updates on every image rebuild). sharp loads src/build/Release first; its CPU
+# check for the prebuilt package is not touched, the prebuilt packages are removed from the runtime.
+FROM base AS vips-build
+ARG VIPS_VERSION=8.18.8
+# GitHub release asset digest of vips-8.18.8.tar.xz (equals the release's .sha256sum file)
+ARG VIPS_SHA256=7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b
+ENV X64V1_CFLAGS="-march=x86-64 -mtune=generic -fstack-protector-strong -D_FORTIFY_SOURCE=2" \
+    X64V1_LDFLAGS="-Wl,-z,relro,-z,now"
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+      build-essential meson ninja-build pkg-config python3 xz-utils \
+      libglib2.0-dev libexpat1-dev zlib1g-dev libjpeg62-turbo-dev libpng-dev libspng-dev libwebp-dev \
+      libexif-dev liblcms2-dev \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL -o vips.tar.xz "https://github.com/libvips/libvips/releases/download/v${VIPS_VERSION}/vips-${VIPS_VERSION}.tar.xz" \
+  && echo "${VIPS_SHA256}  vips.tar.xz" | sha256sum -c - \
+  && tar -xf vips.tar.xz \
+  && cd "vips-${VIPS_VERSION}" \
+  && CFLAGS="$X64V1_CFLAGS" CXXFLAGS="$X64V1_CFLAGS" LDFLAGS="$X64V1_LDFLAGS" \
+     meson setup build --prefix=/usr/local --libdir=lib --buildtype=release -Dauto_features=disabled \
+       -Dmodules=disabled -Dintrospection=disabled -Ddeprecated=false -Dexamples=false -Dcplusplus=true \
+       -Djpeg=enabled -Dpng=enabled -Dspng=enabled -Dwebp=enabled -Dexif=enabled -Dlcms=enabled -Dzlib=enabled \
+  && meson compile -C build \
+  && meson install -C build \
+  && ldconfig \
+  && mkdir -p /out/lib \
+  && cp -a /usr/local/lib/libvips.so.* /usr/local/lib/libvips-cpp.so.* /out/lib/
+
+FROM vips-build AS sharp-build
+WORKDIR /app
+COPY package.json package-lock.json ./
+# node-gyp: the copy bundled with npm in the pinned Node image; headers: the image's own (no download).
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+  && cd node_modules/sharp \
+  && CFLAGS="$X64V1_CFLAGS" CXXFLAGS="$X64V1_CFLAGS" LDFLAGS="$X64V1_LDFLAGS" \
+     SHARP_FORCE_GLOBAL_LIBVIPS=1 NODE_PATH=/usr/local/lib/node_modules/npm/node_modules \
+     npm_config_nodedir=/usr/local npm run build \
+  && test -f src/build/Release/sharp-linux-x64-0.35.6.node
+
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json tsconfig.json tsconfig.build.json ./
@@ -34,13 +77,16 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci --omit=dev && npx prisma generate
 COPY select.cjs ./
+COPY --from=sharp-build /app/node_modules/sharp/src/build/Release/sharp-linux-x64-0.35.6.node /tmp/sharp-x64v1.node
 RUN node select.cjs \
   && test -f api/node_modules/.prisma/client/index.js \
   && test -f api/node_modules/@node-rs/argon2/package.json \
   && test -d api/node_modules/sharp \
   && test -d api/node_modules/nodemailer \
   && test -d api/node_modules/@inquirer/prompts \
-  && test -f tools/node_modules/prisma/build/index.js
+  && test -f tools/node_modules/prisma/build/index.js \
+  && rm -rf api/node_modules/@img/sharp-linux-x64 api/node_modules/@img/sharp-libvips-linux-x64 \
+  && install -D -m 0644 /tmp/sharp-x64v1.node api/node_modules/sharp/src/build/Release/sharp-linux-x64-0.35.6.node
 
 FROM builder AS code
 RUN find dist -name '*.map' -delete
@@ -60,10 +106,20 @@ ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
     NODE_OPTIONS="--max-old-space-size=144" \
     UPLOAD_DIR="/app/uploads"
+# Runtime libraries of the source-built libvips (Debian bookworm, x86-64 baseline).
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+      libglib2.0-0 libexpat1 zlib1g libjpeg62-turbo libpng16-16 libspng0 libwebp7 libwebpmux3 libwebpdemux2 \
+      libexif12 liblcms2-2 \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=vips-build /out/lib/ /usr/local/lib/
+RUN ldconfig
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/sneakerstore-entrypoint
 COPY --from=prod-deps /app/api/node_modules ./node_modules
 COPY --from=code /app/dist ./dist
 COPY package.json ./
+# Fail the build unless sharp loads the source-built binding against libvips 8.18.8 with every library found.
+RUN ! ldd node_modules/sharp/src/build/Release/sharp-linux-x64-0.35.6.node /usr/local/lib/libvips-cpp.so.* | grep -q 'not found' \
+  && node -e 'const s=require("sharp"),m=require("fs").readFileSync("/proc/self/maps","utf8");if(s.versions.vips!=="8.18.8"||!m.includes("sharp/src/build/Release/sharp-linux-x64")||!m.includes("/usr/local/lib/libvips"))process.exit(1)'
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
 ENTRYPOINT ["/usr/local/bin/sneakerstore-entrypoint"]
 
