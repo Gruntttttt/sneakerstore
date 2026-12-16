@@ -25,7 +25,9 @@ for (const r of spec.rows) {
   }
   y += 2 * barH + gap + groupGap;
 }
-const H = y + 40;
+// Wrap the source note (13px, ~6.9 px per character) so it never runs past the right edge.
+const noteLines = []; for (const w of String(spec.note || '').split(' ')) { const l = noteLines.length - 1; if (l >= 0 && (noteLines[l] + ' ' + w).length <= 132) noteLines[l] += ' ' + w; else noteLines.push(w); }
+const H = y + 22 + 18 * Math.max(1, noteLines.length);
 let lx = 16; const legend = spec.series.map((s, i) => { const x = lx; lx += 18 + s.length * 7.4 + 28; return `<rect x="${x}" y="62" width="12" height="12" rx="2" fill="${C[i]}"/><text x="${x + 18}" y="72" class="leg">${s}</text>`; }).join('');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
 <style>text{font-family:Segoe UI,Arial,sans-serif;fill:#191919}.t{font-size:20px;font-weight:600}.s,.note{font-size:13px;fill:#666}.lbl{font-size:14px}.val{font-size:13px}.leg{font-size:13px}.delta{font-size:13px;font-weight:600}</style>
@@ -33,7 +35,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
 <text x="16" y="30" class="t">${spec.title}</text><text x="16" y="50" class="s">${spec.subtitle || ''}</text>
 ${legend}<text x="${W - 8}" y="72" text-anchor="end" class="s">Thay đổi</text>
 <line x1="${labelW}" y1="${top - 8}" x2="${labelW}" y2="${y - groupGap}" stroke="#d0d0d0"/>
-${body}<text x="16" y="${H - 14}" class="note">${spec.note || ''}</text></svg>`;
+${body}${noteLines.map((t, i) => `<text x="16" y="${y + 8 + 18 * i}" class="note">${t}</text>`).join('')}</svg>`;
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
 const p = await b.newPage();
 await p.setViewport({ width: W, height: H, deviceScaleFactor: 2 });
