@@ -5,6 +5,7 @@ import { Router } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import { requireAdminMiddleware } from "../middlewares/auth.js";
+import { GateRejectedError, imageGate, sendBusy } from "../lib/admission.js";
 
 const router = Router();
 
@@ -16,6 +17,22 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
+function envInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+// Uploads whose body may be held in memory at once: the one being decoded plus the gate queue.
+// Further uploads get 503 BEFORE multer reads their body, so buffers cannot pile up in the 224 MiB API.
+const MAX_PENDING_UPLOADS =
+  envInt("UPLOAD_MAX_CONCURRENCY", 1) + envInt("UPLOAD_MAX_QUEUE", 4);
+// libvips stops a decode/re-encode that runs longer than this and frees its memory.
+const PROCESS_TIMEOUT_SECONDS = envInt("UPLOAD_PROCESS_TIMEOUT_S", 20);
+let pendingUploads = 0;
+
+class ImageTimeoutError extends Error {}
+class ClientGoneError extends Error {}
+
 async function normalizeImage(file: Express.Multer.File) {
   const bytes = file.buffer;
   const mime = bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? "image/jpeg"
@@ -25,7 +42,13 @@ async function normalizeImage(file: Express.Multer.File) {
   if (!mime || mime !== file.mimetype) return null;
   // Decode and re-encode only bounded raster images, stripping embedded metadata.
   const image = sharp(bytes, { limitInputPixels: 16_000_000, failOn: "warning" });
-  const output = await image.rotate().toBuffer();
+  let output: Buffer;
+  try {
+    output = await image.rotate().timeout({ seconds: PROCESS_TIMEOUT_SECONDS }).toBuffer();
+  } catch (error) {
+    if (error instanceof Error && /timeout/i.test(error.message)) throw new ImageTimeoutError(error.message);
+    return null;
+  }
   if (output.length > MAX_FILE_SIZE) return null;
   return { output, ext: ALLOWED_MIME_TYPES[mime] };
 }
@@ -40,6 +63,16 @@ export function getUploadDir(): string {
 }
 
 router.post("/", requireAdminMiddleware, (req, res) => {
+  if (pendingUploads >= MAX_PENDING_UPLOADS) {
+    sendBusy(res, 5);
+    return;
+  }
+  pendingUploads += 1;
+  // "close" fires once on every outcome (response sent, client aborted, error): the slot is always freed.
+  res.once("close", () => {
+    pendingUploads -= 1;
+  });
+
   upload.single("file")(req, res, async (err) => {
     if (err instanceof multer.MulterError) {
       if (err.code === "LIMIT_FILE_SIZE") {
@@ -62,11 +95,28 @@ router.post("/", requireAdminMiddleware, (req, res) => {
         return;
       }
 
-      const image = await normalizeImage(file).catch(() => null);
+      let image: Awaited<ReturnType<typeof normalizeImage>>;
+      try {
+        // One image decode at a time (16 MP JPEG ~ 50 MB of pixels); others wait briefly or get 503.
+        image = await imageGate.run(() => {
+          // A client that gave up while queued gets no decode: the slot goes to the next upload.
+          if (res.destroyed || res.writableEnded) throw new ClientGoneError();
+          return normalizeImage(file);
+        });
+      } catch (error) {
+        if (error instanceof ClientGoneError) return;
+        if (error instanceof GateRejectedError || error instanceof ImageTimeoutError) {
+          sendBusy(res, 5);
+          return;
+        }
+        image = null;
+      }
       if (!image) {
         res.status(400).json({ error: "Ảnh phải là JPG, PNG hoặc WebP hợp lệ, tối đa 5 MB và 16 megapixel." });
         return;
       }
+      // Client gone during the decode: nobody will reference this file, so it is not written.
+      if (res.destroyed) return;
 
       const fileName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${image.ext}`;
       const uploadDir = getUploadDir();
