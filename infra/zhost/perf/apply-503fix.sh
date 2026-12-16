@@ -25,10 +25,19 @@ say "1/7 package checksums"
 say "2/7 host files must be the deployed versions (or already this fix)"
 declare -A OLD=( [infra/nginx/nginx.conf]="$(sed -n 's/^old \(.*\)  infra\/nginx\/nginx.conf$/\1/p' "$PKG/SHA256SUMS-503fix.expect")"
                  [infra/nginx/shop/locations.conf]="$(sed -n 's/^old \(.*\)  infra\/nginx\/shop\/locations.conf$/\1/p' "$PKG/SHA256SUMS-503fix.expect")" )
+applied=0
 for f in "${!OLD[@]}"; do
   h="$(sha256sum "$APP/$f" | cut -d' ' -f1)"; n="$(sha256sum "$PKG/files503/$f" | cut -d' ' -f1)"
   [[ "$h" == "${OLD[$f]}" || "$h" == "$n" ]] || die "$f on host ($h) is neither the deployed version nor this fix: drift, inspect first"
+  [[ "$h" == "$n" ]] && applied=$((applied+1))
 done
+if (( applied == ${#OLD[@]} )); then
+  # Already applied: keep the existing backup and LAST-503fix pointer (a new backup would hold the fixed files
+  # and make the default rollback a no-op). Only warm the cache again.
+  say "already applied (backup kept: $(cat "$BKROOT/LAST-503fix" 2>/dev/null || echo none)); warming the image cache only"
+  bash "$PKG/warm-images.sh" "$PKG/images-458b116.txt" || true
+  exit 0
+fi
 
 say "3/7 backup -> $BK"
 install -d -m 0700 "$BK"
