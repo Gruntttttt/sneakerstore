@@ -1,5 +1,6 @@
 import { PrismaClient, type Prisma, Gender, UserRole, CouponType, BannerPosition, OrderStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
+import { randomBytes } from "node:crypto";
 
 const client = new PrismaClient();
 
@@ -727,9 +728,11 @@ async function seedDemoData(prisma: Prisma.TransactionClient) {
     });
   }
 
-  // 7. Users (Admin + Demo Customer)
+  // 7. Users (Admin + Demo Customer). No password lives in the source: take it from the environment, or
+  // generate one and print it once to this local console (the demo seed refuses to run in production).
   const adminEmail = process.env.SEED_ADMIN_EMAIL || "admin@sneakerstore.vn";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "Admin@Sneaker2026!";
+  const adminPassword = demoPassword("SEED_ADMIN_PASSWORD", adminEmail);
+  const customerPassword = demoPassword("SEED_CUSTOMER_PASSWORD", "customer@sneakerstore.vn");
 
   const adminUser = await prisma.user.upsert({
     where: { email: adminEmail },
@@ -750,7 +753,7 @@ async function seedDemoData(prisma: Prisma.TransactionClient) {
       name: "Nguyễn Minh Anh (Demo)",
       email: "customer@sneakerstore.vn",
       phone: "0912345678",
-      passwordHash: await hashPassword("Customer@123!"),
+      passwordHash: await hashPassword(customerPassword),
       role: UserRole.CUSTOMER,
     },
   });
@@ -932,6 +935,15 @@ async function seedDemoData(prisma: Prisma.TransactionClient) {
   }
 
   return true;
+}
+
+function demoPassword(envName: string, account: string): string {
+  const fromEnv = process.env[envName];
+  if (fromEnv) return fromEnv;
+  // Upper + lower case + digit, as the password policy requires.
+  const generated = `Demo-${randomBytes(9).toString("base64url")}7a`;
+  console.log(`${envName} is not set. Generated password for ${account}: ${generated}`);
+  return generated;
 }
 
 async function main() {

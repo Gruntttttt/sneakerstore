@@ -1,4 +1,16 @@
 const BASE = process.env.QA_BASE_URL || "http://localhost:3006";
+// Credentials come from the environment (the values given to, or printed by, the demo seed); none in the source.
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`Set ${name} before running the QA script (see README, section 3).`);
+    process.exit(2);
+  }
+  return value;
+}
+const QA_ADMIN_EMAIL = process.env.QA_ADMIN_EMAIL || "admin@sneakerstore.vn";
+const QA_ADMIN_PASSWORD = requiredEnv("QA_ADMIN_PASSWORD");
+const QA_CUSTOMER_PASSWORD = requiredEnv("QA_CUSTOMER_PASSWORD");
 
 function extractCookie(res, name) {
   const cookies = typeof res.headers.getSetCookie === "function"
@@ -93,7 +105,7 @@ async function run() {
   const custLogin = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: guestCookie },
-    body: JSON.stringify({ email: "customer@sneakerstore.vn", password: "Customer@123!" }),
+    body: JSON.stringify({ email: "customer@sneakerstore.vn", password: QA_CUSTOMER_PASSWORD }),
   });
   check("Customer login (200)", custLogin.status === 200, `status=${custLogin.status}`);
   const custCookie = extractCookie(custLogin, "sneakerstore_session");
@@ -160,7 +172,7 @@ async function run() {
   const adminLogin = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "admin@sneakerstore.vn", password: "Admin@Sneaker2026!" }),
+    body: JSON.stringify({ email: QA_ADMIN_EMAIL, password: QA_ADMIN_PASSWORD }),
   });
   check("Admin login (200)", adminLogin.status === 200, `status=${adminLogin.status}`);
   const adminCookie = extractCookie(adminLogin, "sneakerstore_session");

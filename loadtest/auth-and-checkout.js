@@ -19,7 +19,11 @@ export const options = {
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:3000";
 const EMAIL = __ENV.DEMO_EMAIL || "customer@sneakerstore.vn";
-const PASSWORD = __ENV.DEMO_PASSWORD || "Customer@123!";
+// No password in the source: pass the demo customer password with -e DEMO_PASSWORD=... (see README, section 3).
+const PASSWORD = __ENV.DEMO_PASSWORD;
+if (!PASSWORD) {
+  throw new Error("Set DEMO_PASSWORD (k6 run -e DEMO_PASSWORD=...) to the demo customer password.");
+}
 const PLACE_ORDER = __ENV.PLACE_ORDER === "true";
 
 export default function () {
