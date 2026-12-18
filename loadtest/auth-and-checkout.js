@@ -1,106 +1,120 @@
 import http from "k6/http";
-import { check, sleep } from "k6";
+import exec from "k6/execution";
+import { configFor, optionsFor } from "./lib/config.js";
+import { body, request, transactions } from "./lib/metrics.js";
 
-/**
- * Scenario 2: Authenticated user flow (Login -> Browse -> Add to Cart -> Coupon -> Order)
- * Note: Uses seeded demo customer account. Run against staging/demo DB, then restore if needed.
- * Usage:
- *   k6 run -e BASE_URL=https://yourdomain.com -e PLACE_ORDER=false loadtest/auth-and-checkout.js
- *   k6 run -e BASE_URL=https://yourdomain.com -e PLACE_ORDER=true  loadtest/auth-and-checkout.js
- */
-export const options = {
-  vus: 5,
-  duration: "30s",
-  thresholds: {
-    http_req_failed: ["rate<0.10"],
-    http_req_duration: ["p(95)<2000"],
-  },
-};
+const profile = __ENV.AUTH_PROFILE || "login";
+if (!["login", "cart", "checkout"].includes(profile)) throw new Error("Unknown AUTH_PROFILE");
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:3000";
-const EMAIL = __ENV.DEMO_EMAIL || "customer@sneakerstore.vn";
-// No password in the source: pass the demo customer password with -e DEMO_PASSWORD=... (see README, section 3).
-const PASSWORD = __ENV.DEMO_PASSWORD;
-if (!PASSWORD) {
-  throw new Error("Set DEMO_PASSWORD (k6 run -e DEMO_PASSWORD=...) to the demo customer password.");
+export const options = optionsFor(profile);
+
+export function setup() {
+  // Validate before any iteration runs, without serializing credentials into setup data.
+  const config = configFor(profile);
+  if (profile === "cart" || profile === "checkout") {
+    const variant = findFixture(config);
+    const planned = profile === "checkout" ? config.vus * config.iterations : 1;
+    if (!variant || variant.stock < config.stockReserve + planned) {
+      throw new Error("Approved fixture has insufficient stock for the write budget");
+    }
+  }
 }
-const PLACE_ORDER = __ENV.PLACE_ORDER === "true";
+
+function findFixture(config) {
+  const detail = request("GET", config, "/api/storefront/products/" + encodeURIComponent(config.slug),
+    "/api/storefront/products/:slug");
+  const product = body(detail)?.product;
+  const matchesProduct = detail.status === 200 && product?.slug === config.slug &&
+    (!config.product || product.id === config.product);
+  return matchesProduct ? product.variants?.find((variant) => variant.id === config.variant) : undefined;
+}
+
+function login(config, account) {
+  http.cookieJar().clear(config.base);
+  const response = request("POST", config, "/api/auth/login", "/api/auth/login", account);
+  if (response.status !== 200) return false;
+  const identity = request("GET", config, "/api/auth/me", "/api/auth/me");
+  return identity.status === 200 &&
+    body(identity)?.user?.email?.toLowerCase() === account.email.toLowerCase();
+}
+
+function readCart(config) {
+  const response = request("GET", config, "/api/cart", "/api/cart");
+  const items = body(response)?.items;
+  return response.status === 200 && Array.isArray(items) ? items : null;
+}
+
+function cleanupOrder(config, order) {
+  const path = "/api/orders/" + encodeURIComponent(order.id) + "/cancel";
+  const response = request("POST", config, path, "/api/orders/:id/cancel");
+  return response.status === 200 && body(response)?.success === true;
+}
 
 export default function () {
-  const jsonHeaders = { "Content-Type": "application/json" };
+  const config = configFor(profile);
+  const account = config.accounts[exec.vu.idInTest - 1];
+  if (!account) throw new Error("No dedicated account for this VU");
+  const loggedIn = login(config, account);
+  transactions.add(loggedIn, { transaction: "login" });
+  if (!loggedIn || profile === "login") return;
 
-  // 1. Login
-  const loginRes = http.post(
-    `${BASE_URL}/api/auth/login`,
-    JSON.stringify({ email: EMAIL, password: PASSWORD }),
-    { headers: jsonHeaders }
-  );
-  check(loginRes, {
-    "login 200 or rate-limited 429": (r) => r.status === 200 || r.status === 429,
-  });
-
-  if (loginRes.status !== 200) {
-    sleep(2);
+  const tag = "k6-" + config.runId + "-" + exec.vu.idInTest + "-" + exec.scenario.iterationInTest;
+  const variant = findFixture(config);
+  if (!variant || variant.stock <= config.stockReserve || readCart(config)?.length !== 0) {
+    transactions.add(false, { transaction: "cart" });
     return;
   }
 
-  // 2. Fetch available products & pick an in-stock variant
-  const productsRes = http.get(`${BASE_URL}/api/products?inStock=true&limit=6`);
-  check(productsRes, { "products 200": (r) => r.status === 200 });
-
-  let variantId = null;
+  let orderAttempted = false;
+  let order;
   try {
-    const products = productsRes.json("products") || [];
-    for (const p of products) {
-      const inStockVar = (p.variants || []).find((v) => v.stock > 0);
-      if (inStockVar) {
-        variantId = inStockVar.id;
-        break;
-      }
+    const cart = request("POST", config, "/api/cart", "/api/cart", { variantId: config.variant, quantity: 1 });
+    const item = body(cart)?.items?.find((entry) => entry.variantId === config.variant && entry.quantity === 1);
+    const added = cart.status === 201 && Boolean(item?.id);
+    transactions.add(added, { transaction: "cart" });
+    if (!added) return;
+    if (__ENV.TEST_COUPON_CODE) {
+      const subtotal = body(cart)?.subtotal;
+      const coupon = Number.isFinite(subtotal) && request("POST", config, "/api/coupons/validate",
+        "/api/coupons/validate", { code: __ENV.TEST_COUPON_CODE, subtotal });
+      transactions.add(Boolean(coupon && coupon.status === 200 && body(coupon)?.valid === true),
+        { transaction: "coupon_validation" });
     }
-  } catch {
-    variantId = null;
-  }
+    if (profile !== "checkout") return;
 
-  if (variantId) {
-    // 3. Add to cart
-    const cartRes = http.post(
-      `${BASE_URL}/api/cart`,
-      JSON.stringify({ variantId, quantity: 1 }),
-      { headers: jsonHeaders }
-    );
-    check(cartRes, { "add to cart 201 or 400": (r) => r.status === 201 || r.status === 400 });
-
-    // 4. Validate coupon
-    const couponRes = http.post(
-      `${BASE_URL}/api/coupons/validate`,
-      JSON.stringify({ code: "WELCOME10", subtotal: 2500000 }),
-      { headers: jsonHeaders }
-    );
-    check(couponRes, { "coupon validated 200": (r) => r.status === 200 });
-
-    // 5. Optional real checkout (guarded by PLACE_ORDER=true so default runs don't drain demo stock)
-    if (PLACE_ORDER && cartRes.status === 201) {
-      const orderRes = http.post(
-        `${BASE_URL}/api/orders`,
-        JSON.stringify({
-          receiverName: "K6 Load Tester",
-          receiverPhone: "0901234567",
-          receiverEmail: EMAIL,
-          shippingAddress: "128 Nguyen Hue",
-          ward: "Ben Nghe",
-          province: "TP.HCM",
-          paymentMethod: "COD",
-          idempotencyKey: `k6-${__VU}-${__ITER}-${Date.now()}`,
-        }),
-        { headers: jsonHeaders }
-      );
-      check(orderRes, {
-        "order created 201 or stock conflict 409 or rate limit 429": (r) =>
-          r.status === 201 || r.status === 409 || r.status === 429,
-      });
+    orderAttempted = true;
+    const response = request("POST", config, "/api/orders", "/api/orders", {
+      receiverName: "SneakerStore test",
+      receiverPhone: __ENV.TEST_RECEIVER_PHONE,
+      receiverEmail: account.email,
+      shippingAddress: "Test fixture",
+      ward: "Test fixture",
+      province: "Test fixture",
+      paymentMethod: "COD",
+      note: tag,
+      idempotencyKey: tag,
+    });
+    order = body(response)?.order;
+    transactions.add(response.status === 201 && Boolean(order?.id) && order.note === tag,
+      { transaction: "checkout" });
+  } finally {
+    if (orderAttempted && !order?.id) {
+      const orders = request("GET", config, "/api/orders", "/api/orders");
+      order = body(orders)?.orders?.find((entry) => entry.note === tag);
     }
-  }
+    if (orderAttempted) {
+      const managed = Boolean(order?.id && order.note === tag);
+      if (managed) console.info(JSON.stringify({ runId: config.runId, orderId: order.id, tag }));
+      transactions.add(managed && cleanupOrder(config, order), { transaction: "order_cleanup" });
+    }
 
-  sleep(1.5);
+    // The authenticated cart was verified empty before this iteration took ownership.
+    const currentCart = readCart(config);
+    for (const item of (currentCart || []).filter((entry) => entry.variantId === config.variant)) {
+      request("DELETE", config, "/api/cart/" + encodeURIComponent(item.id), "/api/cart/:itemId");
+    }
+    transactions.add(currentCart !== null && readCart(config)?.length === 0, { transaction: "cart_cleanup" });
+  }
 }
+
+export { handleSummary } from "./lib/summary.js";

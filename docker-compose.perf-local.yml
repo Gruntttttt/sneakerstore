@@ -1,0 +1,99 @@
+name: sneakerstore-perf-local
+x-runtime: &runtime
+  platform: linux/arm64
+  restart: "no"
+  logging:
+    driver: local
+    options: { max-size: 3m, max-file: "2" }
+services:
+  postgres:
+    <<: *runtime
+    image: postgres:17-alpine
+    cpus: 0.20
+    mem_limit: 144m
+    memswap_limit: 144m
+    environment:
+      POSTGRES_USER: perf
+      POSTGRES_DB: sneakerstore_perf
+      POSTGRES_PASSWORD: ${PERF_DB_PASSWORD:?local fixture secret required}
+    command: ["postgres", "-c", "config_file=/etc/postgresql/perf.conf", "-c", "hba_file=/var/lib/postgresql/data/pg_hba.conf"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/postgresql.conf:/etc/postgresql/perf.conf:ro
+    networks: [db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "perf", "-d", "sneakerstore_perf"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  backend:
+    <<: *runtime
+    build:
+      context: backend
+      dockerfile: ../infra/perf-local/backend.Dockerfile
+    cpus: 0.30
+    mem_limit: 224m
+    memswap_limit: 224m
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      APP_VERSION: local-perf
+      DATABASE_URL: postgresql://perf:${PERF_DB_PASSWORD:?local fixture secret required}@postgres:5432/sneakerstore_perf?connection_limit=5&pool_timeout=10
+      AUTH_SECRET: ${PERF_AUTH_SECRET:?local fixture secret required}
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:18188
+      CORS_ORIGINS: http://127.0.0.1:18188
+      COOKIE_SECURE: "false"
+      TRUST_SHOP_PROXY: "true"
+      RATE_LIMIT_ENABLED: "true"
+      NODE_OPTIONS: --max-old-space-size=144
+      UPLOAD_DIR: /tmp/uploads
+    volumes:
+      - ./loadtest/fixtures/performance.mjs:/app/performance.mjs:ro
+      - ./infra/perf-local/fixture.mjs:/app/fixture.mjs:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [db, shop]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:4000/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+  frontend:
+    <<: *runtime
+    build:
+      context: frontend
+      args:
+        NODE_IMAGE: node:24-bookworm-slim
+        NEXT_PUBLIC_APP_URL: http://127.0.0.1:18188
+    cpus: 0.38
+    mem_limit: 160m
+    memswap_limit: 160m
+    environment:
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:18188
+      BACKEND_INTERNAL_URL: http://backend:4000
+      NODE_OPTIONS: --max-old-space-size=104
+    networks: [shop]
+  gateway:
+    <<: *runtime
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    cpus: 0.12
+    mem_limit: 32m
+    memswap_limit: 32m
+    ports: ["127.0.0.1:18188:8080"]
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/shop:/etc/nginx/shop:ro
+      - ./infra/perf-local/servers.conf:/etc/nginx/shop/servers.conf:ro
+      - ./infra/perf-local/proxy.conf:/etc/nginx/shop/proxy.conf:ro
+    networks: [shop, ingress]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+networks:
+  shop: { internal: true }
+  db: { internal: true }
+  ingress: {}
+volumes:
+  pgdata:

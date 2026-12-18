@@ -1,0 +1,22 @@
+{
+  "load-10-1": {
+    "sample_count": 123,
+    "max_sampled_vus": 10
+  },
+  "load-25-1": {
+    "sample_count": 122,
+    "max_sampled_vus": 25
+  },
+  "load-50-1": {
+    "sample_count": 80,
+    "max_sampled_vus": 50
+  },
+  "stress-steps": {
+    "sample_count": 65,
+    "max_sampled_vus": 50
+  },
+  "spike-peak": {
+    "sample_count": 63,
+    "max_sampled_vus": 50
+  }
+}

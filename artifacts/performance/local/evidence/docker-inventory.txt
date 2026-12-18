@@ -1,0 +1,17 @@
+Docker Server 28.0.1
+VM arch=aarch64 CPU=4 RAM_bytes=4110372864
+Docker Compose version v2.33.1-desktop.1
+arm64
+8589934592
+8
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     7101.
+Pages active:                                 100896.
+Pages inactive:                                97231.
+Pages speculative:                              3337.
+Pages throttled:                                   0.
+Pages wired down:                             117879.
+Pages purgeable:                                5168.
+"Translation faults":                     3126006753.
+Pages copy-on-write:                        46593498.
+/dev/disk3s5   482797652 371933000  77846208    83%    /System/Volumes/Data

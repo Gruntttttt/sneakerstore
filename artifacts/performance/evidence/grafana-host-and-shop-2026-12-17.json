@@ -1,0 +1,45 @@
+{
+  "checked_at": "2026-12-17T15:41:26+00:00",
+  "container_metric_names": [],
+  "textfile_mtime_metric_names": [],
+  "textfile_scrape_error_values": [
+    "0"
+  ],
+  "slice": {
+    "memory_current_bytes": 353566720,
+    "cpu_usage_usec": 4079611713,
+    "nr_periods": 956731,
+    "nr_throttled": 5713,
+    "docker_scopes": 5
+  },
+  "host_dashboard": {
+    "evidence": "operator confirmation in chat",
+    "dashboard": "SneakerStore · P5 Monitoring",
+    "uid": "sneakerstore-p5-observability",
+    "datasource": "Prometheus",
+    "instance": "127.0.0.1:9100",
+    "time_range": "Last 1 hour",
+    "refresh_interval": "30s",
+    "visible_live_groups": [
+      "CPU",
+      "RAM",
+      "Swap",
+      "Disk",
+      "Disk I/O",
+      "Network"
+    ],
+    "status": "PASS"
+  },
+  "shop_dashboard": {
+    "uid": "sneakerstore-shop-telemetry",
+    "instant_query_checked_at": "2026-12-17T15:40:48+00:00",
+    "api_http_status_without_grafana_session": 401,
+    "query_count": 8,
+    "queries_returning_data": 0,
+    "job": "linux-server",
+    "instance": "127.0.0.1:9100",
+    "node_exporter_textfile_directory_flag_seen": false,
+    "node_exporter_textfile_collector_success": 1,
+    "status": "BLOCKED"
+  }
+}

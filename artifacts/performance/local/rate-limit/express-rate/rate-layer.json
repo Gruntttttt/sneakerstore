@@ -1,0 +1,13 @@
+{
+  "layer": "express",
+  "confirmed": {
+    "rate": 0.3333333333333333,
+    "passes": 120,
+    "fails": 240
+  },
+  "unrelated": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 360
+  }
+}

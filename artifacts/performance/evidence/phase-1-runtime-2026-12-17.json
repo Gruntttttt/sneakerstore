@@ -1,0 +1,93 @@
+{
+  "scope": "Read-only VPS monitoring; no load test",
+  "started_at": "2026-12-17T21:37:59+07:00",
+  "last_sample_at": "2026-12-17T21:52:59+07:00",
+  "sample_count": 61,
+  "elapsed_seconds": 900.05,
+  "median_interval_seconds": 15.003,
+  "max_interval_seconds": 15.252,
+  "ndjson_bytes_sent_to_runner": 339627,
+  "collector_process_cpu_pct": 0.1412,
+  "collector_process_peak_rss_mib": 23.375,
+  "max_sample_wall_seconds": 0.4676,
+  "probe_failures": {
+    "gateway": 0,
+    "frontend": 0,
+    "backend": 0,
+    "database": 0,
+    "grafana": 0,
+    "kuma": 0,
+    "prometheus": 0,
+    "node_exporter": 0
+  },
+  "oom_kill_delta": 0,
+  "guard_latch_samples": 0,
+  "observed_container_start_events": {
+    "frontend": 0,
+    "backend": 0,
+    "gateway": 0,
+    "postgres": 0,
+    "cloudflared": 0
+  },
+  "minimum_mem_available_mib": 973.86,
+  "maximum_slice_memory_pct": 54.56,
+  "minimum_disk_free_mib": 5194,
+  "nginx_previous_24h_window": {
+    "requests": 171,
+    "http_429": 0,
+    "http_4xx_other": 0,
+    "http_5xx": 0,
+    "non_access_lines": 0,
+    "status_counts": {
+      "200": 169,
+      "304": 2
+    },
+    "errors": {},
+    "slowest_route_groups": [
+      [
+        "/",
+        0.847
+      ],
+      [
+        "/products/:slug",
+        0.386
+      ],
+      [
+        "other",
+        0.354
+      ],
+      [
+        "/api/cart",
+        0.134
+      ],
+      [
+        "/products",
+        0.065
+      ],
+      [
+        "/static/*",
+        0.042
+      ]
+    ],
+    "cache": {
+      "BYPASS": 134,
+      "MISS": 4,
+      "HIT": 2
+    },
+    "cache_hit_ratio": 0.3333333333333333,
+    "request": {
+      "count": 171,
+      "sum_seconds": 12.667,
+      "avg_seconds": 0.07407602339181286,
+      "p95_seconds": 0.326,
+      "p99_seconds": 0.719
+    },
+    "upstream": {
+      "count": 169,
+      "sum_seconds": 12.677,
+      "avg_seconds": 0.07501183431952663,
+      "p95_seconds": 0.326,
+      "p99_seconds": 0.718
+    }
+  }
+}

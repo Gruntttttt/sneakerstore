@@ -8,6 +8,8 @@
 
 > Bản bàn giao phần 2 và 3 (tối ưu tài nguyên và ảnh, sửa lỗi 503, bảo mật, nghiệm thu 14 yêu cầu): [BAN_GIAO_RELEASE_P2_P3.md](docs/p5/BAN_GIAO_RELEASE_P2_P3.md), [NGHIEM_THU_PHAN2_PHAN3.md](docs/p5/NGHIEM_THU_PHAN2_PHAN3.md), [TOI_UU_ANH_VA_HIEU_NANG_WEB.md](docs/p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md).
 
+> Hướng dẫn Phần 5 và Phần 7: [Monitoring và Performance Testing](docs/MONITORING_PERFORMANCE_GUIDE.md).
+
 ## 1. Cấu trúc Workspace
 
 - [`backend/`](backend/) — **Express.js + TypeScript + Prisma ORM + PostgreSQL 17** (port `4000`): Toàn bộ REST API (`/api/*`), xác thực Session DB + Argon2id, chống Race Condition tồn kho bằng Prisma Transaction, upload ảnh, Health Checks (`/api/health/live`, `/api/health`) và Vitest unit/integration tests.

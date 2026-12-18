@@ -1,0 +1,6 @@
+services:
+  backend:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=144 --import=/perf-profile/profile.mjs
+    volumes:
+      - ./infra/perf-local/login/profile.mjs:/perf-profile/profile.mjs:ro

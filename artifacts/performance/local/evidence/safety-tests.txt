@@ -1,0 +1,10 @@
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+
+OK
+fixture-stop-0 ABORTED fixture health disconnected
+fixture-stop-1 ABORTED fixture timeout
+fixture-stop-2 ABORTED Command 'docker stats' timed out after 8 seconds
+fixture-stop-3 ABORTED stale telemetry
+fixture-stop-4 ABORTED two samples at or above 95% container memory

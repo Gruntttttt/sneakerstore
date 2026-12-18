@@ -1,0 +1,12 @@
+4/4 services healthy; local profiler removed
+Incorrect fixture password HTTP 401, no Set-Cookie, no cache
+Product page gzip confirmed, Vary: Accept-Encoding
+backend 300 millicores 224 MiB RAM sha256:b6f09b104a37616aeeceb63d7146808f812208c542d05ec8421fe0341aa637ba
+frontend 380 millicores 160 MiB RAM sha256:b8cfd6f3b4bf6c2fd44a83e645c00c640976e90e9c901b2efb99c0f153180dca
+gateway 120 millicores 32 MiB RAM sha256:cdccc05ccd31521e39450b201be8f452d5688a98cd5527c4a01d710052f11c69
+postgres 200 millicores 144 MiB RAM sha256:3ad001d39dd71a345308556d144cc818fd2c208cc734de66563d3853069616a2
+Hashed asset HTTP 200, image/webp, Cache-Control: public, max-age=31536000, immutable
+/sneakerstore-perf-local-gateway-1 local max-size=3m max-file=2
+/sneakerstore-perf-local-frontend-1 local max-size=3m max-file=2
+/sneakerstore-perf-local-backend-1 local max-size=3m max-file=2
+/sneakerstore-perf-local-postgres-1 local max-size=3m max-file=2

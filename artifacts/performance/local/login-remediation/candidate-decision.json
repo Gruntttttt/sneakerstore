@@ -1,0 +1,13 @@
+{
+  "criteria": {
+    "concurrent_p95_reduction_20_percent": true,
+    "all_trial_concurrent_p95_under_2s": true,
+    "login_and_logout_100_percent": true,
+    "ssr_24_misses_within_guard": false
+  },
+  "keep": false,
+  "concurrent_p95_before_ms": 733.8825999999999,
+  "concurrent_p95_candidate_ms": 207.0113,
+  "ssr_p95_before_ms": 110.71834999999999,
+  "ssr_p95_candidate_ms": 510.21145
+}

@@ -1,0 +1,13 @@
+{
+  "layer": "nginx",
+  "confirmed": {
+    "passes": 280,
+    "fails": 440,
+    "rate": 0.3888888888888889
+  },
+  "unrelated": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 720
+  }
+}

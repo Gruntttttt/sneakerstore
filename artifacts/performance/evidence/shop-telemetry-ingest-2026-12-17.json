@@ -1,0 +1,34 @@
+{
+  "checked_at": "2026-12-17T15:45:21+00:00",
+  "node_exporter_runtime": [
+    {
+      "pid": 896280,
+      "effective_uid": 65534,
+      "effective_gid": 65534,
+      "explicit_textfile_disable": false,
+      "configured_dirs": []
+    }
+  ],
+  "textfile_collector_success": [
+    "1"
+  ],
+  "textfile_scrape_errors": [
+    "0"
+  ],
+  "textfile_mtime_series_count": 0,
+  "shop_or_container_metric_names": [],
+  "targets": [
+    {
+      "job": "linux-server",
+      "instance": "127.0.0.1:9100",
+      "health": "up",
+      "interval": "30s"
+    },
+    {
+      "job": "prometheus",
+      "instance": "127.0.0.1:9090",
+      "health": "up",
+      "interval": "30s"
+    }
+  ]
+}

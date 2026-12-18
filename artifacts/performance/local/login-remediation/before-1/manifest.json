@@ -1,0 +1,291 @@
+{
+  "status": "PASS",
+  "variant": "before",
+  "scope": "LOCAL_RESOURCE_CONSTRAINED_BENCHMARK",
+  "target": "http://127.0.0.1:18188",
+  "release": "local-perf",
+  "dataset": "local-perf-v1",
+  "git": "a8f08eebde99908231e0777739083ca86a82e71c",
+  "started": "2026-12-18T03:14:01.132401+00:00",
+  "ended": "2026-12-18T03:15:48.339443+00:00",
+  "slots": [
+    [
+      0,
+      1
+    ],
+    [
+      4,
+      1
+    ],
+    [
+      8,
+      1
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      16,
+      1
+    ],
+    [
+      20,
+      1
+    ],
+    [
+      24,
+      1
+    ],
+    [
+      28,
+      1
+    ],
+    [
+      32,
+      2
+    ],
+    [
+      40,
+      2
+    ],
+    [
+      48,
+      2
+    ],
+    [
+      64,
+      2
+    ],
+    [
+      71,
+      2
+    ],
+    [
+      78,
+      2
+    ],
+    [
+      85,
+      2
+    ],
+    [
+      92,
+      2
+    ],
+    [
+      99,
+      2
+    ],
+    [
+      106,
+      2
+    ]
+  ],
+  "batch_started": "2026-12-18T03:14:01.027536+00:00",
+  "repeat_interval_s": 126,
+  "sessions_before": 0,
+  "cgroups_before": {
+    "backend": {
+      "cpu.stat": {
+        "usage_usec": 2177649,
+        "user_usec": 1517140,
+        "system_usec": 660508,
+        "nr_periods": 914,
+        "nr_throttled": 37,
+        "throttled_usec": 4972110,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "gateway": {
+      "cpu.stat": {
+        "usage_usec": 19655094,
+        "user_usec": 7327334,
+        "system_usec": 12327759,
+        "nr_periods": 11494,
+        "nr_throttled": 23,
+        "throttled_usec": 882727,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "frontend": {
+      "cpu.stat": {
+        "usage_usec": 51475534,
+        "user_usec": 46669867,
+        "system_usec": 4805666,
+        "nr_periods": 8414,
+        "nr_throttled": 321,
+        "throttled_usec": 49327639,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "postgres": {
+      "cpu.stat": {
+        "usage_usec": 22963245,
+        "user_usec": 11879221,
+        "system_usec": 11084024,
+        "nr_periods": 7381,
+        "nr_throttled": 128,
+        "throttled_usec": 8553310,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    }
+  },
+  "cgroups_after": {
+    "backend": {
+      "cpu.stat": {
+        "usage_usec": 5651816,
+        "user_usec": 3498272,
+        "system_usec": 2153544,
+        "nr_periods": 1943,
+        "nr_throttled": 96,
+        "throttled_usec": 12287982,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "gateway": {
+      "cpu.stat": {
+        "usage_usec": 19824862,
+        "user_usec": 7399529,
+        "system_usec": 12425332,
+        "nr_periods": 11655,
+        "nr_throttled": 23,
+        "throttled_usec": 882727,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "frontend": {
+      "cpu.stat": {
+        "usage_usec": 51858992,
+        "user_usec": 46999068,
+        "system_usec": 4859923,
+        "nr_periods": 8501,
+        "nr_throttled": 321,
+        "throttled_usec": 49327639,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "postgres": {
+      "cpu.stat": {
+        "usage_usec": 23466743,
+        "user_usec": 12098468,
+        "system_usec": 11368274,
+        "nr_periods": 7554,
+        "nr_throttled": 131,
+        "throttled_usec": 8687415,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    }
+  },
+  "db_before": {
+    "timestamp": "2026-12-18T03:14:01.641738+00:00",
+    "connections": 1,
+    "active": 0,
+    "idle_in_transaction": 0,
+    "database_bytes": 9623219
+  },
+  "db_after": {
+    "timestamp": "2026-12-18T03:15:48.864255+00:00",
+    "connections": 2,
+    "active": 0,
+    "idle_in_transaction": 0,
+    "database_bytes": 9623219
+  },
+  "configuration_sha256": {
+    "docker-compose.perf-local.yml": "c6470504193c9455a352c92389d4b9e0cf36b509b6f8c7d1e31d1aabc71dfc4e",
+    "infra/nginx/shop/limits.conf": "88cc4c5ad46af3853cbdaad4ea4904ea39ccf57c93b232e8277f24a87ce0086d",
+    "infra/nginx/shop/locations.conf": "5040aa8e26ae51270c13e9efddcdf9b3518871d68fd45056826b30a8369717a0",
+    "infra/perf-local/login/measure.py": "fe753f117cdec1ab32f8da9a303aca20b85f0302a069af084784004030815927",
+    "infra/perf-local/login/profile.mjs": "38bc5c5ab046f0715b4905c23a201e20134d4145f6c7690858ca7e9c09eb3aa0"
+  },
+  "cpu_millicores": {
+    "gateway": 120,
+    "frontend": 380,
+    "backend": 300,
+    "postgres": 200
+  },
+  "memory_mib": {
+    "gateway": 32,
+    "frontend": 160,
+    "backend": 224,
+    "postgres": 144
+  },
+  "images": {
+    "backend": "sha256:b6f09b104a37616aeeceb63d7146808f812208c542d05ec8421fe0341aa637ba",
+    "gateway": "sha256:cdccc05ccd31521e39450b201be8f452d5688a98cd5527c4a01d710052f11c69",
+    "frontend": "sha256:b8cfd6f3b4bf6c2fd44a83e645c00c640976e90e9c901b2efb99c0f153180dca",
+    "postgres": "sha256:3ad001d39dd71a345308556d144cc818fd2c208cc734de66563d3853069616a2"
+  }
+}

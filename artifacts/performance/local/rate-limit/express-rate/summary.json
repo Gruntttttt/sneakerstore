@@ -1,0 +1,68 @@
+{
+  "run_id": "express-rate",
+  "http_duration_ms": {
+    "avg": 4.1633444444444425,
+    "p50": 3.7895,
+    "p90": 4.897500000000001,
+    "p95": 5.629899999999999,
+    "p99": 13.541759999999995
+  },
+  "metrics": {
+    "requests": {
+      "count": 360,
+      "rate": 11.998745731112907
+    },
+    "native_http_failed": {
+      "rate": 0.3333333333333333,
+      "passes": 120,
+      "fails": 240
+    },
+    "http_errors": {
+      "passes": 120,
+      "fails": 240,
+      "rate": 0.3333333333333333
+    },
+    "http_429": {
+      "rate": 0.3333333333333333,
+      "passes": 120,
+      "fails": 240
+    },
+    "http_4xx_other": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 360
+    },
+    "http_5xx": {
+      "passes": 0,
+      "fails": 360,
+      "rate": 0
+    },
+    "timeouts": {
+      "fails": 360,
+      "rate": 0,
+      "passes": 0
+    },
+    "connection_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 360
+    },
+    "business_success": null,
+    "dropped_iterations": {
+      "count": 0,
+      "rate": 0
+    }
+  },
+  "transaction_metrics": {},
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/products}": {
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0
+    }
+  },
+  "elapsed_ms": 30003.136
+}

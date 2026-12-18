@@ -1,0 +1,5 @@
+NAME                                 IMAGE                                       COMMAND                  SERVICE    CREATED              STATUS                        PORTS
+sneakerstore-perf-local-backend-1    sneakerstore-perf-local-backend             "docker-entrypoint.s…"   backend    About a minute ago   Up About a minute (healthy)   
+sneakerstore-perf-local-frontend-1   sneakerstore-perf-local-frontend            "docker-entrypoint.s…"   frontend   About a minute ago   Up About a minute (healthy)   
+sneakerstore-perf-local-gateway-1    nginxinc/nginx-unprivileged:stable-alpine   "/docker-entrypoint.…"   gateway    33 seconds ago       Up 32 seconds (healthy)       127.0.0.1:18188->8080/tcp
+sneakerstore-perf-local-postgres-1   postgres:17-alpine                          "docker-entrypoint.s…"   postgres   About a minute ago   Up About a minute (healthy)   

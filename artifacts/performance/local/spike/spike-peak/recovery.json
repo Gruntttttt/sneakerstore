@@ -1,0 +1,36 @@
+[
+  {
+    "phase": "before",
+    "catalog_ms": 1.678
+  },
+  {
+    "phase": "recovery",
+    "after_s": 2.689,
+    "catalog_ms": 1.841
+  },
+  {
+    "phase": "recovery",
+    "after_s": 4.716,
+    "catalog_ms": 1.745
+  },
+  {
+    "phase": "recovery",
+    "after_s": 6.748,
+    "catalog_ms": 2.506
+  },
+  {
+    "phase": "recovery",
+    "after_s": 8.785,
+    "catalog_ms": 12.336
+  },
+  {
+    "phase": "recovery",
+    "after_s": 10.825,
+    "catalog_ms": 3.128
+  },
+  {
+    "phase": "recovery",
+    "after_s": 12.856,
+    "catalog_ms": 1.943
+  }
+]

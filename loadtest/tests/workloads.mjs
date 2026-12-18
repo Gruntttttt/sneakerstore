@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const executions = { vu: { idInTest: 1 }, scenario: { iterationInTest: 0 } };
+const accounts = [{ email: "vu-a@example.invalid", password: "fixture-a" },
+  { email: "vu-b@example.invalid", password: "fixture-b" }];
+const carts = new Map(accounts.map((entry) => [entry.email, []]));
+const orders = new Map();
+const calls = [];
+const rates = [];
+const output = [];
+let session;
+let finishedCheckouts = 0;
+let nextResult;
+
+const http = {
+  cookieJar: () => ({ clear: () => { session = undefined; } }),
+  request(method, url, payload) {
+    const route = new URL(url).pathname;
+    const data = payload === null ? null : JSON.parse(payload);
+    calls.push([method, route, session, data]);
+    const reply = (status, body, error_code) => ({ status, error_code, timings: { duration: 1 }, json: () => body });
+    if (nextResult) {
+      const response = nextResult;
+      nextResult = null;
+      return reply(response.status, null, response.error_code);
+    }
+    if (route === "/api/auth/login") {
+      session = accounts.find((account) => account.email === data.email && account.password === data.password)?.email;
+      return reply(session ? 200 : 401, {});
+    }
+    if (route === "/api/auth/me") return reply(200, { user: { email: session } });
+    if (route.startsWith("/api/storefront/products/")) {
+      return reply(200, { product: { id: "product", slug: "sample", variants: [{ id: "variation", stock: 3 }] } });
+    }
+    if (route === "/api/cart" && method === "GET") return reply(200, { items: [...carts.get(session)] });
+    if (route === "/api/cart" && method === "POST") {
+      const item = { id: "cart-" + session, ...data };
+      carts.get(session).push(item);
+      return reply(201, { items: [item] });
+    }
+    if (route.startsWith("/api/cart/") && method === "DELETE") {
+      assert.equal(decodeURIComponent(route.slice("/api/cart/".length)), "cart-" + session);
+      carts.set(session, []);
+      return reply(200, { success: true });
+    }
+    if (route === "/api/orders" && method === "POST") {
+      const order = { id: "order-" + session, note: data.note, owner: session };
+      assert.equal(data.idempotencyKey, order.note);
+      orders.set(order.id, order);
+      carts.set(session, []);
+      return reply(201, { order });
+    }
+    if (route.endsWith("/cancel")) {
+      const order = orders.get(decodeURIComponent(route.split("/")[3]));
+      assert.equal(order.owner, session);
+      finishedCheckouts++;
+      return reply(200, { success: true });
+    }
+    if (route === "/api/products") return reply(200, { products: [{ slug: "sample" }] });
+    if (route === "/api/products/suggestions") return reply(200, { suggestions: [] });
+    if (["/", "/products", "/products/sample", "/api/storefront/home"].includes(route)) return reply(200, {});
+    throw new Error("Unexpected modeled route: " + route);
+  },
+};
+
+async function load(script, settings) {
+  const context = vm.createContext({
+    __ENV: { BASE_URL: "http://127.0.0.1:8080", RUN_ID: "unit-run-id", ...settings },
+    console: { info: (entry) => output.push(JSON.parse(entry)) },
+  });
+  const modules = new Map();
+  async function module(id) {
+    if (modules.has(id)) return modules.get(id);
+    const exports = {
+      "k6/http": { default: http },
+      "k6/execution": { default: executions },
+      "k6/metrics": { Trend: class { add() {} }, Rate: class { constructor(name) { this.name = name; } add(value) { rates.push([this.name, value]); } } },
+      k6: { sleep: () => {} },
+    }[id];
+    const value = exports
+      ? new vm.SyntheticModule(Object.keys(exports), function () {
+        for (const [key, item] of Object.entries(exports)) this.setExport(key, item);
+      }, { context, identifier: id })
+      : new vm.SourceTextModule(await fs.readFile(id, "utf8"), { context, identifier: id });
+    modules.set(id, value);
+    return value;
+  }
+  const entry = await module(path.join(root, script));
+  await entry.link((name, ref) => module(name.startsWith(".") ? path.resolve(path.dirname(ref.identifier), name) : name));
+  await entry.evaluate();
+  return entry.namespace;
+}
+
+const settings = {
+  TEST_ACCOUNTS_JSON: JSON.stringify(accounts),
+  TEST_VUS: "2",
+  FIXTURE_ORIGIN: "http://127.0.0.1:8080",
+  PRODUCT_SLUG: "sample", PRODUCT_ID: "product", PRODUCT_VARIANT_ID: "variation",
+};
+const login = await load("auth-and-checkout.js", settings);
+login.setup();
+login.default();
+assert(!calls.some(([method, route]) => method === "POST" && /^\/api\/(orders|cart)/.test(route)));
+
+const badCart = await load("auth-and-checkout.js", { ...settings, AUTH_PROFILE: "cart" });
+assert.throws(() => badCart.setup(), /ALLOW_WRITES/);
+const checkoutDisabled = await load("auth-and-checkout.js", { ...settings, AUTH_PROFILE: "checkout", ALLOW_WRITES: "true" });
+assert.throws(() => checkoutDisabled.setup(), /PLACE_ORDER/);
+const duplicate = await load("auth-and-checkout.js", { ...settings, TEST_ACCOUNTS_JSON: JSON.stringify([accounts[0], accounts[0]]) });
+assert.throws(() => duplicate.setup(), /distinct/);
+const external = await load("browse-and-search.js", { BASE_URL: "https://example.invalid" });
+assert.throws(() => external.setup(), /safety controller/);
+
+const cart = await load("auth-and-checkout.js", { ...settings, AUTH_PROFILE: "cart", ALLOW_WRITES: "true" });
+cart.setup();
+cart.default();
+executions.vu.idInTest = 2;
+cart.default();
+assert.deepEqual(Array.from(carts.values()), [[], []]);
+const addCalls = calls.filter(([method, route]) => method === "POST" && route === "/api/cart");
+assert.deepEqual(addCalls.map((call) => call[2]), accounts.map((account) => account.email));
+
+const checkout = await load("auth-and-checkout.js", {
+  ...settings, AUTH_PROFILE: "checkout", ALLOW_WRITES: "true", PLACE_ORDER: "true", TEST_RECEIVER_PHONE: "0900000000",
+});
+checkout.setup();
+checkout.default();
+assert.equal(finishedCheckouts, 1);
+assert.equal(output[0].orderId, "order-" + accounts[1].email);
+
+for (const name of ["browse-and-search", "load-test", "stress-test", "spike-test", "soak-test", "rate-limit-test"]) {
+  const workload = await load(name + ".js", settings);
+  assert(workload.options.summaryTrendStats.includes("p(99)"));
+  workload.default(workload.setup());
+  const summary = JSON.parse(workload.handleSummary({
+    metrics: { http_req_duration: { values: { avg: 4, "p(95)": 8, "p(99)": 12 } }, http_reqs: { values: { rate: 16 } } },
+  }).stdout);
+  assert.equal(summary.http_duration_ms.p99, 12);
+  assert.equal(summary.metrics.requests.rate, 16);
+}
+
+const rateProbe = await load("rate-limit-test.js", {});
+for (const [status, error_code, type] of [[429, 0, "shop_http_429"], [404, 0, "shop_http_4xx_other"],
+  [503, 0, "shop_http_5xx"], [0, 1050, "shop_timeout"], [0, 1212, "shop_connection_error"]]) {
+  nextResult = { status, error_code };
+  rateProbe.default(rateProbe.setup());
+  assert(rates.slice(-6).some(([name, value]) => name === type && value));
+}
+console.log("Workload, account isolation, write gates, cleanup, metric classification and p99 summary fixtures passed");

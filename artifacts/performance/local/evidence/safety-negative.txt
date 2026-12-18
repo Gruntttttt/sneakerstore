@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 228, in <module>
+    sys.exit(execute(p.parse_args()))
+             ~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 119, in execute
+    validate_run(args)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 111, in validate_run
+    raise ValueError("target/scope rejected")
+ValueError: target/scope rejected
+public origin preflight exit=1
+Traceback (most recent call last):
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 228, in <module>
+    sys.exit(execute(p.parse_args()))
+             ~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 119, in execute
+    validate_run(args)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/minhkhanhnguyen/Downloads/sneakerstore/infra/perf-local/run.py", line 111, in validate_run
+    raise ValueError("target/scope rejected")
+ValueError: target/scope rejected
+foreign scope preflight exit=1

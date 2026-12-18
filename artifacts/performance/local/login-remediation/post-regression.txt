@@ -1,0 +1,3 @@
+positive fixture search and suggestions PASS
+two fixture identities and isolated carts PASS
+stock=25; cart_items=0; orders=0

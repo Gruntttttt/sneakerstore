@@ -1,0 +1,119 @@
+{
+  "run_id": "base5-1",
+  "http_duration_ms": {
+    "avg": 0,
+    "p50": 0,
+    "p90": 0,
+    "p95": 0,
+    "p99": 0
+  },
+  "metrics": {
+    "requests": null,
+    "native_http_failed": null,
+    "http_errors": null,
+    "http_429": null,
+    "http_4xx_other": null,
+    "http_5xx": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 0
+    },
+    "timeouts": null,
+    "connection_errors": null,
+    "business_success": {
+      "fails": 0,
+      "rate": 0,
+      "passes": 0
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:detail}": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 0
+    },
+    "shop_business_success{transaction:listing}": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 0
+    },
+    "shop_business_success{transaction:homepage}": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 0
+    },
+    "shop_business_success{transaction:search}": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 0
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/products}": {
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0
+    },
+    "shop_route_latency{name:/api/storefront/products/:slug}": {
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0
+    },
+    "shop_route_latency{name:/api/storefront/home}": {
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0
+    },
+    "shop_route_latency{name:/api/products search}": {
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0
+    },
+    "shop_route_latency{name:/products/:slug}": {
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0
+    },
+    "shop_route_latency{name:/api/products/suggestions}": {
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0
+    },
+    "shop_route_latency{name:/products}": {
+      "avg": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0
+    },
+    "shop_route_latency{name:/}": {
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "med": 0
+    }
+  },
+  "elapsed_ms": 10.012
+}

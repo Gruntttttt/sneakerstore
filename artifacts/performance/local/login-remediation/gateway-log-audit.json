@@ -1,0 +1,22 @@
+{
+  "before": {
+    "windows": 3,
+    "login_status": {
+      "200": 84
+    },
+    "limit_req": {
+      "PASSED": 84
+    },
+    "nginx_error_log_levels": {}
+  },
+  "cpu": {
+    "windows": 3,
+    "login_status": {
+      "200": 84
+    },
+    "limit_req": {
+      "PASSED": 84
+    },
+    "nginx_error_log_levels": {}
+  }
+}

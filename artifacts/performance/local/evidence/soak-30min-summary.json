@@ -1,0 +1,45 @@
+{
+  "run": "soak-30min",
+  "status": "PASS",
+  "elapsed_ms": 1805016.109,
+  "probe_samples": 519,
+  "db_samples": 30,
+  "connections": {
+    "start": 5,
+    "end": 5,
+    "peak": 5,
+    "idle_in_transaction_peak": 0
+  },
+  "database_size_bytes": {
+    "start": 9623219,
+    "end": 9623219
+  },
+  "host_disk_free_bytes": {
+    "start": 77853220864,
+    "end": 75526758400
+  },
+  "writable_layer_before_bytes": {
+    "gateway": 139929,
+    "backend": 57,
+    "frontend": 0,
+    "postgres": 59
+  },
+  "writable_layer_after_bytes": {
+    "gateway": 133507,
+    "backend": 57,
+    "frontend": 0,
+    "postgres": 59
+  },
+  "windows": {
+    "first_5m": {
+      "requests": 3110,
+      "p95_ms": 18.7882,
+      "median_ram_mib": 199.207
+    },
+    "last_5m": {
+      "requests": 3110,
+      "p95_ms": 17.596750000000004,
+      "median_ram_mib": 204.736
+    }
+  }
+}

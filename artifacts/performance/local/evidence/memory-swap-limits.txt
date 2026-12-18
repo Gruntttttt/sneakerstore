@@ -1,0 +1,4 @@
+/sneakerstore-perf-local-gateway-1 memory=33554432 memory_swap=33554432
+/sneakerstore-perf-local-backend-1 memory=234881024 memory_swap=234881024
+/sneakerstore-perf-local-frontend-1 memory=167772160 memory_swap=167772160
+/sneakerstore-perf-local-postgres-1 memory=150994944 memory_swap=150994944

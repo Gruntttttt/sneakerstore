@@ -1,0 +1,9 @@
+sneakerstore-perf-local_ingress internal=false containers=1
+sneakerstore-perf-local_shop internal=true containers=3
+sneakerstore-perf-local_db internal=true containers=2
+sneakerstore-perf-local_pgdata project=sneakerstore-perf-local
+/sneakerstore-perf-local-gateway-1 120000000cpu_nanos 33554432bytes healthy {"8080/tcp":[{"HostIp":"127.0.0.1","HostPort":"18188"}]}
+/sneakerstore-perf-local-backend-1 300000000cpu_nanos 234881024bytes healthy {}
+/sneakerstore-perf-local-frontend-1 380000000cpu_nanos 167772160bytes healthy {}
+/sneakerstore-perf-local-postgres-1 200000000cpu_nanos 150994944bytes healthy {}
+legal_qdrant Up 7 minutes (healthy)

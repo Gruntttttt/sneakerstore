@@ -1,0 +1,75 @@
+{
+  "run_id": "regress-login",
+  "http_duration_ms": {
+    "avg": 1691.81075,
+    "p50": 1648.6430000000003,
+    "p90": 3411.4374,
+    "p95": 3438.7452,
+    "p99": 3460.5914399999997
+  },
+  "metrics": {
+    "requests": {
+      "count": 4,
+      "rate": 0.8938579445200251
+    },
+    "native_http_failed": {
+      "fails": 4,
+      "rate": 0,
+      "passes": 0
+    },
+    "http_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 4
+    },
+    "http_429": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 4
+    },
+    "http_4xx_other": {
+      "fails": 4,
+      "rate": 0,
+      "passes": 0
+    },
+    "http_5xx": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 4
+    },
+    "timeouts": {
+      "fails": 4,
+      "rate": 0,
+      "passes": 0
+    },
+    "connection_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 4
+    },
+    "business_success": {
+      "passes": 2,
+      "fails": 0,
+      "rate": 1
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:login}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/auth/login}": {
+      "med": 3375.027,
+      "p(90)": 3447.8478,
+      "p(95)": 3456.9503999999997,
+      "p(99)": 3464.2324799999997,
+      "max": 3466.053,
+      "avg": 3375.027
+    }
+  },
+  "elapsed_ms": 4474.984
+}

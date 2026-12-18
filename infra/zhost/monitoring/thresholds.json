@@ -1,0 +1,21 @@
+{
+  "sample_interval_s": 5,
+  "max_sample_age_s": 10,
+  "max_clock_lead_s": 2,
+  "health_failure_samples": 2,
+  "host_cpu_warn_pct": 75,
+  "host_cpu_abort_pct": 90,
+  "cpu_sustained_s": 30,
+  "mem_available_warn_mib": 500,
+  "mem_available_abort_mib": 400,
+  "guard_pressure_mem_mib": 734,
+  "memory_psi_full_abort_pct": 10,
+  "slice_memory_warn_pct": 80,
+  "slice_memory_abort_pct": 90,
+  "disk_warn_mib": 4720,
+  "disk_abort_mib": 1536,
+  "restart_alert_delta": 1,
+  "interrupt_grace_s": 10,
+  "terminate_grace_s": 3,
+  "cooldown_s": 15
+}

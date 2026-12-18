@@ -1,0 +1,75 @@
+{
+  "run_id": "smoke-login",
+  "http_duration_ms": {
+    "avg": 191.63000000000002,
+    "p50": 191.63,
+    "p90": 336.3732,
+    "p95": 354.4661,
+    "p99": 368.94042
+  },
+  "metrics": {
+    "requests": {
+      "count": 2,
+      "rate": 2.2501743885151098
+    },
+    "native_http_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "http_errors": {
+      "passes": 0,
+      "fails": 2,
+      "rate": 0
+    },
+    "http_429": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "http_4xx_other": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "http_5xx": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "timeouts": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "connection_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 2
+    },
+    "business_success": {
+      "rate": 1,
+      "passes": 1,
+      "fails": 0
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:login}": {
+      "rate": 1,
+      "passes": 1,
+      "fails": 0
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/auth/login}": {
+      "p(90)": 372.559,
+      "p(95)": 372.559,
+      "p(99)": 372.559,
+      "max": 372.559,
+      "avg": 372.559,
+      "med": 372.559
+    }
+  },
+  "elapsed_ms": 888.82
+}

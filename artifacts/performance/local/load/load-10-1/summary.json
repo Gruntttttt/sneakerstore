@@ -1,0 +1,146 @@
+{
+  "run_id": "load-10-1",
+  "http_duration_ms": {
+    "avg": 6.844610156249995,
+    "p50": 3.7355,
+    "p90": 13.317600000000002,
+    "p95": 22.021399999999996,
+    "p99": 47.59737999999998
+  },
+  "metrics": {
+    "requests": {
+      "count": 1280,
+      "rate": 10.341772974167867
+    },
+    "native_http_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 1280
+    },
+    "http_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 1280
+    },
+    "http_429": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 1280
+    },
+    "http_4xx_other": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 1280
+    },
+    "http_5xx": {
+      "fails": 1280,
+      "rate": 0,
+      "passes": 0
+    },
+    "timeouts": {
+      "passes": 0,
+      "fails": 1280,
+      "rate": 0
+    },
+    "connection_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 1280
+    },
+    "business_success": {
+      "rate": 1,
+      "passes": 640,
+      "fails": 0
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:search}": {
+      "rate": 1,
+      "passes": 160,
+      "fails": 0
+    },
+    "shop_business_success{transaction:detail}": {
+      "rate": 1,
+      "passes": 160,
+      "fails": 0
+    },
+    "shop_business_success{transaction:homepage}": {
+      "rate": 1,
+      "passes": 160,
+      "fails": 0
+    },
+    "shop_business_success{transaction:listing}": {
+      "rate": 1,
+      "passes": 160,
+      "fails": 0
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/products}": {
+      "max": 20.388,
+      "avg": 3.4392250000000004,
+      "med": 2.4865000000000004,
+      "p(90)": 6.661900000000001,
+      "p(95)": 7.846549999999999,
+      "p(99)": 19.11279
+    },
+    "shop_route_latency{name:/api/products search}": {
+      "p(95)": 26.324499999999908,
+      "p(99)": 44.29279999999999,
+      "max": 54.626,
+      "avg": 6.016487499999997,
+      "med": 2.7865,
+      "p(90)": 14.414100000000001
+    },
+    "shop_route_latency{name:/products/:slug}": {
+      "p(90)": 29.8104,
+      "p(95)": 38.022699999999965,
+      "p(99)": 93.2726999999999,
+      "max": 139.463,
+      "avg": 11.8353,
+      "med": 7.2829999999999995
+    },
+    "shop_route_latency{name:/products}": {
+      "avg": 8.739962499999995,
+      "med": 6.7605,
+      "p(90)": 16.493800000000018,
+      "p(95)": 27.41169999999999,
+      "p(99)": 37.584990000000005,
+      "max": 103.38
+    },
+    "shop_route_latency{name:/api/storefront/products/:slug}": {
+      "p(99)": 17.062209999999997,
+      "max": 19.903,
+      "avg": 3.6128312500000015,
+      "med": 3.1130000000000004,
+      "p(90)": 5.520100000000001,
+      "p(95)": 8.16715
+    },
+    "shop_route_latency{name:/api/products/suggestions}": {
+      "avg": 3.58395625,
+      "med": 3.127,
+      "p(90)": 6.1372,
+      "p(95)": 7.058149999999997,
+      "p(99)": 11.7614,
+      "max": 22.551
+    },
+    "shop_route_latency{name:/api/storefront/home}": {
+      "p(95)": 12.78085,
+      "p(99)": 18.93960999999999,
+      "max": 23.104,
+      "avg": 3.8925062499999976,
+      "med": 2.667,
+      "p(90)": 7.638300000000001
+    },
+    "shop_route_latency{name:/}": {
+      "avg": 13.636612500000002,
+      "med": 10.139,
+      "p(90)": 24.616700000000016,
+      "p(95)": 39.02909999999998,
+      "p(99)": 93.82958999999998,
+      "max": 106.797
+    }
+  },
+  "elapsed_ms": 123769.88
+}

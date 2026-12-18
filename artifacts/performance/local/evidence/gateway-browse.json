@@ -1,0 +1,44 @@
+{
+  "baseline-25-1": {
+    "http_status": {
+      "200": 1800
+    },
+    "cache": {
+      "UPDATING": 1066,
+      "STALE": 72,
+      "HIT": 662
+    },
+    "nginx_limit_req": {
+      "PASSED": 1800
+    },
+    "status_429_origin": {}
+  },
+  "load-25-1": {
+    "http_status": {
+      "200": 1800
+    },
+    "cache": {
+      "UPDATING": 1386,
+      "STALE": 72,
+      "HIT": 342
+    },
+    "nginx_limit_req": {
+      "PASSED": 1800
+    },
+    "status_429_origin": {}
+  },
+  "load-50-1": {
+    "http_status": {
+      "200": 1488
+    },
+    "cache": {
+      "STALE": 30,
+      "HIT": 1407,
+      "UPDATING": 51
+    },
+    "nginx_limit_req": {
+      "PASSED": 1488
+    },
+    "status_429_origin": {}
+  }
+}

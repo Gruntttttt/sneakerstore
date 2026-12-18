@@ -1,0 +1,6 @@
+sneakerstore-perf-local-gateway-1 Up 59 minutes (healthy) 127.0.0.1:18188->8080/tcp
+sneakerstore-perf-local-backend-1 Up About an hour (healthy) 
+sneakerstore-perf-local-frontend-1 Up About an hour (healthy) 
+sneakerstore-perf-local-postgres-1 Up About an hour (healthy) 
+legal_qdrant Up About an hour (healthy)
+25|0|0

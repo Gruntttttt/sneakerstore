@@ -1,0 +1,173 @@
+{
+  "at": "2026-12-18T03:26:51.925087+00:00",
+  "requests": [
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 450.297,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 549.984,
+      "cache": "MISS",
+      "bytes": 37335
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 172.891,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 80.01,
+      "cache": "MISS",
+      "bytes": 36060
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 503.686,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 511.363,
+      "cache": "MISS",
+      "bytes": 36060
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 89.98,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 88.782,
+      "cache": "MISS",
+      "bytes": 36060
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 93.013,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 186.981,
+      "cache": "MISS",
+      "bytes": 37292
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 195.85,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 200.696,
+      "cache": "MISS",
+      "bytes": 36060
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 102.732,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 101.517,
+      "cache": "MISS",
+      "bytes": 37335
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 84.602,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 83.894,
+      "cache": "MISS",
+      "bytes": 37292
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 104.819,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 103.974,
+      "cache": "MISS",
+      "bytes": 36060
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 90.536,
+      "cache": "MISS",
+      "bytes": 33059
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 91.583,
+      "cache": "MISS",
+      "bytes": 37335
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 98.611,
+      "cache": "MISS",
+      "bytes": 33061
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 97.809,
+      "cache": "MISS",
+      "bytes": 36062
+    },
+    {
+      "route": "/products",
+      "status": 200,
+      "ms": 86.644,
+      "cache": "MISS",
+      "bytes": 33061
+    },
+    {
+      "route": "/products/perf-local-perf-v1",
+      "status": 200,
+      "ms": 86.038,
+      "cache": "MISS",
+      "bytes": 37337
+    }
+  ]
+}

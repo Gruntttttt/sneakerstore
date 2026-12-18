@@ -1,0 +1,36 @@
+{
+  "express-rate": {
+    "http_status": {
+      "200": 240,
+      "429": 120
+    },
+    "cache": {
+      "": 360
+    },
+    "nginx_limit_req": {
+      "PASSED": 360
+    },
+    "status_429_origin": {
+      "PASSED / upstream=429": 120
+    }
+  },
+  "nginx-rate": {
+    "http_status": {
+      "200": 440,
+      "429": 280
+    },
+    "cache": {
+      "MISS": 1,
+      "HIT": 438,
+      "": 280,
+      "STALE": 1
+    },
+    "nginx_limit_req": {
+      "PASSED": 440,
+      "REJECTED": 280
+    },
+    "status_429_origin": {
+      "REJECTED / upstream=": 280
+    }
+  }
+}

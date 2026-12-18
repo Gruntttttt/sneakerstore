@@ -1,0 +1,204 @@
+import copy
+import importlib.util
+import io
+import json
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+MON = ROOT / "infra/zhost/monitoring"
+sys.path.insert(0, str(MON))
+from alerts import Alerts
+from collect import disk_counters, interface_counters
+from nginx_stats import aggregate
+from prometheus_text import render
+from report_export import read_samples, sample_rows
+
+loader = importlib.util.spec_from_file_location("controller", ROOT / "loadtest/safety-controller.py")
+controller = importlib.util.module_from_spec(loader)
+loader.loader.exec_module(controller)
+THRESHOLDS = json.loads((MON / "thresholds.json").read_text())
+PROBES = controller.SHOP_PROBES
+
+
+def sample(ts=None):
+    return {
+        "timestamp": time.time() if ts is None else ts,
+        "host_cpu_pct": 21, "host_ram_used_mib": 900, "load": [0.1, 0.2, 0.3], "swap_used_mib": 100,
+        "cpu_psi": {"some": 2}, "memory_psi": {"full": 0}, "mem_available_mib": 800,
+        "disk_free_mib": {"root": 6000, "docker": 6000}, "oom_kill": 0, "guard_latched": False,
+        "slice": {"memory_pct": 50, "memory_bytes": 281, "cpu": {"usage_usec": 9000, "nr_throttled": 0, "nr_periods": 12}},
+        "health": {probe: True for probe in PROBES}, "disk_io": {}, "network": {},
+        "containers": {"backend": {"restart_count": 0, "health": "healthy", "id": "fixture-backend",
+                                   "memory_bytes": 123, "cpu": {"usage_usec": 500, "nr_throttled": 0, "nr_periods": 1}}},
+    }
+
+
+class ReportExportTests(unittest.TestCase):
+    def test_controller_samples_phases_and_counter_resets(self):
+        first, second, third = sample(100), sample(105), sample(110)
+        second["containers"]["backend"]["cpu"].update(usage_usec=500_500, nr_periods=11, nr_throttled=2)
+        third["containers"]["backend"]["id"] = "replacement"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "telemetry.ndjson"
+            records = [{"type": "start"}, *({"type": "sample", "sample": s} for s in (first, second, third))]
+            path.write_text("\n".join(json.dumps(record) for record in records))
+            rows = list(sample_rows(read_samples(path), {
+                "workload_started_at": "1970-01-01T00:01:43+00:00",
+                "workload_finished_at": "1970-01-01T00:01:48+00:00",
+            }))
+            backend = [row for row in rows if row["service"] == "backend"]
+            self.assertEqual([row["phase"] for row in backend], ["before", "workload", "cooldown"])
+            self.assertEqual([row["cpu_pct"] for row in backend], [None, 10.0, None])
+            self.assertEqual(backend[1]["throttled_period_pct"], 20.0)
+
+
+class AlertsTests(unittest.TestCase):
+    def test_resource_and_data_gates(self):
+        now = 1000
+        readings = [
+            ({"mem_available_mib": 399}, "host_memory"),
+            ({"disk_free_mib": {"root": 6000, "docker": 1535}}, "disk_free"),
+            ({"slice": {"memory_pct": 91}}, "slice_memory"),
+            ({"guard_latched": True}, "guard_latched"),
+            ({"mem_available_mib": 700, "memory_psi": {"full": 10}}, "memory_psi"),
+        ]
+        for fields, reason in readings:
+            with self.subTest(reason=reason):
+                _, stops = Alerts(THRESHOLDS, PROBES).evaluate({**sample(now), **fields}, now)
+                self.assertIn(reason, stops)
+        for stamp in (now - 10, now + 3, float("nan")):
+            with self.assertRaises(ValueError):
+                Alerts(THRESHOLDS, PROBES).evaluate(sample(stamp), now)
+
+    def test_warning_levels(self):
+        reading = sample(100)
+        reading.update(mem_available_mib=455, host_cpu_pct=80, disk_free_mib={"root": 4000, "docker": 6000})
+        reading["slice"]["memory_pct"] = 82
+        warns, stops = Alerts(THRESHOLDS, PROBES).evaluate(reading, 100)
+        self.assertEqual(set(warns), {"host_memory", "cpu_saturation", "slice_memory", "disk_free"})
+        self.assertFalse(stops)
+
+    def test_cpu_sustained_threshold(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        for now in range(100, 131, 5):
+            _, stops = alerts.evaluate({**sample(now), "host_cpu_pct": 91}, now)
+            self.assertEqual(stops, ["cpu_saturation"] if now == 130 else [])
+
+    def test_health_restart_and_oom(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        first = sample(100)
+        first["health"]["database"] = False
+        self.assertFalse(alerts.evaluate(first, 100)[1])
+        second = copy.deepcopy(first)
+        second.update(timestamp=105, oom_kill=1)
+        second["containers"]["backend"]["restart_count"] = 1
+        self.assertEqual(alerts.evaluate(second, 105)[1], ["health", "oom_kill", "container_restart:backend"])
+
+
+class BaselineApprovalTests(unittest.TestCase):
+    def test_smoke_must_match_release_dataset_and_recovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "smoke.json"
+            approval = {"origin": "https://fixture.example.invalid", "commit": "a" * 40,
+                        "measurement_scope": "internal", "telemetry_host": "fixture", "telemetry_port": 22,
+                        "release": "fixture-release", "dataset_id": "test-dataset", "smoke_manifest": str(path)}
+            smoke = {**approval, "task": "TASK-708", "run_id": "smoke-fixture",
+                     "state": "COMPLETE", "recovery_state": "VERIFIED"}
+            path.write_text(json.dumps(smoke))
+            self.assertEqual(controller.baseline_smoke_evidence(approval), "smoke-fixture")
+            for key, bad in {"dataset_id": "other-dataset", "recovery_state": "NOT_VERIFIED",
+                             "state": "ABORTED", "commit": "b" * 40, "measurement_scope": "cloudflare_e2e",
+                             "telemetry_host": "other-host", "telemetry_port": 2222}.items():
+                path.write_text(json.dumps({**smoke, key: bad}))
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    controller.baseline_smoke_evidence(approval)
+
+    def test_scope_rejects_public_shop_and_mismatched_telemetry(self):
+        approval = {"origin": "https://fixture.example.invalid", "measurement_scope": "internal",
+                    "telemetry_host": "fixture", "telemetry_port": 22}
+        controller.validate_scope(approval, "fixture", 22)
+        for key, bad in {"origin": "https://SneakerStore.duonghieuduc.id.vn.:443",
+                         "measurement_scope": "unknown", "telemetry_host": "different",
+                         "telemetry_port": 2222}.items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                controller.validate_scope({**approval, key: bad}, "fixture", 22)
+
+
+class CollectorTests(unittest.TestCase):
+    def test_counters_and_nginx_parser(self):
+        self.assertEqual(interface_counters("head\nhead\neth0: 10 0 0 0 0 0 0 0 20\n")["eth0"]["tx_bytes"], 20)
+        self.assertEqual(disk_counters("8 0 sda 0 0 3 0 0 0 5 0 0 11 0\n")["sda"]["write_bytes"], 2560)
+        parsed = aggregate([
+            '{"s":200,"rt":0.01,"urt":"0.003","uc":"MISS","ip":"sensitive-fixture"}',
+            '{"s":429,"rt":0.03,"urt":"-","uc":""}',
+            '{"s":503,"rt":0.02,"urt":"0.005, 0.009","uc":"STALE"}',
+            '{"s":200,"rt":0.01,"urt":"-","uc":"HIT"}',
+            'nginx stderr',
+        ])
+        self.assertEqual((parsed["http_429"], parsed["http_5xx"], parsed["cache_hit_ratio"]), (1, 1, 1 / 3))
+        self.assertEqual(parsed["upstream"]["count"], 3)
+        rendered = render(sample(), parsed)
+        self.assertIn('sneakerstore_probe_up{probe="database"} 1', rendered)
+        self.assertIn('sneakerstore_nginx_window_http_429 1', rendered)
+        self.assertNotIn("sensitive-fixture", rendered)
+
+    def test_telemetry_stream_and_subprocess_stop(self):
+        for data, expected in (({"guard_latched": True}, "guard_latched"),
+                               ({"timestamp": time.time() - 30}, "telemetry_unavailable"),
+                               (None, "telemetry_unavailable")):
+            with self.subTest(expected=expected):
+                payload = "" if data is None else json.dumps({**sample(), **data})
+                feeder = subprocess.Popen([sys.executable, "-c", "import sys; print(sys.argv[1]) if sys.argv[1] else None", payload],
+                                          stdout=subprocess.PIPE, start_new_session=True)
+                child = subprocess.Popen([sys.executable, "-c", "import time; print('ready', flush=True); time.sleep(30)"],
+                                         start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                self.assertEqual(child.stdout.readline(), b"ready\n")
+                telemetry = controller.Telemetry(feeder.stdout)
+                alerts = Alerts(THRESHOLDS, PROBES)
+                alerts.evaluate(sample(time.time() - 2), time.time())
+                try:
+                    result = controller.monitor(child, telemetry, alerts, io.StringIO(), THRESHOLDS, time.monotonic() + 5)
+                    self.assertEqual(result, expected)
+                    self.assertEqual(child.poll(), -signal.SIGINT)
+                finally:
+                    telemetry.close()
+                    child.stdout.close()
+                    feeder.stdout.close()
+                    feeder.wait(timeout=5)
+                    controller.stop(child, THRESHOLDS)
+
+
+    def test_target_health_aborts_even_when_origin_healthy(self):
+        class HealthyOrigin:
+            def read(self, _timeout):
+                time.sleep(0.01)
+                return sample()
+
+        def target_failed():
+            raise OSError("target fixture offline")
+
+        with subprocess.Popen([sys.executable, "-c", "import time; print('ready', flush=True); time.sleep(30)"],
+                              start_new_session=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as child:
+            child.stdout.readline()
+            alerts = Alerts(THRESHOLDS, PROBES)
+            alerts.evaluate(sample(time.time() - 1), time.time())
+            try:
+                output = io.StringIO()
+                result = controller.monitor(child, HealthyOrigin(), alerts, output, THRESHOLDS,
+                                            time.monotonic() + 3, readiness=target_failed)
+                self.assertEqual(result, "target_health")
+                self.assertEqual(output.getvalue().count("target_health_failure"), 2)
+                self.assertEqual(child.poll(), -signal.SIGINT)
+            finally:
+                controller.stop(child, THRESHOLDS)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

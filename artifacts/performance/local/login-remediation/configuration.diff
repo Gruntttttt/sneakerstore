@@ -1,0 +1,20 @@
+--- before
++++ cpu-trial
+@@ -31,7 +31,7 @@
+     build:
+       context: backend
+       dockerfile: ../infra/perf-local/backend.Dockerfile
+-    cpus: 0.30
++    cpus: 0.50
+     mem_limit: 224m
+     memswap_limit: 224m
+     environment:
+@@ -65,7 +65,7 @@
+       args:
+         NODE_IMAGE: node:24-bookworm-slim
+         NEXT_PUBLIC_APP_URL: http://127.0.0.1:18188
+-    cpus: 0.38
++    cpus: 0.18
+     mem_limit: 160m
+     memswap_limit: 160m
+     environment:

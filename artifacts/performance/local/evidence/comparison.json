@@ -1,0 +1,165 @@
+{
+  "comparison_type": "same-configuration control repeat",
+  "baseline": {
+    "run_ids": [
+      "baseline-05-1",
+      "baseline-05-2",
+      "baseline-05-3"
+    ],
+    "avg_ms": {
+      "median": 8.071264999999993,
+      "min": 7.5996224999999935,
+      "max": 8.330649999999999,
+      "standard_deviation": 0.3706140022061385
+    },
+    "p50_ms": {
+      "median": 2.7729999999999997,
+      "min": 2.7125000000000004,
+      "max": 2.807,
+      "standard_deviation": 0.04786526228209044
+    },
+    "p90_ms": {
+      "median": 18.343200000000007,
+      "min": 15.686300000000005,
+      "max": 20.674200000000003,
+      "standard_deviation": 2.4957238435638924
+    },
+    "p95_ms": {
+      "median": 33.62039999999994,
+      "min": 31.55004999999992,
+      "max": 36.24589999999999,
+      "standard_deviation": 2.3533878627417475
+    },
+    "p99_ms": {
+      "median": 85.51899999999995,
+      "min": 77.93438999999996,
+      "max": 97.80552999999999,
+      "standard_deviation": 10.027855646419809
+    },
+    "req_s": {
+      "median": 6.572814975291309,
+      "min": 6.560752933001001,
+      "max": 6.574460731502113,
+      "standard_deviation": 0.007484485258026429
+    },
+    "error_rate": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "standard_deviation": 0.0
+    },
+    "business": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "standard_deviation": 0.0
+    },
+    "cpu_peak_one_core_pct": {
+      "median": 13.51,
+      "min": 12.010000000000002,
+      "max": 14.44,
+      "standard_deviation": 1.2260913505934203
+    },
+    "mem_peak_mib": {
+      "median": 182.0,
+      "min": 176.051,
+      "max": 187.659,
+      "standard_deviation": 5.804603718888427
+    },
+    "first_healthy_probe_seconds": {
+      "median": 2.662,
+      "min": 2.624,
+      "max": 2.664,
+      "standard_deviation": 0.02253885533916925
+    },
+    "disk_io_delta_bytes": [
+      0.0,
+      1410000.0
+    ],
+    "network_io_delta_bytes": [
+      1874800.0,
+      8493000.0
+    ]
+  },
+  "control_repeat": {
+    "run_ids": [
+      "control-05-1",
+      "control-05-2",
+      "control-05-3"
+    ],
+    "avg_ms": {
+      "median": 6.117857499999993,
+      "min": 6.088424999999996,
+      "max": 6.25950499999999,
+      "standard_deviation": 0.09146825743802851
+    },
+    "p50_ms": {
+      "median": 2.7175000000000002,
+      "min": 2.614,
+      "max": 2.737,
+      "standard_deviation": 0.06610786640030081
+    },
+    "p90_ms": {
+      "median": 13.937700000000001,
+      "min": 13.291400000000001,
+      "max": 15.096300000000006,
+      "standard_deviation": 0.9144872570644922
+    },
+    "p95_ms": {
+      "median": 27.438749999999988,
+      "min": 26.836949999999998,
+      "max": 29.952249999999996,
+      "standard_deviation": 1.6525202762245719
+    },
+    "p99_ms": {
+      "median": 42.946259999999974,
+      "min": 40.98305999999998,
+      "max": 44.303289999999926,
+      "standard_deviation": 1.6693118299566583
+    },
+    "req_s": {
+      "median": 6.592769087125471,
+      "min": 6.591996920219039,
+      "max": 6.5963251048300355,
+      "standard_deviation": 0.002308487443956745
+    },
+    "error_rate": {
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "standard_deviation": 0.0
+    },
+    "business": {
+      "median": 1,
+      "min": 1,
+      "max": 1,
+      "standard_deviation": 0.0
+    },
+    "cpu_peak_one_core_pct": {
+      "median": 11.11,
+      "min": 8.18,
+      "max": 17.38,
+      "standard_deviation": 4.6999609927459325
+    },
+    "mem_peak_mib": {
+      "median": 195.16899999999998,
+      "min": 194.983,
+      "max": 196.306,
+      "standard_deviation": 0.7162045797117
+    },
+    "first_healthy_probe_seconds": {
+      "median": 2.651,
+      "min": 2.045,
+      "max": 2.681,
+      "standard_deviation": 0.3588481573033363
+    },
+    "disk_io_delta_bytes": [
+      0.0,
+      1400000.0
+    ],
+    "network_io_delta_bytes": [
+      1862000.0,
+      8523000.0
+    ]
+  }
+}
