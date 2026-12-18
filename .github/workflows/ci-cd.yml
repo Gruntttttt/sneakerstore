@@ -8,6 +8,13 @@ on:
 jobs:
   demo:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      COMPOSE_PROJECT_NAME: sneakerstore-ci
+      COMPOSE_FILE: docker-compose.yml:compose.ci.generated.yml
+      POSTGRES_USER: postgres
+      POSTGRES_DB: sneakerstore_ci
 
     steps:
       - name: Hello CI/CD
@@ -18,3 +25,85 @@ jobs:
 
       - name: Check files after checkout
         run: ls -la
+
+      - name: Check Docker environment
+        run: |
+          docker --version
+          docker compose version
+          docker info
+
+      - name: Prepare CI environment
+        id: prepare
+        shell: bash
+        run: |
+          # Generate temporary secrets and hide their values in Actions logs.
+          for key in POSTGRES_PASSWORD AUTH_SECRET SEED_ADMIN_PASSWORD SEED_CUSTOMER_PASSWORD; do
+            value="Ci-$(openssl rand -hex 24)7a"
+            echo "::add-mask::$value"
+            export "$key=$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+
+          # Reuse the existing Compose file with overrides for this CI run.
+          cat > compose.ci.generated.yml <<'YAML'
+          services:
+            postgres:
+              # The mounted VPS config points to an HBA file absent in local/CI.
+              command:
+                - postgres
+                - -c
+                - config_file=/etc/postgresql/postgresql.conf
+                - -c
+                - hba_file=/var/lib/postgresql/data/pg_hba.conf
+            backend:
+              build:
+                # Includes Prisma CLI and seed; production runner excludes them.
+                target: ci
+              command: ["node", "dist/index.js"]
+              healthcheck:
+                test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:4000/api/health"]
+                interval: 5s
+                timeout: 5s
+                start_period: 30s
+                retries: 10
+          YAML
+
+          docker compose config --quiet
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait --wait-timeout 90 postgres
+
+      - name: Apply database migrations
+        run: docker compose run --rm -e NODE_ENV=development backend npm run db:deploy
+
+      - name: Seed demo data
+        run: >-
+          docker compose run --rm
+          -e NODE_ENV=development
+          -e SEED_ADMIN_PASSWORD
+          -e SEED_CUSTOMER_PASSWORD
+          backend npm run db:seed -- --if-empty
+
+      - name: Start backend and frontend
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Check running application
+        run: |
+          docker compose ps
+          curl --fail --silent --show-error --max-time 15 http://localhost:4000/api/health
+          curl --fail --silent --show-error --max-time 15 http://localhost:3000/frontend-health
+          curl --fail --silent --show-error --max-time 15 http://localhost:3000/api/health
+          curl --fail --silent --show-error --max-time 15 http://localhost:3000/products --output /dev/null
+
+      - name: Show container logs on failure
+        if: failure() && steps.prepare.outcome == 'success'
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=100
+
+      - name: Clean up CI environment
+        if: always() && steps.prepare.outcome == 'success'
+        run: docker compose down --volumes --remove-orphans
