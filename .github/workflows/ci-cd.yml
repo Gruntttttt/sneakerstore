@@ -12,3 +12,9 @@ jobs:
     steps:
       - name: Hello CI/CD
         run: echo "Hello CI/CD!"
+        
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Check files after checkout
+        run: ls -la
