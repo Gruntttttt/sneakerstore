@@ -16,7 +16,7 @@
 - [`frontend/`](frontend/) — **Next.js 16 (`output: "standalone"`) + React 19 + Tailwind CSS v4 + Zustand + Recharts** (port `3000`): Giao diện khách hàng & Admin Dashboard, **không cài Prisma / không kết nối trực tiếp DB**, hỗ trợ hiển thị fallback thân thiện khi Backend tạm ngưng và `/frontend-health`.
 - [`infra/`](infra/) — Cấu hình **Nginx Reverse Proxy** (có công tắc bật/tắt Rate Limit & Gzip/Cache), tối ưu **PostgreSQL** cho VPS 2 GB RAM, **Fail2ban**, **Logrotate** và các script vận hành VPS (`setup-vps.sh`, `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `toggle-demo.sh`, `monitor.sh`).
 - [`loadtest/`](loadtest/) — 4 kịch bản kiểm thử tải & Rate Limit bằng **k6**.
-- [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) — Pipeline CI/CD trên GitHub Actions (build & test trên Runner, push Docker image lên GHCR, SSH deploy + Health Check + Auto Rollback).
+- [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) — GitHub Actions chạy Docker CI và diễn tập rollback. Trên `main`, workflow phát hành ba image lên GHCR sau khi kiểm tra đạt. Để bật SSH deploy, xem [hướng dẫn quyền GHCR, GitHub Secrets và VPS](docs/CI_CD_GITHUB_ACTIONS.md).
 
 ## 2. Chạy trên máy sau khi clone
 
