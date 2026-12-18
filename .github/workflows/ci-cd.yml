@@ -2,108 +2,223 @@ name: SneakerStore CI/CD
 
 on:
   push:
-    branches:
-      - feature/cicd
+    branches: [main, feature/cicd]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fail_test:
+        description: Run a deliberately failing Vitest case in an isolated container (CI only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  demo:
+  ci:
+    name: CI / Docker, lint, tests and smoke checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 25
     env:
       COMPOSE_PROJECT_NAME: sneakerstore-ci
-      COMPOSE_FILE: docker-compose.yml:compose.ci.generated.yml
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
       POSTGRES_USER: postgres
       POSTGRES_DB: sneakerstore_ci
 
     steps:
-      - name: Hello CI/CD
-        run: echo "Hello CI/CD!"
-        
-      - name: Checkout source code
-        uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
-      - name: Check files after checkout
-        run: ls -la
-
-      - name: Check Docker environment
-        run: |
-          docker --version
-          docker compose version
-          docker info
-
-      - name: Prepare CI environment
+      - name: Prepare isolated test environment
         id: prepare
-        shell: bash
         run: |
-          # Generate temporary secrets and hide their values in Actions logs.
+          docker compose version
           for key in POSTGRES_PASSWORD AUTH_SECRET SEED_ADMIN_PASSWORD SEED_CUSTOMER_PASSWORD; do
             value="Ci-$(openssl rand -hex 24)7a"
             echo "::add-mask::$value"
             export "$key=$value"
             echo "$key=$value" >> "$GITHUB_ENV"
           done
-
-          # Reuse the existing Compose file with overrides for this CI run.
-          cat > compose.ci.generated.yml <<'YAML'
-          services:
-            postgres:
-              # The mounted VPS config points to an HBA file absent in local/CI.
-              command:
-                - postgres
-                - -c
-                - config_file=/etc/postgresql/postgresql.conf
-                - -c
-                - hba_file=/var/lib/postgresql/data/pg_hba.conf
-            backend:
-              build:
-                # Includes Prisma CLI and seed; production runner excludes them.
-                target: ci
-              command: ["node", "dist/index.js"]
-              healthcheck:
-                test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:4000/api/health"]
-                interval: 5s
-                timeout: 5s
-                start_period: 30s
-                retries: 10
-          YAML
-
           docker compose config --quiet
 
-      - name: Build Docker images
+      - name: Install dependencies with npm ci and build both applications
         run: docker compose build
 
-      - name: Start PostgreSQL
-        run: docker compose up -d --wait --wait-timeout 90 postgres
-
-      - name: Apply database migrations
-        run: docker compose run --rm -e NODE_ENV=development backend npm run db:deploy
-
-      - name: Seed demo data
-        run: >-
-          docker compose run --rm
-          -e NODE_ENV=development
-          -e SEED_ADMIN_PASSWORD
-          -e SEED_CUSTOMER_PASSWORD
-          backend npm run db:seed -- --if-empty
-
-      - name: Start backend and frontend
-        run: docker compose up -d --wait --wait-timeout 120
-
-      - name: Check running application
+      - name: Demonstrate that a failed test stops the pipeline
+        if: inputs.fail_test
         run: |
+          docker compose run --rm --no-deps -T backend sh -e <<'SH'
+          echo 'import { it, expect } from "vitest"; it("CI failure drill", () => expect(1).toBe(2))' > src/__tests__/drill.test.ts
+          npm test -- src/__tests__/drill.test.ts
+          SH
+          echo "::error::The failure drill unexpectedly passed."
+          exit 1
+
+      - name: Lint and typecheck backend
+        run: docker compose run --rm --no-deps backend sh -ec 'npm run lint && npm run typecheck'
+
+      - name: Lint and typecheck frontend using the build stage
+        run: |
+          docker build --target builder -t frontend-checks ./frontend
+          docker run --rm frontend-checks sh -ec 'npm run lint && npm run typecheck'
+
+      - name: Start PostgreSQL and prepare the test database
+        run: |
+          docker compose up -d --wait --wait-timeout 90 postgres
+          docker compose run --rm --no-deps backend npm run db:deploy
+          docker compose run --rm --no-deps -e NODE_ENV=test \
+            -e SEED_ADMIN_PASSWORD -e SEED_CUSTOMER_PASSWORD backend npm run db:seed -- --if-empty
+
+      - name: Run unit and integration tests with database writes enabled
+        run: docker compose run --rm --no-deps -e NODE_ENV=test -e ALLOW_STORE_TEST_WRITES=true backend npm test
+
+      - name: Start the application and check website, API and database
+        run: |
+          docker compose up -d --wait --wait-timeout 120
           docker compose ps
-          curl --fail --silent --show-error --max-time 15 http://localhost:4000/api/health
-          curl --fail --silent --show-error --max-time 15 http://localhost:3000/frontend-health
-          curl --fail --silent --show-error --max-time 15 http://localhost:3000/api/health
-          curl --fail --silent --show-error --max-time 15 http://localhost:3000/products --output /dev/null
+          curl -fsS --max-time 15 http://localhost:4000/api/health | jq -e '.database == "up"'
+          curl -fsS --max-time 15 http://localhost:3000/frontend-health | jq -e '.status == "ok"'
+          curl -fsS --max-time 15 'http://localhost:3000/api/products?limit=1' | jq -e '.products | length == 1'
+          curl -fsS --max-time 15 http://localhost:3000/products -o "$RUNNER_TEMP/products.html"
+          grep -q '<main' "$RUNNER_TEMP/products.html"
 
-      - name: Show container logs on failure
+      - name: Show service logs on failure
         if: failure() && steps.prepare.outcome == 'success'
-        run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=100
+        run: docker compose logs --no-color --tail=100
 
-      - name: Clean up CI environment
+      - name: Remove disposable containers and volumes
         if: always() && steps.prepare.outcome == 'success'
         run: docker compose down --volumes --remove-orphans
+
+  drill:
+    name: Test deployment and automatic rollback in isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: bash .github/test-deploy.sh
+
+  publish:
+    name: Publish production images to GHCR
+    needs: [ci, drill]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.fail_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build Linux images for the VPS
+        env:
+          APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://sneakerstore.duonghieuduc.id.vn' }}
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE_REPO=$repo" >> "$GITHUB_ENV"
+          build() {
+            docker build --platform linux/amd64 --target "$2" --tag "$repo-$1:$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --build-arg "APP_VERSION=$GITHUB_SHA" "${@:3}"
+          }
+          build backend runner ./backend
+          build backend-migrate migrate ./backend
+          build frontend runner --build-arg "NEXT_PUBLIC_APP_URL=$APP_URL" ./frontend
+
+      - name: Push versioned images and record immutable digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          publish() {
+            local image="$IMAGE_REPO-$1" ref
+            docker push "$image:$GITHUB_SHA"
+            ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$GITHUB_SHA" |
+              grep -F "$image@sha256:")
+            [[ "${ref%@*}" == "$image" && "${ref#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "$2=$ref" >> release.env
+          }
+          publish backend BACKEND_IMAGE
+          publish frontend FRONTEND_IMAGE
+          publish backend-migrate MIGRATE_IMAGE
+          echo "APP_VERSION=$GITHUB_SHA" >> release.env
+          cat release.env >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ vars.DEPLOY_ENABLED == 'true' }}" != true ]]; then
+            echo "SSH deployment is disabled. Images published only." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-manifest
+          path: release.env
+          if-no-files-found: error
+          overwrite: true
+
+  deploy:
+    name: Deploy via SSH and verify on VPS
+    needs: publish
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    concurrency:
+      group: sneakerstore-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-manifest
+
+      - name: Connect to the private VPS network
+        if: vars.USE_TAILSCALE == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:sneakerstore-ci
+
+      - name: Deploy the current main commit and wait for verification or rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          : "${VPS_HOST:?Missing VPS_HOST}" "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          grep -Fxq "APP_VERSION=$GITHUB_SHA" release.env
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::main has moved. Refusing to deploy an older commit."
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/ci_key"
+          hosts="$RUNNER_TEMP/ci_hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$hosts"
+          # The forced command runs infra/zhost/deploy.sh --manifest-stdin.
+          # Only digests and a short-lived read token travel over stdin.
+          { cat release.env; printf 'GHCR_TOKEN=%s\n' "$GH_TOKEN"; } |
+            ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+              -i "$key" -p 8686 "ssdeploy@$VPS_HOST" 'sudo /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
+
+      - name: Record deployment result
+        if: always()
+        run: echo "Production commit $GITHUB_SHA — ${{ job.status }} · See SSH log for verification and rollback." >> "$GITHUB_STEP_SUMMARY"

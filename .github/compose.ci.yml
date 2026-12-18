@@ -1,0 +1,21 @@
+# Overlay for docker-compose.yml on a disposable runner.
+services:
+  postgres:
+    # Use the image's own pg_hba.conf. The VPS config requires extra secret files.
+    command: ["postgres"]
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "sneakerstore_ci"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build:
+      target: ci
+    command: ["node", "dist/index.js"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:4000/api/health"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
