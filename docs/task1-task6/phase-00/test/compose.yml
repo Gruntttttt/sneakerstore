@@ -1,0 +1,55 @@
+name: sneakerstore-t16-test
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_DB: sneakerstore_t16
+      POSTGRES_USER: t16_fixture
+      POSTGRES_PASSWORD: ${T16_DB_PASSWORD:?Set a dedicated local test password}
+    ports:
+      - "127.0.0.1:15436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-U", "t16_fixture", "-d", "sneakerstore_t16"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [test]
+
+  gateway:
+    image: postgres:17-alpine
+    pull_policy: never
+    user: "65534:65534"
+    entrypoint: ["sh", "-c", "exec sleep infinity"]
+    network_mode: none
+    read_only: true
+    volumes:
+      - uploads:/srv/uploads:ro
+
+  restore:
+    profiles: [restore]
+    image: postgres:17-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_DB: sneakerstore_t16_verify
+      POSTGRES_USER: t16_fixture
+      POSTGRES_PASSWORD: ${T16_DB_PASSWORD:?Set a dedicated local test password}
+    network_mode: none
+    tmpfs:
+      - /var/lib/postgresql/data:size=268435456
+    healthcheck:
+      test: ["CMD-SHELL", 'test "$$(cat /proc/1/comm)" = postgres && pg_isready -q -U t16_fixture -d sneakerstore_t16_verify']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  uploads:
+
+networks:
+  test:
+    driver: bridge
