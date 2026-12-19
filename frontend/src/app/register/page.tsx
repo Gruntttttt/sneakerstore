@@ -61,34 +61,34 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Họ và tên *</label>
-            <Input placeholder="Nguyễn Văn A" className="mt-1.5" {...register("name")} />
+            <label htmlFor="register-name" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Họ và tên *</label>
+            <Input id="register-name" placeholder="Nguyễn Văn A" className="mt-1.5" {...register("name")} />
             {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>}
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Email *</label>
-            <Input type="email" placeholder="ban@example.com" className="mt-1.5" {...register("email")} />
+            <label htmlFor="register-email" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Email *</label>
+            <Input id="register-email" type="email" placeholder="ban@example.com" className="mt-1.5" {...register("email")} />
             {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+            <label htmlFor="register-phone" className="text-xs font-bold uppercase tracking-wider text-zinc-600">
               Số điện thoại (không bắt buộc)
             </label>
-            <Input placeholder="0901234567" className="mt-1.5" {...register("phone")} />
+            <Input id="register-phone" placeholder="0901234567" className="mt-1.5" {...register("phone")} />
             {errors.phone && <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p>}
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Mật khẩu *</label>
-            <Input type="password" placeholder="Tối thiểu 8 ký tự, gồm chữ hoa, thường, số" className="mt-1.5" {...register("password")} />
+            <label htmlFor="register-password" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Mật khẩu *</label>
+            <Input id="register-password" type="password" placeholder="Tối thiểu 8 ký tự, gồm chữ hoa, thường, số" className="mt-1.5" {...register("password")} />
             {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Xác nhận mật khẩu *</label>
-            <Input type="password" placeholder="Nhập lại mật khẩu" className="mt-1.5" {...register("confirmPassword")} />
+            <label htmlFor="register-confirm" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Xác nhận mật khẩu *</label>
+            <Input id="register-confirm" type="password" placeholder="Nhập lại mật khẩu" className="mt-1.5" {...register("confirmPassword")} />
             {errors.confirmPassword && (
               <p className="mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
             )}

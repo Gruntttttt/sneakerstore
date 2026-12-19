@@ -3,6 +3,7 @@ import { OrderStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { getCurrentUser } from "../lib/auth.js";
 import { reviewSchema } from "../lib/validators.js";
+import { lockProductForReview, updateReviewRating } from "../lib/review-rating.js";
 
 const router = Router();
 
@@ -41,42 +42,33 @@ router.post("/", async (req, res) => {
       return;
     }
 
-    const review = await prisma.review.upsert({
-      where: {
-        productId_userId: { productId, userId: user.id },
-      },
-      update: {
-        rating,
-        title: title || null,
-        comment,
-        status: ReviewStatus.PUBLISHED,
-      },
-      create: {
-        productId,
-        userId: user.id,
-        orderId: deliveredOrder.id,
-        rating,
-        title: title || null,
-        comment,
-        status: ReviewStatus.PUBLISHED,
-      },
-      include: {
-        user: { select: { name: true } },
-      },
-    });
-
-    const agg = await prisma.review.aggregate({
-      where: { productId, status: ReviewStatus.PUBLISHED },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    await prisma.product.update({
-      where: { id: productId },
-      data: {
-        ratingAvg: Number((agg._avg.rating ?? 0).toFixed(2)),
-        ratingCount: agg._count.rating,
-      },
+    const review = await prisma.$transaction(async (tx) => {
+      await lockProductForReview(tx, productId);
+      const saved = await tx.review.upsert({
+        where: {
+          productId_userId: { productId, userId: user.id },
+        },
+        update: {
+          rating,
+          title: title || null,
+          comment,
+          status: ReviewStatus.PUBLISHED,
+        },
+        create: {
+          productId,
+          userId: user.id,
+          orderId: deliveredOrder.id,
+          rating,
+          title: title || null,
+          comment,
+          status: ReviewStatus.PUBLISHED,
+        },
+        include: {
+          user: { select: { name: true } },
+        },
+      });
+      await updateReviewRating(tx, productId);
+      return saved;
     });
 
     res.status(201).json({ review });

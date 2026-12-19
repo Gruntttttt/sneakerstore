@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { hashPassword, verifyPassword } from "../lib/auth.js";
 import {
@@ -99,6 +100,22 @@ router.post("/change-password", async (req: AuthenticatedRequest, res) => {
   }
 });
 
+// All address mutations for an account acquire the same existing row first.
+async function lockAddressBook(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${userId} FOR UPDATE`;
+}
+
+async function ensureDefaultAddress(tx: Prisma.TransactionClient, userId: string) {
+  const current = await tx.address.findFirst({
+    where: { userId },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, isDefault: true },
+  });
+  if (current && !current.isDefault) {
+    await tx.address.update({ where: { id: current.id }, data: { isDefault: true } });
+  }
+}
+
 router.get("/addresses", async (req: AuthenticatedRequest, res) => {
   try {
     const user = req.user!;
@@ -124,10 +141,10 @@ router.post("/addresses", async (req: AuthenticatedRequest, res) => {
       return;
     }
 
-    const existingCount = await prisma.address.count({ where: { userId: user.id } });
-    const shouldBeDefault = parsed.data.isDefault || existingCount === 0;
-
     const address = await prisma.$transaction(async (tx) => {
+      await lockAddressBook(tx, user.id);
+      const existingCount = await tx.address.count({ where: { userId: user.id } });
+      const shouldBeDefault = parsed.data.isDefault || existingCount === 0;
       if (shouldBeDefault) {
         await tx.address.updateMany({
           where: { userId: user.id, isDefault: true },
@@ -159,31 +176,8 @@ router.patch("/addresses/:id", async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     const { id } = req.params;
 
-    const existing = await prisma.address.findFirst({
-      where: { id, userId: user.id },
-    });
-    if (!existing) {
-      res.status(404).json({ error: "Không tìm thấy địa chỉ" });
-      return;
-    }
-
-    const body = req.body as Record<string, unknown>;
-    if (Object.keys(body).length === 1 && body.isDefault === true) {
-      const updated = await prisma.$transaction(async (tx) => {
-        await tx.address.updateMany({
-          where: { userId: user.id },
-          data: { isDefault: false },
-        });
-        return tx.address.update({
-          where: { id },
-          data: { isDefault: true },
-        });
-      });
-      res.json({ address: updated });
-      return;
-    }
-
-    const parsed = addressSchema.safeParse(body);
+    const defaultOnly = req.body && Object.keys(req.body).length === 1 && req.body.isDefault === true;
+    const parsed = defaultOnly ? { success: true as const, data: { isDefault: true } } : addressSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
         error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ",
@@ -192,24 +186,29 @@ router.patch("/addresses/:id", async (req: AuthenticatedRequest, res) => {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      await lockAddressBook(tx, user.id);
+      const existing = await tx.address.findFirst({ where: { id, userId: user.id } });
+      if (!existing) return null;
       if (parsed.data.isDefault) {
         await tx.address.updateMany({
           where: { userId: user.id },
           data: { isDefault: false },
         });
       }
-      return tx.address.update({
+      await tx.address.update({
         where: { id },
         data: {
-          receiverName: parsed.data.receiverName,
-          phone: parsed.data.phone,
-          street: parsed.data.street,
-          ward: parsed.data.ward,
-          province: parsed.data.province,
+          ...parsed.data,
           isDefault: parsed.data.isDefault ?? existing.isDefault,
         },
       });
+      await ensureDefaultAddress(tx, user.id);
+      return tx.address.findUniqueOrThrow({ where: { id } });
     });
+    if (!updated) {
+      res.status(404).json({ error: "Không tìm thấy địa chỉ" });
+      return;
+    }
 
     res.json({ address: updated });
   } catch (error) {
@@ -223,27 +222,16 @@ router.delete("/addresses/:id", async (req: AuthenticatedRequest, res) => {
     const user = req.user!;
     const { id } = req.params;
 
-    const existing = await prisma.address.findFirst({
-      where: { id, userId: user.id },
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockAddressBook(tx, user.id);
+      const result = await tx.address.deleteMany({ where: { id, userId: user.id } });
+      if (!result.count) return false;
+      await ensureDefaultAddress(tx, user.id);
+      return true;
     });
-    if (!existing) {
+    if (!deleted) {
       res.status(404).json({ error: "Không tìm thấy địa chỉ" });
       return;
-    }
-
-    await prisma.address.delete({ where: { id } });
-
-    if (existing.isDefault) {
-      const nextDefault = await prisma.address.findFirst({
-        where: { userId: user.id },
-        orderBy: { createdAt: "desc" },
-      });
-      if (nextDefault) {
-        await prisma.address.update({
-          where: { id: nextDefault.id },
-          data: { isDefault: true },
-        });
-      }
     }
 
     res.json({ success: true });

@@ -57,6 +57,8 @@ export interface ProductCardDTO {
   slug: string;
   basePrice: number;
   salePrice: number | null;
+  catalogPrice: number;
+  catalogPriceVaries: boolean;
   isFeatured: boolean;
   isBestSeller: boolean;
   ratingAvg: number;

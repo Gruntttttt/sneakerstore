@@ -1,4 +1,6 @@
-import type { ImgHTMLAttributes } from "react";
+"use client";
+
+import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
 import variants from "@/lib/image-variants.json";
 
 type Manifest = Record<string, { w: number; h: number; widths: number[]; hash: string }>;
@@ -33,18 +35,43 @@ export function ResponsiveImage({
   decoding = "async",
   width,
   height,
+  onError,
+  className,
   ...rest
 }: Props) {
-  const srcSet = webpSrcSet(src);
+  const [failure, setFailure] = useState<{ src: string; final: boolean }>();
+  const imgRef = useRef<HTMLImageElement>(null);
+  const failed = failure?.src === src;
+  const srcSet = failed ? null : webpSrcSet(src);
   const m = manifest[src];
+  useEffect(() => {
+    const img = imgRef.current;
+    // An eager image can fail in the server-rendered HTML before React attaches onError.
+    if (img?.complete && img.naturalWidth === 0) {
+      queueMicrotask(() => {
+        if (imgRef.current === img) setFailure({ src, final: !srcSet });
+      });
+    }
+  }, [src, srcSet]);
+  if ((failed && failure.final) || !/^(?:\/(?!\/)|https?:\/\/)/i.test(src)) {
+    return (
+      <span role={alt ? "img" : undefined} aria-label={alt ? `${alt} · ảnh chưa có` : undefined}
+        className={`${className ?? ""} grid place-items-center bg-zinc-100 text-center text-xs text-zinc-500`}>
+        Ảnh chưa có
+      </span>
+    );
+  }
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       {...rest}
+      ref={imgRef}
+      className={className}
       src={src}
       alt={alt}
       loading={loading}
       decoding={decoding}
+      onError={(event) => { setFailure({ src, final: !srcSet }); onError?.(event); }}
       // Intrinsic size: lets the browser reserve the box before the bytes arrive (CLS).
       width={width ?? m?.w}
       height={height ?? m?.h}

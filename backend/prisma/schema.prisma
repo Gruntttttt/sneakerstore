@@ -315,6 +315,7 @@ model Order {
   id              String        @id @default(cuid())
   orderCode       String        @unique
   idempotencyKey  String?       @unique
+  checkoutFingerprint String?
   userId          String?
   receiverName    String
   receiverPhone   String

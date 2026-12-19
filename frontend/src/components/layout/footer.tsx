@@ -13,7 +13,7 @@ export function Footer() {
             </div>
             <div>
               <p className="text-sm font-bold text-white">Giao hàng toàn quốc</p>
-              <p className="text-xs text-zinc-400">Miễn phí ship đơn từ 1.500.000₫</p>
+              <p className="text-xs text-zinc-400">Xem phí vận chuyển trong giỏ hàng</p>
             </div>
           </div>
           <div className="flex items-center gap-3.5">

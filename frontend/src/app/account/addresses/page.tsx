@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { MapPin, Trash2, CheckCircle2, Plus } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
+import { useClientList } from "@/lib/use-client-list";
+import { requestJson, requestMessage } from "@/lib/client-request";
 
 interface AddressItem {
   id: string;
@@ -16,9 +18,9 @@ interface AddressItem {
 }
 
 export default function AccountAddressesPage() {
-  const [addresses, setAddresses] = useState<AddressItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: addresses, loading, error, reload } = useClientList<AddressItem>("/api/account/addresses", "addresses");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [receiverName, setReceiverName] = useState("");
   const [phone, setPhone] = useState("");
@@ -28,81 +30,64 @@ export default function AccountAddressesPage() {
   const [isDefault, setIsDefault] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const loadAddresses = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/account/addresses", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setAddresses(data.addresses ?? []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/account/addresses", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) setAddresses(data.addresses ?? []);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  function openForm(address?: AddressItem) {
+    setEditingId(address?.id ?? null);
+    setReceiverName(address?.receiverName ?? "");
+    setPhone(address?.phone ?? "");
+    setStreet(address?.street ?? "");
+    setWard(address?.ward ?? "");
+    setProvince(address?.province ?? "");
+    setIsDefault(address?.isDefault ?? false);
+    setShowForm(true);
+  }
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || busy) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/account/addresses", {
-        method: "POST",
+      await requestJson(editingId ? `/api/account/addresses/${editingId}` : "/api/account/addresses", {
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ receiverName, phone, street, ward, province, isDefault }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Không thể thêm địa chỉ");
-        return;
-      }
-      toast.success("Đã thêm địa chỉ giao hàng mới");
+      toast.success(editingId ? "Đã cập nhật địa chỉ" : "Đã thêm địa chỉ giao hàng mới");
       setShowForm(false);
-      setReceiverName("");
-      setPhone("");
-      setStreet("");
-      setWard("");
-      setProvince("");
-      setIsDefault(false);
-      await loadAddresses();
+      reload();
+    } catch (error) {
+      toast.error(requestMessage(error));
     } finally {
       setSaving(false);
     }
   };
 
   const handleSetDefault = async (id: string) => {
-    const res = await fetch(`/api/account/addresses/${id}`, {
+    await changeAddress(id, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ isDefault: true }),
-    });
-    if (res.ok) {
-      toast.success("Đã đặt làm địa chỉ mặc định");
-      await loadAddresses();
-    }
+    }, "Đã đặt làm địa chỉ mặc định");
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/account/addresses/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      toast.success("Đã xóa địa chỉ");
-      await loadAddresses();
-    }
+    await changeAddress(id, { method: "DELETE" }, "Đã xóa địa chỉ");
   };
+
+  async function changeAddress(id: string, options: RequestInit, message: string) {
+    if (busy || saving) return;
+    setBusy(true);
+    try {
+      await requestJson(`/api/account/addresses/${id}`, options);
+      toast.success(message);
+      reload();
+    } catch (error) {
+      toast.error(requestMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="rounded-3xl border border-zinc-200 bg-white p-6 space-y-6">
@@ -111,21 +96,23 @@ export default function AccountAddressesPage() {
           <h1 className="text-xl font-black text-zinc-950">Sổ địa chỉ giao hàng</h1>
           <p className="text-sm text-zinc-500">Quản lý địa chỉ nhận hàng cho các đơn đặt nhanh hơn.</p>
         </div>
-        <Button type="button" variant="primary" size="sm" onClick={() => setShowForm((s) => !s)}>
+        <Button type="button" variant="primary" size="sm" disabled={saving || busy}
+          onClick={() => showForm ? setShowForm(false) : openForm()}>
           <Plus className="h-4 w-4" /> {showForm ? "Đóng biểu mẫu" : "Thêm địa chỉ mới"}
         </Button>
       </div>
 
       {showForm && (
-        <form onSubmit={handleAdd} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 space-y-4">
+        <form onSubmit={handleSave} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 space-y-4">
+          <h2 className="font-bold">{editingId ? "Sửa địa chỉ" : "Địa chỉ mới"}</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input placeholder="Họ tên người nhận *" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} required />
-            <Input placeholder="Số điện thoại *" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            <Input aria-label="Họ tên người nhận" placeholder="Họ tên người nhận *" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} required />
+            <Input aria-label="Số điện thoại" placeholder="Số điện thoại *" value={phone} onChange={(e) => setPhone(e.target.value)} required />
           </div>
-          <Input placeholder="Số nhà, tên đường *" value={street} onChange={(e) => setStreet(e.target.value)} required />
+          <Input aria-label="Số nhà, tên đường" placeholder="Số nhà, tên đường *" value={street} onChange={(e) => setStreet(e.target.value)} required />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input placeholder="Phường / Xã *" value={ward} onChange={(e) => setWard(e.target.value)} required />
-            <Input placeholder="Tỉnh / Thành phố *" value={province} onChange={(e) => setProvince(e.target.value)} required />
+            <Input aria-label="Phường hoặc xã" placeholder="Phường / Xã *" value={ward} onChange={(e) => setWard(e.target.value)} required />
+            <Input aria-label="Tỉnh hoặc thành phố" placeholder="Tỉnh / Thành phố *" value={province} onChange={(e) => setProvince(e.target.value)} required />
           </div>
           <label className="flex items-center gap-2 text-sm text-zinc-700 cursor-pointer">
             <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="accent-orange-600" />
@@ -137,7 +124,9 @@ export default function AccountAddressesPage() {
         </form>
       )}
 
-      {loading ? (
+      {error ? (
+        <p role="alert" className="text-red-700">{error} <button className="underline" onClick={reload}>Thử lại</button></p>
+      ) : loading ? (
         <p className="text-sm text-zinc-500">Đang tải địa chỉ...</p>
       ) : addresses.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 py-10 text-center text-sm text-zinc-500">
@@ -168,10 +157,15 @@ export default function AccountAddressesPage() {
                 {addr.street}, {addr.ward}, {addr.province}
               </p>
               <div className="flex items-center gap-3 pt-2">
+                <button type="button" onClick={() => openForm(addr)} disabled={busy || saving}
+                  className="text-xs font-semibold text-zinc-700 hover:underline">
+                  Sửa
+                </button>
                 {!addr.isDefault && (
                   <button
                     type="button"
                     onClick={() => handleSetDefault(addr.id)}
+                    disabled={busy || saving}
                     className="text-xs font-semibold text-orange-600 hover:underline cursor-pointer"
                   >
                     Đặt mặc định
@@ -180,6 +174,7 @@ export default function AccountAddressesPage() {
                 <button
                   type="button"
                   onClick={() => handleDelete(addr.id)}
+                  disabled={busy || saving}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-red-600 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Xóa

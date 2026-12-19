@@ -1,22 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ArrowRight } from "lucide-react";
 import { useStore } from "@/store/use-store";
 import { ProductCard, type ProductCardData } from "@/components/storefront/product-card";
+import { useClientList } from "@/lib/use-client-list";
 
 export default function WishlistPage() {
-  const { user, initialized } = useStore();
-  const [items, setItems] = useState<ProductCardData[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/wishlist", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((data) => setItems(data.items ?? []))
-      .finally(() => setLoading(false));
-  }, [user]);
+  const { user, initialized, wishlistIds } = useStore();
+  const { items: visible, loading, error, reload } = useClientList<ProductCardData>(
+    user ? `/api/wishlist?requireAuth=true&saved=${wishlistIds.length}` : "", "items"
+  );
 
   if (initialized && !user) {
     return (
@@ -37,11 +31,13 @@ export default function WishlistPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <h1 className="text-2xl font-black text-zinc-950 sm:text-3xl">Sản phẩm yêu thích</h1>
-      <p className="mt-1 text-sm text-zinc-500">{items.length} sản phẩm đã lưu</p>
+      {initialized && !loading && !error && <p className="mt-1 text-sm text-zinc-500">{visible.length} sản phẩm đã lưu</p>}
 
-      {loading ? (
+      {error ? (
+        <p role="alert" className="mt-10 text-sm text-red-700">{error} <button className="underline" onClick={reload}>Thử lại</button></p>
+      ) : !initialized || loading ? (
         <p className="mt-10 text-sm text-zinc-500">Đang tải danh sách yêu thích...</p>
-      ) : items.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="mt-10 rounded-3xl border border-dashed border-zinc-300 bg-white py-16 text-center">
           <Heart className="mx-auto h-10 w-10 text-zinc-300" />
           <p className="mt-3 text-base font-bold text-zinc-800">Danh sách yêu thích đang trống</p>
@@ -54,7 +50,7 @@ export default function WishlistPage() {
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map((product) => (
+          {visible.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

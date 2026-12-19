@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 import { Button, Input } from "@/components/ui/primitives";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useClientList } from "@/lib/use-client-list";
+import { requestJson, requestMessage } from "@/lib/client-request";
 
 interface CategoryItem {
   id: string;
@@ -16,91 +18,86 @@ interface CategoryItem {
 }
 
 export default function AdminCategoriesPage() {
-  const [items, setItems] = useState<CategoryItem[]>([]);
+  const route = "/api/admin/categories";
+  const { items, error, loading, reload } = useClientList<CategoryItem>(route, "categories");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    const res = await fetch("/api/admin/categories", { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      setItems(data.categories ?? []);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/admin/categories", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) setItems(data.categories ?? []);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [sortOrder, setSortOrder] = useState("0");
+  const [busy, setBusy] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || busy) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/categories", {
-        method: "POST",
+      await requestJson(editing ? `${route}/${editing}` : route, {
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, description }),
+        body: JSON.stringify({ name, description, sortOrder: Number(sortOrder) }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Tạo danh mục thất bại");
-        return;
-      }
-      toast.success("Đã thêm danh mục mới");
+      toast.success(editing ? "Đã cập nhật danh mục" : "Đã thêm danh mục mới");
+      setEditing(null);
       setName("");
       setDescription("");
-      await load();
+      setSortOrder("0");
+      reload();
+    } catch (error) {
+      toast.error(requestMessage(error));
     } finally {
       setSaving(false);
     }
   };
 
   const toggleActive = async (item: CategoryItem) => {
-    await fetch(`/api/admin/categories/${item.id}`, {
+    await mutate(item.id, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ isActive: !item.isActive }),
-    });
-    await load();
+    }, "Đã đổi trạng thái danh mục");
   };
 
   const remove = async (id: string) => {
     if (!confirm("Xóa danh mục này?")) return;
-    const res = await fetch(`/api/admin/categories/${id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || "Không thể xóa");
-      return;
-    }
-    toast.success("Đã xóa danh mục");
-    await load();
+    await mutate(id, { method: "DELETE" }, "Đã xóa danh mục");
   };
+
+  async function mutate(id: string, options: RequestInit, message: string) {
+    if (busy || saving) return;
+    setBusy(id);
+    try {
+      await requestJson(`${route}/${id}`, options);
+      toast.success(message);
+      reload();
+    } catch (error) {
+      toast.error(requestMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   return (
     <div className="space-y-6 w-full">
       <h1 className="text-2xl font-black text-zinc-950">Quản lý danh mục</h1>
 
       <form onSubmit={handleCreate} className="rounded-3xl border border-zinc-200 bg-white p-6 space-y-4">
-        <h2 className="text-base font-bold text-zinc-950">Thêm danh mục mới</h2>
+        <h2 className="text-base font-bold text-zinc-950">{editing ? "Sửa danh mục" : "Thêm danh mục mới"}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input placeholder="Tên danh mục *" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input placeholder="Mô tả ngắn" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <label className="space-y-1 text-sm">Thứ tự <Input type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} required /></label>
         </div>
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Đang thêm..." : "Thêm danh mục"}
+        <Button type="submit" variant="primary" disabled={saving || Boolean(busy)}>
+          {saving ? "Đang lưu..." : editing ? "Lưu danh mục" : "Thêm danh mục"}
         </Button>
+        {editing && <Button type="button" variant="secondary" disabled={saving} onClick={() => { setEditing(null); setName(""); setDescription(""); setSortOrder("0"); }}>Hủy sửa</Button>}
       </form>
 
-      <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white">
+      {loading && <p role="status">Đang tải danh mục…</p>}
+      {error && <p role="alert" className="text-red-700">{error} <button className="underline" onClick={reload}>Thử lại</button></p>}
+      {!loading && !error && items.length === 0 && <p>Chưa có danh mục nào.</p>}
+      <div className="overflow-x-auto rounded-3xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-200 bg-zinc-50 text-xs font-bold uppercase text-zinc-500">
@@ -121,6 +118,7 @@ export default function AdminCategoriesPage() {
                   <button
                     type="button"
                     onClick={() => toggleActive(c)}
+                    disabled={Boolean(busy) || saving}
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold cursor-pointer ${
                       c.isActive ? "bg-emerald-100 text-emerald-700" : "bg-zinc-200 text-zinc-600"
                     }`}
@@ -129,9 +127,15 @@ export default function AdminCategoriesPage() {
                   </button>
                 </td>
                 <td className="px-4 py-3 text-right">
+                  <button type="button" className="mr-3 underline" disabled={Boolean(busy) || saving}
+                    onClick={() => { setEditing(c.id); setName(c.name); setDescription(c.description ?? ""); setSortOrder(String(c.sortOrder)); }}>
+                    Sửa
+                  </button>
                   <button
                     type="button"
                     onClick={() => remove(c.id)}
+                    disabled={Boolean(busy) || saving}
+                    aria-label="Xóa danh mục"
                     className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
