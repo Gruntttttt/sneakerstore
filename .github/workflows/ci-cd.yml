@@ -212,6 +212,14 @@ jobs:
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$hosts"
+          if ! ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1; then
+            echo "::error::VPS_SSH_KEY must contain the complete private deployment key with an empty passphrase."
+            exit 1
+          fi
+          if ! ssh-keygen -F "[$VPS_HOST]:8686" -f "$hosts" >/dev/null; then
+            echo "::error::VPS_KNOWN_HOSTS needs an entry for the configured VPS_HOST on port 8686."
+            exit 1
+          fi
           # The forced command runs infra/zhost/deploy.sh --manifest-stdin.
           # Only digests and a short-lived read token travel over stdin.
           { cat release.env; printf 'GHCR_TOKEN=%s\n' "$GH_TOKEN"; } |

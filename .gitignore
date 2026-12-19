@@ -15,6 +15,7 @@ backend/uploads/
 *.log
 
 # Environment secrets (NEVER commit)
+/key/
 .env
 .env.*
 

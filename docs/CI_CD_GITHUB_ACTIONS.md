@@ -57,12 +57,12 @@ Trong `authorized_keys`, thêm đúng một dòng theo [mẫu forced command](..
 
 ## 4. Khai báo Secrets rồi bật CD
 
-Trong [Settings → Environments](https://github.com/Gruntttttt/sneakerstore/settings/environments), tạo `production`, giới hạn Deployment branches cho `main` và thêm **Environment secrets** dưới đây. Repo riêng tư cần [gói hỗ trợ Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Nếu chưa có quyền vào Settings, nhờ chủ repo cấu hình.
+Job deploy dùng environment `production`. Trong [Settings → Environments](https://github.com/Gruntttttt/sneakerstore/settings/environments), quản trị viên có thể giới hạn Deployment branches cho `main`. Năm secret dưới đây được khai báo ở **Settings → Secrets and variables → Actions → Repository secrets**. Nếu quản trị viên đặt secret cùng tên trong environment `production`, job deploy sẽ dùng giá trị của environment.
 
 | Secret | Cách lấy |
 | --- | --- |
 | `VPS_HOST` | IP hoặc DNS quản trị mà runner truy cập được, không kèm user, giao thức hoặc port. Workflow dùng `ssdeploy` và cổng `8686`. |
-| `VPS_SSH_KEY` | Toàn bộ nội dung khóa **riêng** vừa tạo, giữ nguyên dòng đầu/cuối và xuống dòng. |
+| `VPS_SSH_KEY` | Toàn bộ khóa **riêng** dành cho `ssdeploy`, giữ nguyên dòng đầu/cuối và xuống dòng. Khóa công khai tương ứng phải có trong `/home/ssdeploy/.ssh/authorized_keys` theo mục 3. Khóa quản trị dùng chung của `ssadmin` chỉ dùng cho phiên quản trị. |
 | `VPS_KNOWN_HOSTS` | Một dòng dạng `[HOST]:8686 ssh-ed25519 AAAA...` với HOST giống hệt `VPS_HOST`. Lấy hai trường cuối từ `sudo cat /etc/ssh/ssh_host_ed25519_key.pub` qua console VPS đã xác thực. Đây là khóa công khai của **máy chủ**, khác khóa CI. |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Khi SSH chỉ qua Tailscale, quản trị viên mạng cấp OAuth client có quyền ghi `auth_keys` và tag `tag:sneakerstore-ci`. Cấp đường mạng từ tag đó tới đúng VPS TCP 8686. Xem [Tailscale GitHub Action](https://github.com/tailscale/github-action). |
 
