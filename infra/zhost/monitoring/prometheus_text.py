@@ -2,10 +2,69 @@
 """Convert one collector sample and optional bounded access-log aggregate to Prometheus text."""
 
 import argparse
+from collections import defaultdict
 import json
 import math
+import os
 from pathlib import Path
+import re
 import sys
+import tempfile
+
+
+METRIC_NAME = re.compile(r"[a-z][a-z0-9_]*")
+LABEL_VALUE = re.compile(r"[A-Za-z0-9_.:@-]{1,100}")
+
+
+class ShopText:
+    """Build validated Prometheus families from the publisher's bounded schema."""
+
+    def __init__(self):
+        self.families = defaultdict(dict)
+
+    def add(self, name, value, **labels):
+        if value is None:
+            return
+        if (not METRIC_NAME.fullmatch(name) or type(value) not in (int, float)
+                or not math.isfinite(value) or value < 0):
+            raise ValueError("invalid metric")
+        if any(not METRIC_NAME.fullmatch(key) or not LABEL_VALUE.fullmatch(label)
+               for key, label in labels.items()):
+            raise ValueError("invalid label")
+        series = tuple(sorted(labels.items()))
+        family = self.families[name]
+        if series in family:
+            raise ValueError("duplicate metric series")
+        family[series] = value
+
+    def render(self):
+        if self.families.get("sample_unixtime", {}).get((), 0) <= 0:
+            raise ValueError("missing publication time")
+        lines = []
+        for name, family in sorted(self.families.items()):
+            kind = "counter" if name.endswith("_total") else "gauge"
+            metric = "sneakerstore_" + name
+            lines.extend((f"# HELP {metric} SneakerStore {name.replace('_', ' ')}.", f"# TYPE {metric} {kind}"))
+            for series, value in sorted(family.items()):
+                labels = "{" + ",".join(f'{key}="{label}"' for key, label in series) + "}" if series else ""
+                lines.append(f"{metric}{labels} {value}")
+        return "\n".join(lines) + "\n"
+
+
+def atomic_publish(destination, payload):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=destination.parent,
+                                         prefix=".sneakerstore-", delete=False) as output:
+            temporary = Path(output.name)
+            output.write(payload)
+            output.flush()
+            os.fchmod(output.fileno(), 0o644)
+            os.fsync(output.fileno())
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def render(sample, nginx=None):

@@ -1,0 +1,43 @@
+[Unit]
+Description=Publish SneakerStore telemetry for Node Exporter
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=/etc/sneakerstore-shop-collector.conf
+Environment=DOCKER_ROOT=/var/lib/docker
+ExecStart=/usr/bin/python3 -B /opt/sneakerstore-monitoring/publish_shop.py ${TEXTFILE_DIRECTORY} --docker-root ${DOCKER_ROOT}
+RuntimeDirectory=sneakerstore-shop-collector
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=12s
+CPUAccounting=yes
+MemoryAccounting=yes
+CPUQuota=25%
+MemoryHigh=24M
+MemoryMax=32M
+MemorySwapMax=0
+TasksMax=12
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=4

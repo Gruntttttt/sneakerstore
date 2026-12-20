@@ -1,0 +1,746 @@
+{
+  "checked_at": "2026-12-20T16:35:06.933488+00:00",
+  "targets": [
+    {
+      "job": "linux-server",
+      "health": "up",
+      "interval": "30s"
+    },
+    {
+      "job": "prometheus",
+      "health": "up",
+      "interval": "30s"
+    }
+  ],
+  "prometheus_checks": {
+    "panel-10-A": {
+      "series": 1,
+      "values": [
+        {
+          "value": "1"
+        }
+      ]
+    },
+    "panel-11-A": {
+      "series": 1,
+      "values": [
+        {
+          "value": "1"
+        }
+      ]
+    },
+    "panel-1-A": {
+      "series": 1,
+      "values": [
+        {
+          "value": "34.878087520599365"
+        }
+      ]
+    },
+    "panel-8-A": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "panel-2-A": {
+      "series": 6,
+      "values": [
+        {
+          "service": "slice",
+          "value": "1.9609422222209911"
+        },
+        {
+          "service": "gateway",
+          "value": "0.24769444444448"
+        },
+        {
+          "service": "frontend",
+          "value": "0.4572222222222224"
+        },
+        {
+          "service": "postgres",
+          "value": "0.30560222222220546"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0.48970666666668367"
+        },
+        {
+          "service": "backend",
+          "value": "0.382116666666666"
+        }
+      ]
+    },
+    "panel-2-B": {
+      "series": 6,
+      "values": [
+        {
+          "service": "backend",
+          "value": "75"
+        },
+        {
+          "service": "cloudflared",
+          "value": "40"
+        },
+        {
+          "service": "frontend",
+          "value": "75"
+        },
+        {
+          "service": "gateway",
+          "value": "40"
+        },
+        {
+          "service": "postgres",
+          "value": "60"
+        },
+        {
+          "service": "slice",
+          "value": "85"
+        }
+      ]
+    },
+    "panel-3-A": {
+      "series": 6,
+      "values": [
+        {
+          "service": "backend",
+          "value": "50196480"
+        },
+        {
+          "service": "cloudflared",
+          "value": "29581312"
+        },
+        {
+          "service": "frontend",
+          "value": "76640256"
+        },
+        {
+          "service": "gateway",
+          "value": "7806976"
+        },
+        {
+          "service": "postgres",
+          "value": "55578624"
+        },
+        {
+          "service": "slice",
+          "value": "300576768"
+        }
+      ]
+    },
+    "panel-3-B": {
+      "series": 6,
+      "values": [
+        {
+          "service": "backend",
+          "value": "234881024"
+        },
+        {
+          "service": "cloudflared",
+          "value": "67108864"
+        },
+        {
+          "service": "frontend",
+          "value": "167772160"
+        },
+        {
+          "service": "gateway",
+          "value": "33554432"
+        },
+        {
+          "service": "postgres",
+          "value": "150994944"
+        },
+        {
+          "service": "slice",
+          "value": "654311424"
+        }
+      ]
+    },
+    "panel-4-A": {
+      "series": 1,
+      "values": [
+        {
+          "value": "45.93787560096154"
+        }
+      ]
+    },
+    "panel-5-A": {
+      "series": 6,
+      "values": [
+        {
+          "service": "slice",
+          "value": "0.003590664272890485"
+        },
+        {
+          "service": "gateway",
+          "value": "0.08333333333333334"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "service": "backend",
+          "value": "0.052631578947368425"
+        }
+      ]
+    },
+    "panel-6-A": {
+      "series": 5,
+      "values": [
+        {
+          "probe": "backend",
+          "value": "1"
+        },
+        {
+          "probe": "backend_readiness",
+          "value": "1"
+        },
+        {
+          "probe": "database",
+          "value": "1"
+        },
+        {
+          "probe": "frontend",
+          "value": "1"
+        },
+        {
+          "probe": "gateway",
+          "value": "1"
+        }
+      ]
+    },
+    "panel-7-A": {
+      "series": 5,
+      "values": [
+        {
+          "service": "backend",
+          "state": "healthy",
+          "value": "1"
+        },
+        {
+          "service": "cloudflared",
+          "state": "no_healthcheck",
+          "value": "1"
+        },
+        {
+          "service": "frontend",
+          "state": "healthy",
+          "value": "1"
+        },
+        {
+          "service": "gateway",
+          "state": "healthy",
+          "value": "1"
+        },
+        {
+          "service": "postgres",
+          "state": "healthy",
+          "value": "1"
+        }
+      ]
+    },
+    "panel-12-A": {
+      "series": 5,
+      "values": [
+        {
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "gateway",
+          "value": "1"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        }
+      ]
+    },
+    "panel-13-A": {
+      "series": 6,
+      "values": [
+        {
+          "service": "slice",
+          "value": "0"
+        },
+        {
+          "service": "gateway",
+          "value": "0"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "service": "backend",
+          "value": "0"
+        }
+      ]
+    },
+    "panel-14-A": {
+      "series": 16,
+      "values": [
+        {
+          "direction": "rx",
+          "service": "gateway",
+          "value": "119.65555555555554"
+        },
+        {
+          "direction": "rx",
+          "service": "gateway",
+          "value": "63.76666666666666"
+        },
+        {
+          "direction": "rx",
+          "service": "frontend",
+          "value": "24.999999999999996"
+        },
+        {
+          "direction": "rx",
+          "service": "postgres",
+          "value": "16.133333333333333"
+        },
+        {
+          "direction": "rx",
+          "service": "cloudflared",
+          "value": "324.09999999999997"
+        },
+        {
+          "direction": "rx",
+          "service": "backend",
+          "value": "45.43333333333333"
+        },
+        {
+          "direction": "rx",
+          "service": "backend",
+          "value": "13.666666666666664"
+        },
+        {
+          "direction": "rx",
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "direction": "tx",
+          "service": "gateway",
+          "value": "70.43333333333332"
+        },
+        {
+          "direction": "tx",
+          "service": "gateway",
+          "value": "187.55555555555554"
+        },
+        {
+          "direction": "tx",
+          "service": "frontend",
+          "value": "25.23333333333333"
+        },
+        {
+          "direction": "tx",
+          "service": "postgres",
+          "value": "13.666666666666664"
+        },
+        {
+          "direction": "tx",
+          "service": "cloudflared",
+          "value": "421.75555555555553"
+        },
+        {
+          "direction": "tx",
+          "service": "backend",
+          "value": "94.42222222222222"
+        },
+        {
+          "direction": "tx",
+          "service": "backend",
+          "value": "16.133333333333333"
+        },
+        {
+          "direction": "tx",
+          "service": "backend",
+          "value": "0"
+        }
+      ]
+    },
+    "panel-15-A": {
+      "series": 12,
+      "values": [
+        {
+          "direction": "read",
+          "service": "slice",
+          "value": "0"
+        },
+        {
+          "direction": "read",
+          "service": "gateway",
+          "value": "0"
+        },
+        {
+          "direction": "read",
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "direction": "read",
+          "service": "postgres",
+          "value": "0"
+        },
+        {
+          "direction": "read",
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "direction": "read",
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "slice",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "gateway",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "postgres",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "direction": "write",
+          "service": "backend",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-cpu-high": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "alert-cpu-critical": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "alert-ram-low": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "alert-ram-critical": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "alert-disk-low": {
+      "series": 2,
+      "values": [
+        {
+          "scope": "docker",
+          "value": "0"
+        },
+        {
+          "scope": "root",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-disk-critical": {
+      "series": 2,
+      "values": [
+        {
+          "scope": "docker",
+          "value": "0"
+        },
+        {
+          "scope": "root",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-memory-high": {
+      "series": 5,
+      "values": [
+        {
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "gateway",
+          "value": "0"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-service-down": {
+      "series": 8,
+      "values": [
+        {
+          "probe": "backend",
+          "value": "0"
+        },
+        {
+          "probe": "database",
+          "value": "0"
+        },
+        {
+          "probe": "frontend",
+          "value": "0"
+        },
+        {
+          "probe": "gateway",
+          "value": "0"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        },
+        {
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "gateway",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-restart": {
+      "series": 5,
+      "values": [
+        {
+          "service": "backend",
+          "value": "0"
+        },
+        {
+          "service": "cloudflared",
+          "value": "0"
+        },
+        {
+          "service": "frontend",
+          "value": "0"
+        },
+        {
+          "service": "gateway",
+          "value": "0"
+        },
+        {
+          "service": "postgres",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-oom": {
+      "series": 1,
+      "values": [
+        {
+          "service": "slice",
+          "value": "0"
+        }
+      ]
+    },
+    "alert-stale": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "shop-timestamp": {
+      "series": 1,
+      "values": [
+        {
+          "value": "1797784472.0549126"
+        }
+      ]
+    },
+    "shop-node-exporter-mtime": {
+      "series": 1,
+      "values": [
+        {
+          "value": "1797784472"
+        }
+      ]
+    },
+    "textfile-error": {
+      "series": 1,
+      "values": [
+        {
+          "value": "0"
+        }
+      ]
+    },
+    "target-up": {
+      "series": 1,
+      "values": [
+        {
+          "value": "1"
+        }
+      ]
+    },
+    "reader-prometheus-version": {
+      "series": 1,
+      "values": [
+        {
+          "version": "3.17.0",
+          "value": "1"
+        }
+      ]
+    },
+    "distinct-publications-5m": {
+      "series": 1,
+      "values": [
+        {
+          "value": "9"
+        }
+      ]
+    },
+    "host-cpu": {
+      "series": 1,
+      "values": [
+        {
+          "value": "19.544444444278884"
+        }
+      ]
+    },
+    "host-available-memory-mib": {
+      "series": 1,
+      "values": [
+        {
+          "value": "937.3125"
+        }
+      ]
+    },
+    "host-disk-mib": {
+      "series": 1,
+      "values": [
+        {
+          "value": "5050.23046875"
+        }
+      ]
+    }
+  },
+  "publication_timestamps": [
+    1797784164.4995208,
+    1797784195.8319595,
+    1797784226.3064961,
+    1797784257.2163475,
+    1797784288.9930987,
+    1797784318.8002627,
+    1797784349.561286,
+    1797784379.91886,
+    1797784409.8466372,
+    1797784440.9974782,
+    1797784472.0549126
+  ],
+  "services": {
+    "haproxy.service": "active",
+    "apache2.service": "active",
+    "mysql.service": "active",
+    "docker.service": "active",
+    "containerd.service": "active",
+    "tailscaled.service": "active",
+    "ssh.service": "active",
+    "cloudflared.service": "active",
+    "sneakerstore.slice": "active",
+    "sneakerstore-guard.timer": "active",
+    "sneakerstore-watchdog.timer": "active",
+    "sneakerstore-backup.timer": "active",
+    "sneakerstore-shop-collector.timer": "active"
+  },
+  "health_probes": {
+    "gateway": "200",
+    "frontend": "200",
+    "backend": "200",
+    "readiness": "200",
+    "kuma": "302",
+    "prometheus": "200",
+    "node_exporter": "200",
+    "grafana": "200",
+    "lab_proxy": "301"
+  },
+  "grafana_health": {
+    "database": "ok",
+    "version": "13.4.0",
+    "commit": "e360c799eda31299e1a21c9c4054af28750ded35"
+  },
+  "timer": [
+    "NextElapseUSecMonotonic=1month 5d 23h 26min 55.632190s",
+    "LastTriggerUSecMonotonic=1month 5d 23h 26min 25.618457s",
+    "ActiveState=active",
+    "UnitFileState=enabled"
+  ]
+}
