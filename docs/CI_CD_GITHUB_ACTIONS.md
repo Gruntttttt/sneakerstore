@@ -35,7 +35,7 @@ sudo test -x "$z/deploy.sh" && sudo test -x "$z/verify.sh"
 sudo "$z/preflight.sh"
 ```
 
-Tạo **khóa riêng cho CI** trên máy quản trị, ngoài thư mục repo. Ví dụ trong PowerShell, dùng tên mới nếu file đã tồn tại. Để trống passphrase cho khóa tự động này vì workflow đăng nhập không tương tác.
+Tạo **khóa riêng cho CI** trên máy quản trị, ngoài thư mục repo. Ví dụ trong PowerShell, dùng tên mới nếu file đã tồn tại. Nếu khóa có passphrase, lưu passphrase trong repository secret `VPS_SSH_KEY_PASSPHRASE`. Runner dùng ssh-agent để mở khóa trong job deploy.
 
 ```powershell
 ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\sneakerstore_ci" -C sneakerstore-ci
@@ -64,7 +64,7 @@ Job deploy dùng environment `production`. Trong [Settings → Environments](htt
 | `VPS_HOST` | IP hoặc DNS quản trị mà runner truy cập được, không kèm user, giao thức hoặc port. Workflow dùng `ssdeploy` và cổng `8686`. |
 | `VPS_SSH_KEY` | Toàn bộ khóa **riêng** dành cho `ssdeploy`, giữ nguyên dòng đầu/cuối và xuống dòng. Khóa công khai tương ứng phải có trong `/home/ssdeploy/.ssh/authorized_keys` theo mục 3. Khóa quản trị dùng chung của `ssadmin` chỉ dùng cho phiên quản trị. |
 | `VPS_KNOWN_HOSTS` | Một dòng dạng `[HOST]:8686 ssh-ed25519 AAAA...` với HOST giống hệt `VPS_HOST`. Lấy hai trường cuối từ `sudo cat /etc/ssh/ssh_host_ed25519_key.pub` qua console VPS đã xác thực. Đây là khóa công khai của **máy chủ**, khác khóa CI. |
-| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Khi SSH chỉ qua Tailscale, quản trị viên mạng cấp OAuth client có quyền ghi `auth_keys` và tag `tag:sneakerstore-ci`. Cấp đường mạng từ tag đó tới đúng VPS TCP 8686. Xem [Tailscale GitHub Action](https://github.com/tailscale/github-action). |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Khi SSH chỉ qua Tailscale, quản trị viên mạng cấp OAuth client có quyền ghi `auth_keys` và tag `tag:ci`. Cấp đường mạng từ tag đó tới đúng VPS TCP 8686. Xem [Tailscale GitHub Action](https://github.com/tailscale/github-action). |
 
 Trong **Repository variables**, đặt `USE_TAILSCALE=true` nếu dùng mạng quản trị Tailscale của Zhost. Không mở SSH công khai chỉ để runner truy cập. Bật `DEPLOY_ENABLED=true` sau khi xác nhận quyền GHCR, kết nối, cấu hình và tài nguyên VPS. Trên Actions chọn **Run workflow → main**, để `fail_test` tắt. Thay đổi biến không tự khởi động một lượt chạy. Những lần push main sau sẽ tự chạy.
 

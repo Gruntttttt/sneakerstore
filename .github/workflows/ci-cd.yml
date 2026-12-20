@@ -20,6 +20,23 @@ defaults:
     shell: bash
 
 jobs:
+  tailscale-check:
+    name: Check Tailscale connectivity to VPS
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.USE_TAILSCALE == 'true' && vars.DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: Check TCP port without SSH authentication
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: nc -z -w 10 -- "${VPS_HOST:?Missing VPS_HOST}" 8686
+
   ci:
     name: CI / Docker, lint, tests and smoke checks
     runs-on: ubuntu-latest
@@ -190,13 +207,14 @@ jobs:
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:sneakerstore-ci
+          tags: tag:ci
 
       - name: Deploy the current main commit and wait for verification or rollback
         env:
           GH_TOKEN: ${{ github.token }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KEY_PASSPHRASE: ${{ secrets.VPS_SSH_KEY_PASSPHRASE }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           : "${VPS_HOST:?Missing VPS_HOST}" "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
@@ -212,10 +230,13 @@ jobs:
           trap 'rm -f "$key" "$hosts"' EXIT
           printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$hosts"
-          if ! ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1; then
-            echo "::error::VPS_SSH_KEY must contain the complete private deployment key with an empty passphrase."
-            exit 1
-          fi
+          askpass="$RUNNER_TEMP/ci_askpass"
+          eval "$(ssh-agent -s)" >/dev/null
+          trap 'ssh-agent -k >/dev/null; rm -f "$key" "$hosts" "$askpass"' EXIT
+          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$VPS_SSH_KEY_PASSPHRASE"' > "$askpass"
+          chmod 700 "$askpass"
+          SSH_ASKPASS_REQUIRE=force SSH_ASKPASS="$askpass" ssh-add "$key" </dev/null
+          unset VPS_SSH_KEY_PASSPHRASE VPS_SSH_KEY
           if ! ssh-keygen -F "[$VPS_HOST]:8686" -f "$hosts" >/dev/null; then
             echo "::error::VPS_KNOWN_HOSTS needs an entry for the configured VPS_HOST on port 8686."
             exit 1
