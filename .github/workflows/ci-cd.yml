@@ -246,7 +246,7 @@ jobs:
           { cat release.env; printf 'GHCR_TOKEN=%s\n' "$GH_TOKEN"; } |
             ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
               -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
-              -i "$key" -p 8686 "ssdeploy@$VPS_HOST" 'sudo /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
+              -i "$key" -p 8686 "ssadmin@$VPS_HOST" 'sudo -n /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
 
       - name: Record deployment result
         if: always()

@@ -1,5 +1,5 @@
 # /etc/sudoers.d/sneakerstore-deploy  (install with: visudo -cf <file> && install -m 0440 ...)
-# The CI deploy user may run exactly ONE command as root, with no arguments it can choose freely:
+# This rule allows one non-interactive root command, with no arguments it can choose freely:
 # the manifest comes on stdin and deploy.sh validates every line (digest-pinned shop images only).
-Defaults:ssdeploy !requiretty, env_reset
-ssdeploy ALL=(root) NOPASSWD: /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin
+Defaults:ssadmin !requiretty, env_reset
+ssadmin ALL=(root) NOPASSWD: /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin

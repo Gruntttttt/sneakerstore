@@ -35,34 +35,30 @@ sudo test -x "$z/deploy.sh" && sudo test -x "$z/verify.sh"
 sudo "$z/preflight.sh"
 ```
 
-Tạo **khóa riêng cho CI** trên máy quản trị, ngoài thư mục repo. Ví dụ trong PowerShell, dùng tên mới nếu file đã tồn tại. Nếu khóa có passphrase, lưu passphrase trong repository secret `VPS_SSH_KEY_PASSPHRASE`. Runner dùng ssh-agent để mở khóa trong job deploy.
+Nếu muốn dùng **khóa riêng cho CI**, tạo khóa trên máy quản trị, ngoài thư mục repo. Ví dụ trong PowerShell, dùng tên mới nếu file đã tồn tại. Nếu khóa có passphrase, lưu passphrase trong repository secret `VPS_SSH_KEY_PASSPHRASE`. Runner dùng ssh-agent để mở khóa trong job deploy.
 
 ```powershell
 ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\sneakerstore_ci" -C sneakerstore-ci
 ```
 
-Trên VPS, dùng tài khoản riêng `ssdeploy` không thuộc nhóm docker hoặc sudo. Nếu cần tạo tài khoản mới, dùng `sudo adduser --disabled-password --gecos "" ssdeploy`. Cài cấu hình giới hạn lệnh như sau.
+Workflow dùng tài khoản hiện có `ssadmin`. Nếu khóa hiện tại đã đăng nhập được thì giữ nguyên dòng khóa đó. Khi tạo khóa riêng cho CI, thêm public key vào `/home/ssadmin/.ssh/authorized_keys` theo mẫu bên dưới.
 
 ```bash
-sudo install -d -m 700 -o ssdeploy -g ssdeploy /home/ssdeploy/.ssh
-sudoedit /home/ssdeploy/.ssh/authorized_keys
-sudo chown ssdeploy:ssdeploy /home/ssdeploy/.ssh/authorized_keys
-sudo chmod 600 /home/ssdeploy/.ssh/authorized_keys
 sudo visudo -cf "$z/sudoers.d/sneakerstore-deploy" &&
   sudo install -m 440 -o root -g root "$z/sudoers.d/sneakerstore-deploy" /etc/sudoers.d/sneakerstore-deploy
-sudo -l -U ssdeploy
+sudo -l -U ssadmin
 ```
 
-Trong `authorized_keys`, thêm đúng một dòng theo [mẫu forced command](../infra/zhost/ssh/ssdeploy.authorized_keys.example). Giữ nguyên phần `restrict,command="... --manifest-stdin"`, thay phần bắt đầu bằng `ssh-ed25519` bằng cả dòng của file `.pub`. Không thêm bản sao khóa không giới hạn. [Sudoers mẫu](../infra/zhost/sudoers.d/sneakerstore-deploy) chỉ cấp quyền chạy lệnh này.
+Khi dùng khóa CI riêng, trong `authorized_keys` thêm đúng một dòng theo [mẫu forced command](../infra/zhost/ssh/ssadmin-ci.authorized_keys.example). Giữ nguyên phần `restrict,command="... --manifest-stdin"`, thay phần bắt đầu bằng `ssh-ed25519` bằng cả dòng của file `.pub`. Không thêm bản sao khóa không giới hạn. [Sudoers mẫu](../infra/zhost/sudoers.d/sneakerstore-deploy) chỉ cấp quyền chạy lệnh này.
 
 ## 4. Khai báo Secrets rồi bật CD
 
-Job deploy dùng environment `production`. Trong [Settings → Environments](https://github.com/Gruntttttt/sneakerstore/settings/environments), quản trị viên có thể giới hạn Deployment branches cho `main`. Năm secret dưới đây được khai báo ở **Settings → Secrets and variables → Actions → Repository secrets**. Nếu quản trị viên đặt secret cùng tên trong environment `production`, job deploy sẽ dùng giá trị của environment.
+Job deploy dùng environment `production`. Trong [Settings → Environments](https://github.com/Gruntttttt/sneakerstore/settings/environments), quản trị viên có thể giới hạn Deployment branches cho `main`. Các secret dưới đây được khai báo ở **Settings → Secrets and variables → Actions → Repository secrets**. Nếu quản trị viên đặt secret cùng tên trong environment `production`, job deploy sẽ dùng giá trị của environment.
 
 | Secret | Cách lấy |
 | --- | --- |
-| `VPS_HOST` | IP hoặc DNS quản trị mà runner truy cập được, không kèm user, giao thức hoặc port. Workflow dùng `ssdeploy` và cổng `8686`. |
-| `VPS_SSH_KEY` | Toàn bộ khóa **riêng** dành cho `ssdeploy`, giữ nguyên dòng đầu/cuối và xuống dòng. Khóa công khai tương ứng phải có trong `/home/ssdeploy/.ssh/authorized_keys` theo mục 3. Khóa quản trị dùng chung của `ssadmin` chỉ dùng cho phiên quản trị. |
+| `VPS_HOST` | IP hoặc DNS quản trị mà runner truy cập được, không kèm user, giao thức hoặc port. Workflow dùng `ssadmin` và cổng `8686`. |
+| `VPS_SSH_KEY` | Toàn bộ khóa **riêng** dành cho `ssadmin`, giữ nguyên dòng đầu/cuối và xuống dòng. Khóa công khai tương ứng phải có trong `/home/ssadmin/.ssh/authorized_keys` theo mục 3. |
 | `VPS_KNOWN_HOSTS` | Một dòng dạng `[HOST]:8686 ssh-ed25519 AAAA...` với HOST giống hệt `VPS_HOST`. Lấy hai trường cuối từ `sudo cat /etc/ssh/ssh_host_ed25519_key.pub` qua console VPS đã xác thực. Đây là khóa công khai của **máy chủ**, khác khóa CI. |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Khi SSH chỉ qua Tailscale, quản trị viên mạng cấp OAuth client có quyền ghi `auth_keys` và tag `tag:ci`. Cấp đường mạng từ tag đó tới đúng VPS TCP 8686. Xem [Tailscale GitHub Action](https://github.com/tailscale/github-action). |
 
