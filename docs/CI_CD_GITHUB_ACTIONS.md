@@ -8,7 +8,7 @@ Mở [GitHub Actions](https://github.com/Gruntttttt/sneakerstore/actions/workflo
 | --- | --- |
 | Push `feature/cicd`, PR vào `main`, chạy thủ công trên nhánh thử | Chạy CI Docker và diễn tập rollback. Không dùng khóa VPS. |
 | Push hoặc chạy thủ công trên `main` | Sau khi hai job đầu đạt, build và push ba image production lên GitHub Container Registry (GHCR). Lưu artifact `release-manifest`. |
-| Run workflow trên `main` với `deploy_production` bật và biến repository `DEPLOY_ENABLED=true` | Sau khi CI, drill và publish đạt, job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
+| Push lên `main` hoặc chạy thủ công trên `main` với `deploy_production` bật, khi `DEPLOY_ENABLED=true` | Sau khi CI, drill và publish đạt, job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
 
 [ci-cd.yml](../.github/workflows/ci-cd.yml) nối các job bằng `needs`. Nếu test thất bại, job publish bị bỏ qua, kéo theo job deploy. Một lượt xanh với deploy là `Skipped` chưa chứng minh VPS đã cập nhật.
 
@@ -64,9 +64,7 @@ Job deploy dùng environment `production`. Trong [Settings → Environments](htt
 
 Trong **Repository variables**, đặt `USE_TAILSCALE=true` nếu dùng mạng quản trị Tailscale của Zhost. Không mở SSH công khai chỉ để runner truy cập. Bật `DEPLOY_ENABLED=true` sau khi xác nhận quyền GHCR, kết nối, cấu hình và tài nguyên VPS.
 
-Sau khi nhóm duyệt đợt triển khai, chọn **Actions → Run workflow → main**, bật `deploy_production` và để `fail_test` tắt. Lượt push lên `main` tự chạy CI, drill và publish image. Job SSH chỉ chạy từ lượt thủ công có yêu cầu triển khai.
-
-Nếu đề bài yêu cầu mỗi lần push `main` tự xếp lịch deploy, có thể dùng GitHub Environment `production` với người duyệt bắt buộc để giữ bước phê duyệt trước SSH. Chỉ chuyển trigger sau khi xác minh quy tắc bảo vệ thực sự chặn một lượt chưa được duyệt. Workflow hiện tại dùng trigger thủ công.
+Khi `DEPLOY_ENABLED=true`, mỗi lần push lên `main` tự chạy CI, drill, publish và deploy qua SSH. Job deploy kiểm tra cấu hình VPS trước khi gửi manifest. Để phát hành lại thủ công, chọn **Actions → Run workflow → main** và bật `deploy_production`.
 
 ### Cửa sổ bảo trì riêng SneakerStore
 

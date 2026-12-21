@@ -183,7 +183,7 @@ jobs:
       - name: Push versioned images and record immutable digests
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
+          DEPLOY_REQUESTED: ${{ github.event_name == 'push' || inputs.deploy_production == true }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
@@ -203,7 +203,7 @@ jobs:
           if [[ "${{ vars.DEPLOY_ENABLED == 'true' }}" != true ]]; then
             echo "SSH deployment is disabled. Images published only." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$DEPLOY_REQUESTED" != true ]]; then
-            echo "Images published. Production deployment requires a manual workflow run with deploy_production enabled." >> "$GITHUB_STEP_SUMMARY"
+            echo "Images published. This manual run did not request a production deployment." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -217,9 +217,8 @@ jobs:
     name: Deploy via SSH and verify on VPS
     needs: publish
     if: >-
-      github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      inputs.deploy_production == true &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
       vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -245,7 +244,7 @@ jobs:
 
       - name: Deploy the current main commit and wait for verification or rollback
         env:
-          AUDIT_RELEASE: ${{ inputs.rollback_sha }}
+          AUDIT_RELEASE: ${{ github.event_name == 'push' || inputs.rollback_sha != '' }}
           GH_TOKEN: ${{ github.token }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -279,7 +278,7 @@ jobs:
           ssh_vps=(ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30
             -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts"
             -i "$key" -p 8686 "ssadmin@$VPS_HOST")
-          if [[ -n "$AUDIT_RELEASE" ]]; then
+          if [[ "$AUDIT_RELEASE" == true ]]; then
             cd "$RUNNER_TEMP"
             for file in deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh backup-snapshot.sql verify.sh lib.sh; do
               gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/infra/zhost/$file?ref=$GITHUB_SHA" > "$file"
