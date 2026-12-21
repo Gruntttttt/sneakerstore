@@ -1,0 +1,415 @@
+{
+  "runtime": {
+    "at": "2026-12-21T01:39:56.739070+00:00",
+    "targets": [
+      {
+        "job": "linux-server",
+        "health": "up",
+        "interval": "30s"
+      },
+      {
+        "job": "prometheus",
+        "health": "up",
+        "interval": "30s"
+      }
+    ],
+    "prometheus": {
+      "fresh_publication_changes_5m": [
+        "8"
+      ],
+      "latest_sample_age_s": [
+        "29.94931411743164"
+      ],
+      "filtered_records": [
+        "1"
+      ],
+      "valid_requests": [
+        "1"
+      ],
+      "parser_errors": [
+        "0"
+      ],
+      "log_gaps": [
+        "0"
+      ],
+      "textfile_error": [
+        "0"
+      ],
+      "exporter_rss_max_15m": [
+        "23.8671875"
+      ],
+      "prometheus_rss_max_15m": [
+        "78.3671875"
+      ],
+      "exporter_cpu_pct_15m": [
+        "0.3218390804597698"
+      ],
+      "prometheus_cpu_pct_15m": [
+        "0.8896551724138203"
+      ]
+    },
+    "health": {
+      "gateway": "200",
+      "frontend": "200",
+      "backend": "200",
+      "postgres": "200",
+      "grafana": "200",
+      "prometheus": "200",
+      "kuma": "302",
+      "lab_proxy": "301"
+    },
+    "units": {
+      "haproxy": "active",
+      "apache2": "active",
+      "mysql": "active",
+      "docker": "active",
+      "containerd": "active",
+      "tailscaled": "active",
+      "ssh": "active",
+      "cloudflared": "active",
+      "sneakerstore-nginx-collector.timer": "active",
+      "sneakerstore-shop-collector.timer": "active",
+      "sneakerstore-guard.timer": "active",
+      "sneakerstore-watchdog.timer": "active",
+      "sneakerstore-backup.timer": "active"
+    },
+    "nginx_collector": {
+      "duration_s": 1022.29,
+      "samples": 34,
+      "errors_in_journal": 0,
+      "cpu_pct_of_one_vcpu": 1.719,
+      "peak_rss_mib": 23.5,
+      "max_publication_gap_s": 32.07,
+      "window_start_utc": "2026-12-21T01:22:23.977597+00:00",
+      "window_end_utc": "2026-12-21T01:39:26.265546+00:00"
+    },
+    "shop_collector": {
+      "duration_s": 1022.29,
+      "samples": 34,
+      "errors_in_journal": 0,
+      "cpu_pct_of_one_vcpu": 1.767,
+      "peak_rss_mib": 23.875,
+      "max_publication_gap_s": 32.09,
+      "window_start_utc": "2026-12-21T01:22:23.992507+00:00",
+      "window_end_utc": "2026-12-21T01:39:26.279465+00:00"
+    }
+  },
+  "grafana_after_single_verified_origin_route_probe": {
+    "checked_at": "2026-12-20T17:22:29.394679+00:00",
+    "rule_states": {
+      "SneakerStore": [
+        {
+          "name": "CPU High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.009976224
+        },
+        {
+          "name": "CPU Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.013629152
+        },
+        {
+          "name": "RAM Low",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.010614448
+        },
+        {
+          "name": "RAM Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.029203557
+        },
+        {
+          "name": "Disk Low",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.012799824
+        },
+        {
+          "name": "Disk Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.011758686
+        },
+        {
+          "name": "Container Memory High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.012705354
+        },
+        {
+          "name": "Service Down",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.04708949
+        },
+        {
+          "name": "Container Restart",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.013928432
+        },
+        {
+          "name": "OOM Detected",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.007793557
+        },
+        {
+          "name": "Collector Stale",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:00Z",
+          "evaluationTime": 0.010602011
+        }
+      ],
+      "SneakerStore Nginx": [
+        {
+          "name": "Nginx HTTP 5xx Error Rate High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:20Z",
+          "evaluationTime": 0.011146952
+        },
+        {
+          "name": "Nginx Request Latency High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:20Z",
+          "evaluationTime": 0.01449712
+        },
+        {
+          "name": "Nginx Log Collector Stale",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-20T17:22:20Z",
+          "evaluationTime": 0.019072851
+        }
+      ]
+    },
+    "other_alerts_policy_and_host_dashboard_match": true,
+    "current_panel_query_counts": {
+      "21A": 1,
+      "22A": 5,
+      "23A": 1,
+      "23B": 1,
+      "24A": 1,
+      "25A": 1,
+      "25B": 1,
+      "25C": 1,
+      "26A": 1,
+      "26B": 1,
+      "26C": 1,
+      "27A": 7,
+      "28A": 1,
+      "29A": 1,
+      "31A": 1,
+      "30A": 1,
+      "32A": 1,
+      "32B": 1
+    }
+  },
+  "grafana_later_idle_window": {
+    "checked_at": "2026-12-21T01:40:50.298013+00:00",
+    "rule_states": {
+      "SneakerStore": [
+        {
+          "name": "CPU High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.008354426
+        },
+        {
+          "name": "CPU Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.013888658
+        },
+        {
+          "name": "RAM Low",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.007610181
+        },
+        {
+          "name": "RAM Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.007596147
+        },
+        {
+          "name": "Disk Low",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.010365094
+        },
+        {
+          "name": "Disk Critical",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.011716252
+        },
+        {
+          "name": "Container Memory High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.014197317
+        },
+        {
+          "name": "Service Down",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.013488405
+        },
+        {
+          "name": "Container Restart",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.013866045
+        },
+        {
+          "name": "OOM Detected",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.031288299
+        },
+        {
+          "name": "Collector Stale",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:30Z",
+          "evaluationTime": 0.012944853
+        }
+      ],
+      "SneakerStore Nginx": [
+        {
+          "name": "Nginx HTTP 5xx Error Rate High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:50Z",
+          "evaluationTime": 0.032189235
+        },
+        {
+          "name": "Nginx Request Latency High",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:20Z",
+          "evaluationTime": 0.018775772
+        },
+        {
+          "name": "Nginx Log Collector Stale",
+          "state": "inactive",
+          "health": "ok",
+          "lastEvaluation": "2026-12-21T01:40:20Z",
+          "evaluationTime": 0.018807241
+        }
+      ]
+    },
+    "other_alerts_policy_and_host_dashboard_match": true,
+    "current_panel_query_counts": {
+      "21A": 1,
+      "22A": 5,
+      "23A": 0,
+      "23B": 0,
+      "24A": 1,
+      "25A": 0,
+      "25B": 0,
+      "25C": 0,
+      "26A": 0,
+      "26B": 0,
+      "26C": 0,
+      "27A": 7,
+      "28A": 0,
+      "29A": 1,
+      "31A": 1,
+      "30A": 1,
+      "32A": 1,
+      "32B": 1
+    }
+  },
+  "monitoring_container_cgroups": {
+    "start_epoch": 1797786835.4949255,
+    "end_epoch": 1797817165.4857543,
+    "elapsed_s": 30329.99,
+    "sample_count_for_memory": 20,
+    "same_processes": true,
+    "components": {
+      "node-exporter": {
+        "cpu_pct_one_vcpu": 0.321,
+        "new_oom_kills": 0,
+        "new_oom_events": 0,
+        "observed_memory_peak_mib": 18.57
+      },
+      "prometheus": {
+        "cpu_pct_one_vcpu": 0.896,
+        "new_oom_kills": 0,
+        "new_oom_events": 0,
+        "observed_memory_peak_mib": 169.29
+      },
+      "grafana": {
+        "cpu_pct_one_vcpu": 2.421,
+        "new_oom_kills": 0,
+        "new_oom_events": 0,
+        "observed_memory_peak_mib": 255.96
+      }
+    },
+    "min_host_mem_available_mib_across_available_snapshots": 915.6,
+    "note": "CPU uses the full cumulative counter interval. Memory snapshots are sparse and do not cover the interval continuously. The local sampler was interrupted; runtime journals cover a separate continuous window of more than 15 minutes."
+  },
+  "parser_checks": {
+    "filtered_current_driver_access_rows": 40,
+    "new_parser_valid_rows": 40,
+    "legacy_parser_valid_rows": 40,
+    "sample_cache_outcomes": {
+      "HIT": 8,
+      "MISS": 3,
+      "BYPASS": 29
+    },
+    "sample_response_body_bytes": 237467,
+    "sample_upstream_observations": 32,
+    "status_classes": {
+      "2xx": 40
+    },
+    "one_origin_route_probe": {
+      "requests": 1,
+      "status": 200
+    },
+    "docker_local_isolated_fixture": {
+      "rotation_gap_detected": true,
+      "same_container_restart": true,
+      "replay_deduplicated": true
+    },
+    "promtool_fixture": "PASS (5xx, latency, stale, recovery and low-volume guards)"
+  },
+  "safety_controller": {
+    "read_only_vps_preflight_accepted_after_cooldown": true,
+    "initial_short_cpu_warning_pct": 80.77,
+    "production_k6_executed": false,
+    "demo_mock_valid_gets": 15,
+    "demo_mock_429_stops_after_request": 1,
+    "interactive_confirmation_required_before_ssh_or_k6": true
+  }
+}

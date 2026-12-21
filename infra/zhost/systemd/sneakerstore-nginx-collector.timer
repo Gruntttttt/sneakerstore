@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect SneakerStore Nginx logs every 30 seconds
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

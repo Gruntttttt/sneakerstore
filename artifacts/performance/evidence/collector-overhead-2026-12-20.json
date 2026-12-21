@@ -1,0 +1,199 @@
+{
+  "collector_window_start": "2026-12-20T16:18:42.242517+00:00",
+  "collector_window_end": "2026-12-20T16:34:01.008803+00:00",
+  "duration_seconds": 918.766,
+  "successful_publications": 31,
+  "failure_log_entries": 0,
+  "cpu_seconds_in_window": 16.632784,
+  "cpu_avg_pct_of_one_vcpu": 1.8103,
+  "peak_rss_mib": 23.875,
+  "max_sample_gap_seconds": 31.779,
+  "measurement_method": "Sum publisher process CPU time after the first completion divided by wall time between first and last completion. Peak RSS is max Linux ru_maxrss of measured runs. Fork/launch cost outside Python is not included.",
+  "samples": [
+    {
+      "timestamp": "2026-12-20T16:18:42.242517+00:00",
+      "cpu_seconds": 0.628833,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:19:11.514320+00:00",
+      "cpu_seconds": 0.383264,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:19:42.268311+00:00",
+      "cpu_seconds": 0.537107,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:20:13.145620+00:00",
+      "cpu_seconds": 0.640519,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:20:43.540702+00:00",
+      "cpu_seconds": 0.610348,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:21:13.648508+00:00",
+      "cpu_seconds": 0.612547,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:21:44.020521+00:00",
+      "cpu_seconds": 0.604362,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:22:14.663473+00:00",
+      "cpu_seconds": 0.637676,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:22:44.101703+00:00",
+      "cpu_seconds": 0.522091,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:23:14.985040+00:00",
+      "cpu_seconds": 0.615641,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:23:46.272500+00:00",
+      "cpu_seconds": 0.673366,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:24:17.058608+00:00",
+      "cpu_seconds": 0.631977,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:24:47.903472+00:00",
+      "cpu_seconds": 0.576834,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:25:19.123542+00:00",
+      "cpu_seconds": 0.636306,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:25:49.902511+00:00",
+      "cpu_seconds": 0.602535,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:26:20.958505+00:00",
+      "cpu_seconds": 0.591575,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:26:52.160471+00:00",
+      "cpu_seconds": 0.643685,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:27:22.909685+00:00",
+      "cpu_seconds": 0.573072,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:27:53.822381+00:00",
+      "cpu_seconds": 0.583825,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:28:24.237499+00:00",
+      "cpu_seconds": 0.565298,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:28:54.723496+00:00",
+      "cpu_seconds": 0.562179,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:29:24.505835+00:00",
+      "cpu_seconds": 0.50266,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:29:55.844239+00:00",
+      "cpu_seconds": 0.57085,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:30:26.312376+00:00",
+      "cpu_seconds": 0.464558,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:30:57.224335+00:00",
+      "cpu_seconds": 0.390924,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:31:29.003571+00:00",
+      "cpu_seconds": 0.604214,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:31:58.810745+00:00",
+      "cpu_seconds": 0.538777,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:32:29.568198+00:00",
+      "cpu_seconds": 0.50358,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:32:59.929481+00:00",
+      "cpu_seconds": 0.377732,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:33:29.853837+00:00",
+      "cpu_seconds": 0.323456,
+      "peak_rss_kib": 24448
+    },
+    {
+      "timestamp": "2026-12-20T16:34:01.008803+00:00",
+      "cpu_seconds": 0.551826,
+      "peak_rss_kib": 24448
+    }
+  ],
+  "historical_textfile_comparison": {
+    "before_textfile_while_grafana_running": {
+      "window_end_utc": "2026-12-20T15:34:00+00:00",
+      "duration_s": 300,
+      "sources": {
+        "linux-server": {
+          "process_cpu_pct_1vcpu": 0.31481481481478113,
+          "peak_rss_mib": 17.8828125
+        },
+        "prometheus": {
+          "process_cpu_pct_1vcpu": 0.5777777777777576,
+          "peak_rss_mib": 56.65234375
+        }
+      }
+    },
+    "live_textfile": {
+      "window_end_utc": "2026-12-20T16:33:55+00:00",
+      "duration_s": 300,
+      "sources": {
+        "linux-server": {
+          "process_cpu_pct_1vcpu": 0.32592592592592606,
+          "peak_rss_mib": 21.46484375
+        },
+        "prometheus": {
+          "process_cpu_pct_1vcpu": 0.9555555555555286,
+          "peak_rss_mib": 78.4765625
+        }
+      }
+    }
+  }
+}

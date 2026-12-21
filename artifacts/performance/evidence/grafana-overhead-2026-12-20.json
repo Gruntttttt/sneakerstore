@@ -1,0 +1,538 @@
+{
+  "started_utc": "2026-12-20T16:27:55.185351+00:00",
+  "scope": "Installed textfile path in both phases. Active phase replays one dashboard refresh and 11 Grafana query/expression previews every 30 seconds. Alert scheduler and notifications are paused.",
+  "normal_scrape": {
+    "elapsed_seconds": 180.57066655158997,
+    "components": {
+      "node-exporter": {
+        "mean_cpu_percent_1vcpu": 0.313,
+        "peak_observed_memory_mib": 16.922
+      },
+      "prometheus": {
+        "mean_cpu_percent_1vcpu": 0.895,
+        "peak_observed_memory_mib": 137.543
+      },
+      "grafana": {
+        "mean_cpu_percent_1vcpu": 1.704,
+        "peak_observed_memory_mib": 255.926
+      }
+    },
+    "snapshots": [
+      {
+        "unix": 1797784076.908357,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 1994280,
+            "memory_bytes": 17743872
+          },
+          "prometheus": {
+            "cpu_usec": 3766657525,
+            "memory_bytes": 143757312
+          },
+          "grafana": {
+            "cpu_usec": 25426051,
+            "memory_bytes": 268357632
+          }
+        },
+        "mem_available_kib": 966620,
+        "cpu_pressure_avg10": 23.11
+      },
+      {
+        "unix": 1797784105.9754362,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2080563,
+            "memory_bytes": 17428480
+          },
+          "prometheus": {
+            "cpu_usec": 3766806241,
+            "memory_bytes": 143777792
+          },
+          "grafana": {
+            "cpu_usec": 25823780,
+            "memory_bytes": 268161024
+          }
+        },
+        "mem_available_kib": 984108,
+        "cpu_pressure_avg10": 21.08
+      },
+      {
+        "unix": 1797784136.214786,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2167254,
+            "memory_bytes": 16605184
+          },
+          "prometheus": {
+            "cpu_usec": 3766955373,
+            "memory_bytes": 143831040
+          },
+          "grafana": {
+            "cpu_usec": 26485350,
+            "memory_bytes": 263675904
+          }
+        },
+        "mem_available_kib": 986676,
+        "cpu_pressure_avg10": 22.19
+      },
+      {
+        "unix": 1797784166.704102,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2268238,
+            "memory_bytes": 16928768
+          },
+          "prometheus": {
+            "cpu_usec": 3767108533,
+            "memory_bytes": 144224256
+          },
+          "grafana": {
+            "cpu_usec": 26911875,
+            "memory_bytes": 263929856
+          }
+        },
+        "mem_available_kib": 976188,
+        "cpu_pressure_avg10": 20.34
+      },
+      {
+        "unix": 1797784196.1881106,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2376776,
+            "memory_bytes": 16965632
+          },
+          "prometheus": {
+            "cpu_usec": 3767938680,
+            "memory_bytes": 143200256
+          },
+          "grafana": {
+            "cpu_usec": 27428334,
+            "memory_bytes": 265441280
+          }
+        },
+        "mem_available_kib": 958836,
+        "cpu_pressure_avg10": 18.52
+      },
+      {
+        "unix": 1797784226.0239859,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2469491,
+            "memory_bytes": 17072128
+          },
+          "prometheus": {
+            "cpu_usec": 3768114519,
+            "memory_bytes": 143220736
+          },
+          "grafana": {
+            "cpu_usec": 27866750,
+            "memory_bytes": 265465856
+          }
+        },
+        "mem_available_kib": 976012,
+        "cpu_pressure_avg10": 12.77
+      },
+      {
+        "unix": 1797784257.4790235,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2559163,
+            "memory_bytes": 16916480
+          },
+          "prometheus": {
+            "cpu_usec": 3768274018,
+            "memory_bytes": 143233024
+          },
+          "grafana": {
+            "cpu_usec": 28502940,
+            "memory_bytes": 257851392
+          }
+        },
+        "mem_available_kib": 972024,
+        "cpu_pressure_avg10": 22.28
+      }
+    ],
+    "refreshes": []
+  },
+  "query_preview": {
+    "elapsed_seconds": 180.1334753036499,
+    "components": {
+      "node-exporter": {
+        "mean_cpu_percent_1vcpu": 0.336,
+        "peak_observed_memory_mib": 16.633
+      },
+      "prometheus": {
+        "mean_cpu_percent_1vcpu": 1.109,
+        "peak_observed_memory_mib": 154.641
+      },
+      "grafana": {
+        "mean_cpu_percent_1vcpu": 5.13,
+        "peak_observed_memory_mib": 255.934
+      }
+    },
+    "snapshots": [
+      {
+        "unix": 1797784258.2989554,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2559163,
+            "memory_bytes": 16916480
+          },
+          "prometheus": {
+            "cpu_usec": 3768276806,
+            "memory_bytes": 143233024
+          },
+          "grafana": {
+            "cpu_usec": 28511105,
+            "memory_bytes": 257851392
+          }
+        },
+        "mem_available_kib": 979108,
+        "cpu_pressure_avg10": 22.28
+      },
+      {
+        "unix": 1797784288.5546832,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2673934,
+            "memory_bytes": 17428480
+          },
+          "prometheus": {
+            "cpu_usec": 3768560636,
+            "memory_bytes": 156024832
+          },
+          "grafana": {
+            "cpu_usec": 29854632,
+            "memory_bytes": 262836224
+          }
+        },
+        "mem_available_kib": 969716,
+        "cpu_pressure_avg10": 13.49
+      },
+      {
+        "unix": 1797784319.3389153,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2766355,
+            "memory_bytes": 17440768
+          },
+          "prometheus": {
+            "cpu_usec": 3768900383,
+            "memory_bytes": 150020096
+          },
+          "grafana": {
+            "cpu_usec": 31215994,
+            "memory_bytes": 265592832
+          }
+        },
+        "mem_available_kib": 963436,
+        "cpu_pressure_avg10": 25.31
+      },
+      {
+        "unix": 1797784348.601941,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2861204,
+            "memory_bytes": 16769024
+          },
+          "prometheus": {
+            "cpu_usec": 3769245758,
+            "memory_bytes": 154906624
+          },
+          "grafana": {
+            "cpu_usec": 32712897,
+            "memory_bytes": 268193792
+          }
+        },
+        "mem_available_kib": 967888,
+        "cpu_pressure_avg10": 8.76
+      },
+      {
+        "unix": 1797784378.604151,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 2956118,
+            "memory_bytes": 16732160
+          },
+          "prometheus": {
+            "cpu_usec": 3769658735,
+            "memory_bytes": 156610560
+          },
+          "grafana": {
+            "cpu_usec": 34989618,
+            "memory_bytes": 268365824
+          }
+        },
+        "mem_available_kib": 950372,
+        "cpu_pressure_avg10": 7.47
+      },
+      {
+        "unix": 1797784409.240246,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 3068045,
+            "memory_bytes": 16711680
+          },
+          "prometheus": {
+            "cpu_usec": 3769951604,
+            "memory_bytes": 162152448
+          },
+          "grafana": {
+            "cpu_usec": 36425540,
+            "memory_bytes": 267464704
+          }
+        },
+        "mem_available_kib": 937816,
+        "cpu_pressure_avg10": 14.67
+      },
+      {
+        "unix": 1797784438.4324307,
+        "containers": {
+          "node-exporter": {
+            "cpu_usec": 3164895,
+            "memory_bytes": 16896000
+          },
+          "prometheus": {
+            "cpu_usec": 3770274973,
+            "memory_bytes": 151359488
+          },
+          "grafana": {
+            "cpu_usec": 37751867,
+            "memory_bytes": 267685888
+          }
+        },
+        "mem_available_kib": 967756,
+        "cpu_pressure_avg10": 5.39
+      }
+    ],
+    "refreshes": [
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      },
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      },
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      },
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      },
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      },
+      {
+        "dashboard_frames": {
+          "10A": 1,
+          "11A": 1,
+          "12A": 5,
+          "13A": 6,
+          "14A": 16,
+          "15A": 12,
+          "1A": 1,
+          "2A": 6,
+          "2B": 6,
+          "3A": 6,
+          "3B": 6,
+          "4A": 1,
+          "5A": 6,
+          "6A": 5,
+          "7A": 5,
+          "8A": 1
+        },
+        "rule_expression_frames": {
+          "ss-cpu-high": 1,
+          "ss-cpu-critical": 1,
+          "ss-ram-low": 1,
+          "ss-ram-critical": 1,
+          "ss-disk-low": 2,
+          "ss-disk-critical": 2,
+          "ss-memory-high": 5,
+          "ss-service-down": 8,
+          "ss-restart": 5,
+          "ss-oom": 1,
+          "ss-stale": 1
+        }
+      }
+    ]
+  },
+  "incremental_query_cpu_percentage_points": 3.663,
+  "incremental_query_memory_mib_by_component": {
+    "node-exporter": -0.289,
+    "prometheus": 17.098,
+    "grafana": 0.008
+  },
+  "resources_during_query_preview": {
+    "min_host_mem_available_mib": 915.836,
+    "max_host_cpu_psi_some_avg10": 25.31,
+    "grafana_memory_events_mid_and_after": {
+      "max": [
+        2050,
+        2189
+      ],
+      "oom": [
+        0,
+        0
+      ],
+      "oom_kill": [
+        0,
+        0
+      ]
+    },
+    "prometheus_and_exporter_memory_events_after": {
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0
+    }
+  }
+}
