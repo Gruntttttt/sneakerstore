@@ -15,6 +15,10 @@ on:
         description: Deploy the current main commit to production after team approval
         type: boolean
         default: false
+      rollback_sha:
+        description: Current production commit to test against the migrated CI database
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -26,7 +30,7 @@ defaults:
 jobs:
   tailscale-check:
     name: Check Tailscale connectivity to VPS
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.USE_TAILSCALE == 'true' && vars.DEPLOY_ENABLED != 'true'
+    if: github.ref == 'refs/heads/main' && vars.USE_TAILSCALE == 'true' && ((github.event_name == 'push' && vars.DEPLOY_ENABLED != 'true') || inputs.deploy_production)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -108,6 +112,25 @@ jobs:
           curl -fsS --max-time 15 'http://localhost:3000/api/products?limit=1' | jq -e '.products | length == 1'
           curl -fsS --max-time 15 http://localhost:3000/products -o "$RUNNER_TEMP/products.html"
           grep -q '<main' "$RUNNER_TEMP/products.html"
+
+      - name: Check out the running version for rollback testing
+        if: inputs.rollback_sha && inputs.deploy_production && github.ref == 'refs/heads/main'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.rollback_sha }}
+          path: previous-release
+          persist-credentials: false
+
+      - name: Test previous API against the new schema on the disposable database
+        if: inputs.rollback_sha && inputs.deploy_production && github.ref == 'refs/heads/main'
+        env:
+          EXPECTED_SHA: ${{ inputs.rollback_sha }}
+        run: |
+          [[ "$(git -C previous-release rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          docker build --target ci -t rollback-api-ci previous-release/backend
+          printf 'services:\n  backend:\n    image: rollback-api-ci\n' > "$RUNNER_TEMP/rollback.yml"
+          COMPOSE_FILE="$COMPOSE_FILE:$RUNNER_TEMP/rollback.yml" docker compose run --no-deps --rm -T \
+            -e NODE_ENV=test -e ALLOW_STORE_TEST_WRITES=true backend npm test
 
       - name: Show service logs on failure
         if: failure() && steps.prepare.outcome == 'success'
@@ -222,6 +245,7 @@ jobs:
 
       - name: Deploy the current main commit and wait for verification or rollback
         env:
+          AUDIT_RELEASE: ${{ inputs.rollback_sha }}
           GH_TOKEN: ${{ github.token }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -252,12 +276,25 @@ jobs:
             echo "::error::VPS_KNOWN_HOSTS needs an entry for the configured VPS_HOST on port 8686."
             exit 1
           fi
+          ssh_vps=(ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts"
+            -i "$key" -p 8686 "ssadmin@$VPS_HOST")
+          if [[ -n "$AUDIT_RELEASE" ]]; then
+            cd "$RUNNER_TEMP"
+            for file in deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh backup-snapshot.sql verify.sh lib.sh; do
+              gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/infra/zhost/$file?ref=$GITHUB_SHA" > "$file"
+            done
+            sha256sum deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh backup-snapshot.sql verify.sh lib.sh > host.sha256
+            audit_status=0
+            "${ssh_vps[@]}" 'cd /opt/sneakerstore/infra/zhost && sha256sum -c -' < host.sha256 || audit_status=1
+            "${ssh_vps[@]}" 'test -s /opt/sneakerstore/secrets/backup-recipient.asc && echo "GPG recipient file present" || { echo "GPG recipient file absent or inaccessible"; exit 1; }' </dev/null || audit_status=1
+            (( audit_status == 0 )) || exit 1
+            cd "$GITHUB_WORKSPACE"
+          fi
           # The forced command runs infra/zhost/deploy.sh --manifest-stdin.
           # Only digests and a short-lived read token travel over stdin.
           { cat release.env; printf 'GHCR_TOKEN=%s\n' "$GH_TOKEN"; } |
-            ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
-              -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
-              -i "$key" -p 8686 "ssadmin@$VPS_HOST" 'sudo -n /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
+            "${ssh_vps[@]}" 'sudo -n /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
 
       - name: Record deployment result
         if: always()
