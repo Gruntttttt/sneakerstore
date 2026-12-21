@@ -49,11 +49,14 @@ jobs:
     name: CI / Docker, lint, tests and smoke checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      tested_rollback_sha: ${{ steps.rollback-test.outputs.sha }}
     env:
       COMPOSE_PROJECT_NAME: sneakerstore-ci
       COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
       POSTGRES_USER: postgres
       POSTGRES_DB: sneakerstore_ci
+      ROLLBACK_SHA: ${{ inputs.rollback_sha || vars.PRODUCTION_ROLLBACK_SHA }}
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -114,23 +117,26 @@ jobs:
           grep -q '<main' "$RUNNER_TEMP/products.html"
 
       - name: Check out the running version for rollback testing
-        if: inputs.rollback_sha && inputs.deploy_production && github.ref == 'refs/heads/main'
+        if: env.ROLLBACK_SHA && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy_production)
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.rollback_sha }}
+          ref: ${{ env.ROLLBACK_SHA }}
           path: previous-release
           persist-credentials: false
 
       - name: Test previous API against the new schema on the disposable database
-        if: inputs.rollback_sha && inputs.deploy_production && github.ref == 'refs/heads/main'
+        id: rollback-test
+        if: env.ROLLBACK_SHA && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.deploy_production)
         env:
-          EXPECTED_SHA: ${{ inputs.rollback_sha }}
+          EXPECTED_SHA: ${{ env.ROLLBACK_SHA }}
         run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$(git -C previous-release rev-parse HEAD)" == "$EXPECTED_SHA" ]]
           docker build --target ci -t rollback-api-ci previous-release/backend
           printf 'services:\n  backend:\n    image: rollback-api-ci\n' > "$RUNNER_TEMP/rollback.yml"
           COMPOSE_FILE="$COMPOSE_FILE:$RUNNER_TEMP/rollback.yml" docker compose run --no-deps --rm -T \
             -e NODE_ENV=test -e ALLOW_STORE_TEST_WRITES=true backend npm test
+          printf 'sha=%s\n' "$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Show service logs on failure
         if: failure() && steps.prepare.outcome == 'success'
@@ -215,11 +221,12 @@ jobs:
 
   deploy:
     name: Deploy via SSH and verify on VPS
-    needs: publish
+    needs: [ci, publish]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
-      vars.DEPLOY_ENABLED == 'true'
+      vars.DEPLOY_ENABLED == 'true' &&
+      needs.ci.outputs.tested_rollback_sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
@@ -244,7 +251,7 @@ jobs:
 
       - name: Deploy the current main commit and wait for verification or rollback
         env:
-          AUDIT_RELEASE: ${{ github.event_name == 'push' || inputs.rollback_sha != '' }}
+          EXPECTED_ROLLBACK_SHA: ${{ needs.ci.outputs.tested_rollback_sha }}
           GH_TOKEN: ${{ github.token }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -278,21 +285,13 @@ jobs:
           ssh_vps=(ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30
             -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts"
             -i "$key" -p 8686 "ssadmin@$VPS_HOST")
-          if [[ "$AUDIT_RELEASE" == true ]]; then
-            cd "$RUNNER_TEMP"
-            for file in deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh backup-snapshot.sql verify.sh lib.sh; do
-              gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/infra/zhost/$file?ref=$GITHUB_SHA" > "$file"
-            done
-            sha256sum deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh backup-snapshot.sql verify.sh lib.sh > host.sha256
-            audit_status=0
-            "${ssh_vps[@]}" 'cd /opt/sneakerstore/infra/zhost && sha256sum -c -' < host.sha256 || audit_status=1
-            "${ssh_vps[@]}" 'test -s /opt/sneakerstore/secrets/backup-recipient.asc && echo "GPG recipient file present" || { echo "GPG recipient file absent or inaccessible"; exit 1; }' </dev/null || audit_status=1
-            (( audit_status == 0 )) || exit 1
-            cd "$GITHUB_WORKSPACE"
-          fi
+          [[ "$EXPECTED_ROLLBACK_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::A production rollback commit must be selected and tested before deployment."
+            exit 1
+          }
           # The forced command runs infra/zhost/deploy.sh --manifest-stdin.
           # Only digests and a short-lived read token travel over stdin.
-          { cat release.env; printf 'GHCR_TOKEN=%s\n' "$GH_TOKEN"; } |
+          { cat release.env; printf 'CI_APPROVAL_PROTOCOL=1\nCI_ROLLBACK_SHA=%s\nGHCR_TOKEN=%s\n' "$EXPECTED_ROLLBACK_SHA" "$GH_TOKEN"; } |
             "${ssh_vps[@]}" 'sudo -n /opt/sneakerstore/infra/zhost/deploy.sh --manifest-stdin'
 
       - name: Record deployment result

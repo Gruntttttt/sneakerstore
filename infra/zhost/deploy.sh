@@ -20,7 +20,7 @@
 # run to a DETACHED worker (a transient systemd unit on the VPS, setsid/nohup elsewhere) and streams its
 # log. If the client disappears only the front end dies; the worker finishes, rolls back on failure,
 # holds the operations lock throughout and records its result:
-#   ${SS_DEPLOY_DIR:-/var/lib/sneakerstore/deploy}/<run id>.{env,log,pid,rc}     (root, 0600)
+#   ${SS_DEPLOY_DIR:-/var/lib/sneakerstore/deploy}/<run id>.{env,log,pid,rc,ci}     (root, 0600)
 # The front end exits with the worker's status, so CI sees the same result as before.
 #
 # Config files (compose, nginx, postgres, these scripts) are NOT shipped by CI: the operator updates
@@ -53,6 +53,8 @@ parse_manifest() { # stdin -> ${next}; GHCR_TOKEN kept in memory only
   local line key val suffix
   local -A fields=()
   GHCR_TOKEN=""
+  CI_APPROVAL_PROTOCOL=""
+  CI_ROLLBACK_SHA=""
   while IFS= read -r line || [[ -n "$line" ]]; do
     line=${line%$'\r'}
     [[ -z "$line" || "$line" == \#* ]] && continue
@@ -65,6 +67,8 @@ parse_manifest() { # stdin -> ${next}; GHCR_TOKEN kept in memory only
       MIGRATE_IMAGE) suffix=backend-migrate ;;
       APP_VERSION) [[ "$val" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || ss_die "rejected APP_VERSION" ;;
       GHCR_TOKEN) GHCR_TOKEN=$val ;;
+      CI_APPROVAL_PROTOCOL) [[ "$val" == 1 ]] || ss_die "invalid CI approval protocol"; CI_APPROVAL_PROTOCOL=$val ;;
+      CI_ROLLBACK_SHA) [[ "$val" =~ ^[a-f0-9]{40}$ ]] || ss_die "invalid tested rollback commit"; CI_ROLLBACK_SHA=$val ;;
       *) ss_die "unexpected manifest key" ;;
     esac
     [[ ! -v "fields[$key]" ]] || ss_die "duplicate $key"
@@ -78,6 +82,25 @@ parse_manifest() { # stdin -> ${next}; GHCR_TOKEN kept in memory only
     [[ -n "${fields[$key]:-}" ]] || ss_die "missing $key"
     printf '%s=%s\n' "$key" "${fields[$key]}"
   done > "$next"
+}
+
+
+check_ci_approval() {
+  local approval="${SS_APP_DIR}/ci-release.approved" manifest_hash bundle_hash previous_sha
+  [[ -f "$approval" && ! -L "$approval" && $(stat -c '%u:%a' "$approval") == 0:600 ]] ||
+    ss_die "root-owned 0600 CI release approval is required"
+  [[ -f /etc/sneakerstore/backup.env && ! -L /etc/sneakerstore/backup.env &&
+     $(stat -c '%u:%a' /etc/sneakerstore/backup.env) == 0:600 &&
+     -s "$SS_APP_DIR/secrets/backup-recipient.asc" ]] || ss_die "approved encrypted backup configuration is required"
+  manifest_hash="$(sha256sum "$1")"
+  bundle_hash="$(cd "$HERE"; sha256sum deploy.sh watchdog.sh preflight.sh backup.sh backup-set-lib.sh \
+    backup-snapshot.sql backup-status.sh backup-verify.sh restore.sh verify.sh lib.sh | sha256sum)"
+  previous_sha="$(sed -n 's/^APP_VERSION=//p' "$CURRENT")"
+  [[ "$previous_sha" =~ ^[a-f0-9]{40}$ && "$previous_sha" == "$2" ]] ||
+    ss_die "running release differs from tested rollback commit"
+  cmp -s "$approval" <(printf 'MANIFEST_SHA256=%s\nHOST_BUNDLE_SHA256=%s\nROLLBACK_SHA=%s\n' \
+    "${manifest_hash%% *}" "${bundle_hash%% *}" "$previous_sha") ||
+    ss_die "approved manifest, installed bundle or running rollback version differs"
 }
 
 save_release() {
@@ -272,7 +295,13 @@ if [[ "${mode}" != --worker ]]; then
     --rollback)
       [[ -f "$PREVIOUS" && -f "$CURRENT" ]] || ss_die "no rollback history"
       kind=rollback ;;
-    --manifest-stdin) parse_manifest; kind=deploy ;;
+    --manifest-stdin)
+      parse_manifest
+      if [[ "$SS_PROJECT" == sneakerstore ]]; then
+        [[ "$CI_APPROVAL_PROTOCOL" == 1 ]] || ss_die "CI approval protocol is required"
+        check_ci_approval "$next" "$CI_ROLLBACK_SHA"
+      fi
+      kind=deploy ;;
     --manifest)
       [[ -f "${2:-}" ]] || ss_die "manifest file not found"
       parse_manifest < "$2"; kind=deploy ;;
@@ -284,10 +313,13 @@ if [[ "${mode}" != --worker ]]; then
   check_interrupted
   # Keep the newest 30 finished runs.
   mapfile -t old < <(ls -1t "${RUNS}"/*.rc 2> /dev/null | tail -n +31)
-  for f in "${old[@]}"; do rm -f -- "${f%.rc}".{env,log,pid,rc}; done
+  for f in "${old[@]}"; do rm -f -- "${f%.rc}".{env,log,pid,rc,ci}; done
   id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
   if [[ "$kind" == deploy ]]; then
     install -m 0600 "$next" "${RUNS}/${id}.env"                    # the four validated keys, never the token
+    if [[ "$mode" == --manifest-stdin && "$SS_PROJECT" == sneakerstore ]]; then
+      printf '%s\n' "$CI_ROLLBACK_SHA" > "${RUNS}/${id}.ci"
+    fi
   else
     printf '# rollback to %s\n' "$PREVIOUS" > "${RUNS}/${id}.env"
   fi
@@ -323,6 +355,9 @@ echo "$$" > "${RUNS}/${id}.pid"
 token=""
 if [[ -f "${RUNTIME}/${id}.token" ]]; then token="$(<"${RUNTIME}/${id}.token")"; rm -f "${RUNTIME}/${id}.token"; fi
 ss_lock 1800
+if [[ -e "${RUNS}/${id}.ci" ]]; then
+  check_ci_approval "${RUNS}/${id}.env" "$(<"${RUNS}/${id}.ci")"
+fi
 ss_log "run ${id}: ${kind} worker running (pid $$, lock held)"
 [[ ! -e "$SS_GUARD_LATCH" ]] || ss_die "the resource guard stopped the shop meanwhile: $(head -c 300 "$SS_GUARD_LATCH")"
 [[ ! -d "$PENDING" ]] || ss_die "maintenance recovery pending"
@@ -454,6 +489,11 @@ fi
 # 3. Backup before any schema change (skipped on the very first deploy: no database yet).
 if [[ -n "$pg" ]]; then
   backup_prefix="$("${HERE}/backup.sh" --no-lock)"
+  if [[ -e "${RUNS}/${id}.ci" ]]; then
+    "${HERE}/backup-verify.sh" "$backup_prefix" &&
+      grep -Fxq $'encrypted\tyes' "$backup_prefix/manifest.tsv" ||
+      ss_die "CI requires a verified encrypted backup before activation"
+  fi
   ss_log "pre-deploy backup: ${backup_prefix}"
 fi
 
