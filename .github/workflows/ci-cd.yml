@@ -155,6 +155,12 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/test-deploy.sh
+      - name: Verify CI backup policy in an isolated fixture
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,exec,nosuid,nodev \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
+            --workdir /workspace --entrypoint bash postgres:17.12-bookworm .github/test-ci-backup-policy.sh
 
   publish:
     name: Publish production images to GHCR

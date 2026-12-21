@@ -103,6 +103,37 @@ check_ci_approval() {
     ss_die "approved manifest, installed bundle or running rollback version differs"
 }
 
+run_ci_backup() (
+  local config="$1" line key value
+  local -A seen=()
+  local recipient="$SS_APP_DIR/secrets/backup-recipient.asc"
+  [[ -f "$config" && ! -L "$config" && $(stat -c '%u:%a' "$config") == 0:600 ]] ||
+    ss_die "root-owned 0600 backup configuration is required"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line=${line%$'\r'}
+    [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    [[ "$line" =~ ^([A-Z_]+)=([^[:cntrl:]]*)$ ]] || ss_die "invalid backup configuration assignment"
+    key=${BASH_REMATCH[1]}
+    value=${BASH_REMATCH[2]}
+    [[ ! -v "seen[$key]" ]] || ss_die "duplicate backup configuration key"
+    case "$key" in
+      SS_BACKUP_DIR|SS_BACKUP_KEEP|SS_BACKUP_MIN_FREE_MIB|SS_BACKUP_MAX_AGE_HOURS|\
+      SS_BACKUP_GPG_RECIPIENT_FILE|SS_BACKUP_RECIPIENT_FINGERPRINT|SS_BACKUP_OFFSITE_DIR|\
+      SS_BACKUP_ALERT_HOOK|SS_BACKUP_ALLOW_PLAINTEXT)
+        export "$key=$value" ;;
+      *) ss_die "unsupported backup configuration key" ;;
+    esac
+    seen[$key]=1
+  done < "$config"
+  [[ -v seen[SS_BACKUP_RECIPIENT_FINGERPRINT] &&
+     "$SS_BACKUP_RECIPIENT_FINGERPRINT" =~ ^[0-9A-F]{40,64}$ &&
+     "${SS_BACKUP_GPG_RECIPIENT_FILE:-$recipient}" == "$recipient" &&
+     -f "$recipient" && ! -L "$recipient" && -s "$recipient" ]] ||
+    ss_die "approved backup recipient and fingerprint are required"
+  export SS_BACKUP_GPG_RECIPIENT_FILE="$recipient" SS_BACKUP_ALLOW_PLAINTEXT=0
+  exec "${HERE}/backup.sh" --no-lock
+)
+
 save_release() {
   # Write on the same filesystem as the destination, then publish by rename.
   install -m 0600 "$1" "$2.new"
@@ -488,11 +519,13 @@ fi
 
 # 3. Backup before any schema change (skipped on the very first deploy: no database yet).
 if [[ -n "$pg" ]]; then
-  backup_prefix="$("${HERE}/backup.sh" --no-lock)"
   if [[ -e "${RUNS}/${id}.ci" ]]; then
+    backup_prefix="$(run_ci_backup /etc/sneakerstore/backup.env)"
     "${HERE}/backup-verify.sh" "$backup_prefix" &&
       grep -Fxq $'encrypted\tyes' "$backup_prefix/manifest.tsv" ||
       ss_die "CI requires a verified encrypted backup before activation"
+  else
+    backup_prefix="$("${HERE}/backup.sh" --no-lock)"
   fi
   ss_log "pre-deploy backup: ${backup_prefix}"
 fi
