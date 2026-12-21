@@ -715,8 +715,519 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Các panel Shop yêu cầu mẫu mới và scrape thành công. Nginx request rate, HTTP status, cache và latency cần pipeline log đã kiểm chứng trước khi đưa vào dashboard live."
+        "content": "Các panel Shop yêu cầu mẫu mới và scrape thành công. Nginx dùng cửa sổ log đầy đủ 5 phút; latency hoặc cache ratio thiếu dữ liệu khi không có mẫu tương ứng."
       }
+    },
+    {
+      "id": 20,
+      "title": "Nginx HTTP Traffic & Performance",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 21,
+      "title": "HTTP requests",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(rate(sneakerstore_nginx_requests_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "Requests/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "HTTP status theo nhóm",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(rate(sneakerstore_nginx_status_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "{{status_class}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Tỷ lệ HTTP 4xx và 5xx",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((sum by(job,instance) (rate(sneakerstore_nginx_status_total{job=\"$job\",instance=\"$instance\",status_class=\"4xx\"}[5m]))) / ((rate(sneakerstore_nginx_requests_total{job=\"$job\",instance=\"$instance\"}[5m])) > 0))) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "4xx",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(((sum by(job,instance) (rate(sneakerstore_nginx_status_total{job=\"$job\",instance=\"$instance\",status_class=\"5xx\"}[5m]))) / ((rate(sneakerstore_nginx_requests_total{job=\"$job\",instance=\"$instance\"}[5m])) > 0))) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "5xx",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "HTTP 429",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 69,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(rate(sneakerstore_nginx_http_429_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "429/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Request latency",
+      "description": "P95/P99 ước lượng bằng histogram và chỉ có khi quan sát được request.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((rate(sneakerstore_nginx_request_duration_seconds_sum{job=\"$job\",instance=\"$instance\"}[5m])) / ((rate(sneakerstore_nginx_request_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m])) > 0))) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "Avg",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(histogram_quantile(0.95, rate(sneakerstore_nginx_request_duration_seconds_bucket{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) (rate(sneakerstore_nginx_request_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m]) > 0)) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "P95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "(histogram_quantile(0.99, rate(sneakerstore_nginx_request_duration_seconds_bucket{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) (rate(sneakerstore_nginx_request_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m]) > 0)) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Upstream latency",
+      "description": "Mỗi upstream attempt là một quan sát; yêu cầu phục vụ từ cache có thể không có upstream.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((rate(sneakerstore_nginx_upstream_duration_seconds_sum{job=\"$job\",instance=\"$instance\"}[5m])) / ((rate(sneakerstore_nginx_upstream_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m])) > 0))) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "Avg",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(histogram_quantile(0.95, rate(sneakerstore_nginx_upstream_duration_seconds_bucket{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) (rate(sneakerstore_nginx_upstream_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m]) > 0)) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "P95",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "(histogram_quantile(0.99, rate(sneakerstore_nginx_upstream_duration_seconds_bucket{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) (rate(sneakerstore_nginx_upstream_duration_seconds_count{job=\"$job\",instance=\"$instance\"}[5m]) > 0)) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "P99",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "Cache outcomes",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(rate(sneakerstore_nginx_cache_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "{{result}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Cache hit ratio",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 85,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(((sum by(job,instance) (rate(sneakerstore_nginx_cache_total{job=\"$job\",instance=\"$instance\",result=\"HIT\"}[5m]))) / ((sum by(job,instance) (rate(sneakerstore_nginx_cache_total{job=\"$job\",instance=\"$instance\",result!=\"BYPASS\"}[5m]))) > 0))) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "HIT / cacheable",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "Response body traffic",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 93,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(rate(sneakerstore_nginx_body_bytes_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "Body bytes/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Nginx error log",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 93,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(increase(sneakerstore_nginx_error_lines_total{job=\"$job\",instance=\"$instance\"}[5m])) and on(job,instance) ((((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0)) and on(job,instance) (time() - sneakerstore_nginx_complete_since_unixtime{job=\"$job\",instance=\"$instance\"} >= 300))",
+          "legendFormat": "Warn+ trong 5 phút",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Tuổi mẫu Nginx collector",
+      "description": "Từ 90 giây là quá hạn.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 101,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"})",
+          "legendFormat": "Tuổi mẫu",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "Parser và tính toàn vẹn log",
+      "description": "Mất anchor, batch quá lớn hoặc thay container làm gián đoạn cửa sổ số liệu.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 101,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ dữ liệu"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(sneakerstore_nginx_parse_errors_total{job=\"$job\",instance=\"$instance\"}[5m]) and on(job,instance) (((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0))",
+          "legendFormat": "Parser errors",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "increase(sneakerstore_nginx_gaps_total{job=\"$job\",instance=\"$instance\"}[5m]) and on(job,instance) (((time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) >= -2 and (time() - sneakerstore_nginx_sample_unixtime{job=\"$job\",instance=\"$instance\"}) < 90) and on(job,instance) (up{job=\"$job\",instance=\"$instance\"} == 1) and on(job,instance) (node_textfile_scrape_error{job=\"$job\",instance=\"$instance\"} == 0))",
+          "legendFormat": "Log gaps",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "instant": false,
+          "range": true
+        }
+      ]
     }
   ]
 }

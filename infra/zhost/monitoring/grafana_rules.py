@@ -69,11 +69,11 @@ def rule_sets(job, instance):
     ]
 
 
-def build_group(folder, datasource, org, job, instance, receiver=None):
+def build_group(folder, datasource, org, job, instance, receiver=None, group=GROUP, specs=None):
     rules = []
-    for slug, title, severity, pending, expr, panel in rule_sets(job, instance):
+    for slug, title, severity, pending, expr, panel in (rule_sets(job, instance) if specs is None else specs):
         rule = {
-            "uid": "ss-" + slug, "title": title, "ruleGroup": GROUP, "folderUID": folder,
+            "uid": "ss-" + slug, "title": title, "ruleGroup": group, "folderUID": folder,
             "orgID": org, "condition": "B", "for": pending, "isPaused": receiver is None,
             "noDataState": "Alerting" if slug == "stale" else "OK", "execErrState": "Error",
             "labels": {"project": "sneakerstore", "severity": severity},
@@ -98,7 +98,7 @@ def build_group(folder, datasource, org, job, instance, receiver=None):
                 "group_wait": "30s", "group_interval": "5m", "repeat_interval": "4h",
             }
         rules.append(rule)
-    return {"title": GROUP, "folderUid": folder, "interval": 30, "rules": rules}
+    return {"title": group, "folderUid": folder, "interval": 30, "rules": rules}
 
 
 def main():

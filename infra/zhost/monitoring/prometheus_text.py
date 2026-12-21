@@ -37,8 +37,8 @@ class ShopText:
             raise ValueError("duplicate metric series")
         family[series] = value
 
-    def render(self):
-        if self.families.get("sample_unixtime", {}).get((), 0) <= 0:
+    def render(self, timestamp_metric="sample_unixtime"):
+        if self.families.get(timestamp_metric, {}).get((), 0) <= 0:
             raise ValueError("missing publication time")
         lines = []
         for name, family in sorted(self.families.items()):

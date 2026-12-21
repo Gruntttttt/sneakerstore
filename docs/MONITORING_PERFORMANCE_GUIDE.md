@@ -13,7 +13,7 @@ Phần 5 theo dõi sức khỏe, tài nguyên và log của SneakerStore, đồn
 
 | Môi trường | Luồng chính | Phạm vi |
 |---|---|---|
-| VPS production dùng chung Lab5/Lab6 | Người dùng → Cloudflare Tunnel → Nginx → Next.js / Express–Prisma → PostgreSQL. Timer SneakerStore → Docker/cgroup v2 và probe loopback → Node Exporter Textfile → Prometheus → Grafana. | Node Exporter dùng chung xuất metric host và Shop. Kết quả performance production và Cloudflare E2E chưa đo. |
+| VPS production dùng chung Lab5/Lab6 | Người dùng → Cloudflare Tunnel → Nginx → Next.js / Express–Prisma → PostgreSQL. Timer SneakerStore → Docker/cgroup v2, probe loopback và log gateway → Node Exporter Textfile → Prometheus → Grafana. | Node Exporter dùng chung xuất metric host và Shop. Kết quả performance production và Cloudflare E2E chưa đo. |
 | Docker Local Staging | k6 trên máy local → `127.0.0.1:18188` → Nginx → Next.js / Express–Prisma → PostgreSQL fixture. Runner ghi health, Docker stats và cgroup cùng kết quả k6. | Project `sneakerstore-perf-local`, mạng và volume riêng. Tổng quota cấu hình 1 CPU / 560 MiB. Workload đọc và ghi fixture đều đi qua gateway loopback. |
 
 VPS có ngân sách slice riêng. Hai môi trường khác nền tảng chạy, tuyến mạng, dữ liệu, quy tắc edge và tải nền. Số VU hay latency local chỉ áp dụng cho profile đã đo. [Compose staging](../docker-compose.perf-local.yml) · [Bằng chứng Docker isolation](../artifacts/performance/local/evidence/isolation.txt)
@@ -46,7 +46,7 @@ ssh -N -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes \
 
 Grafana mở ở `http://127.0.0.1:13000`, Prometheus ở `http://127.0.0.1:19090`. Nếu chỉ cần Grafana, bỏ dòng forward 19090. Dùng phiên đăng nhập được cấp; kết thúc tunnel bằng Ctrl+C. Quy trình import chỉ áp dụng trên instance/thư mục được phép thay đổi: mở **Dashboards → New → Import**, chọn [JSON Host Dashboard](../infra/zhost/monitoring/sneakerstore-dashboard.json), chọn datasource **Prometheus**, kiểm tra tên/UID và thực hiện Import. Nếu UID `sneakerstore-p5-observability` đã có, mở dashboard đó để tránh ghi đè. Đợt đã xác nhận dùng **Last 1 hour**, refresh **30s**, Node Exporter instance `127.0.0.1:9100`.
 
-Mở **Dashboards → SneakerStore Observability → SneakerStore · Shop Telemetry**, UID `sneakerstore-shop-telemetry`. Chọn **Last 1 hour**, refresh **30s**, job `linux-server` và instance `127.0.0.1:9100`. Xem **Trạng thái Collector** và **Tuổi mẫu collector** trước khi đọc tình trạng Shop. Khi target lỗi, textfile scrape lỗi hoặc mẫu từ 90 giây trở lên, panel health mất dữ liệu và panel Collector báo quá hạn. Network và I/O hiển thị theo nguồn kernel hỗ trợ. Luồng log Nginx hiện dùng để tổng hợp thủ công nên các panel request rate, HTTP 4xx/5xx, cache và latency chưa được bật. [JSON Shop Dashboard](../infra/zhost/monitoring/sneakerstore-shop-dashboard.json)
+Mở **Dashboards → SneakerStore Observability → SneakerStore · Shop Telemetry**, UID `sneakerstore-shop-telemetry`. Chọn **Last 1 hour**, refresh **30s**, job `linux-server` và instance `127.0.0.1:9100`. Xem **Trạng thái Collector** và **Tuổi mẫu collector** trước khi đọc tình trạng Shop. Khi target lỗi, textfile scrape lỗi hoặc mẫu từ 90 giây trở lên, panel health mất dữ liệu và panel Collector báo quá hạn. Network và I/O hiển thị theo nguồn kernel hỗ trợ. Mở hàng **Nginx HTTP Traffic & Performance** để đọc các metric từ log gateway. [JSON Shop Dashboard](../infra/zhost/monitoring/sneakerstore-shop-dashboard.json)
 
 Trong Prometheus, xác nhận target bằng `up{job="linux-server",instance="127.0.0.1:9100"}`. Giá trị 1 là scrape thành công. Trong Grafana, chọn instance khớp nhãn thực tế. Có thể dùng các truy vấn dưới đây trong Prometheus để kiểm từng nhóm:
 
@@ -155,6 +155,83 @@ Ngưỡng Grafana dùng để thông báo. Safety Controller và Resource Guard 
 2. Qua tunnel, vào **Alerting → Notification configuration → Contact points**. Thêm contact point **SneakerStore Telegram**, chọn **Telegram**, nhập **BOT API Token** và **Chat ID** trực tiếp trong Grafana. Giữ thông báo phục hồi được bật. Sau khi chủ hệ thống duyệt gửi thử, dùng **Test** và xác nhận tin đến đúng chat. [Tài liệu Contact Points](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/)
 3. Với các rule trong group **SneakerStore**, kiểm tra gửi trực tiếp đến **SneakerStore Telegram** trong **Configure notifications**. Cấu hình đang dùng nhóm theo `alertname` và `grafana_folder`, group wait 30 giây, group interval 5 phút và repeat interval 4 giờ. Khi thay receiver, lưu routing riêng của group trước khi bật lại rule. Kiểm tra cả thông báo phục hồi với alert thử đã duyệt. [Tài liệu routing và grouping](https://grafana.com/docs/grafana/latest/alerting/fundamentals/notifications/group-alert-notifications/)
 4. Nếu nhóm đã có SMTP hoạt động và người nhận được duyệt, có thể dùng **Email** làm contact point riêng và thực hiện cùng quy trình xác nhận gửi và phục hồi.
+
+
+### Nginx live log monitoring
+
+Gateway SneakerStore gửi access log JSON vào stdout và error log mức warn trở lên vào stderr. VPS dùng Docker driver `local`, với rotation tối đa 8 MiB mỗi file và 3 file. Timer `sneakerstore-nginx-collector.timer` đọc tăng dần qua Docker Logs API mỗi 30 giây. Collector kiểm tra lại timestamp cuối để bỏ phần trùng, phát hiện mất anchor và nhận biết khi gateway bị thay container. Nếu restart cùng container và Docker còn giữ anchor, collector tiếp tục đúng vị trí. Checkpoint và số liệu được ghi cùng lúc bằng thao tác rename atomically trong `sneakerstore_nginx.prom`. Lỗi transport hoặc frame làm giữ nguyên file cũ. Log bị thiếu hoặc lỗi parser làm gián đoạn cửa sổ hợp lệ cho các chỉ số traffic. [Publisher](../infra/zhost/monitoring/publish_nginx.py) · [Docker Logs API](https://docs.docker.com/reference/cli/docker/container/logs/)
+
+Collector giữ tối đa 256 bản ghi mỗi lượt, giới hạn kích thước đọc và checkpoint, khóa chạy chồng, timeout 12 giây và giới hạn bộ nhớ systemd 32 MiB. Log thô không đi vào journal của collector hoặc metric. Route được gộp vào nhóm cố định. Tầng này quan sát những request được gateway ghi access log. Các health endpoint đã tắt access log, còn request bị Cloudflare chặn trước gateway thuộc phạm vi E2E.
+
+Trong **Nginx HTTP Traffic & Performance**, kiểm tra **Tuổi mẫu Nginx collector** dưới 90 giây, **Parser và tính toàn vẹn log** và `node_textfile_scrape_error`. Các truy vấn rate dùng cửa sổ log đầy đủ 5 phút. Nếu đã thu thập đủ cửa sổ nhưng không có request, RPS và số status bằng 0, còn latency và tỷ lệ không có mẫu hiển thị trống. P95/P99 được ước lượng từ histogram. Upstream đo từng attempt để phản ánh cả retry. Cache hit ratio là HIT chia cho tổng cache outcome có ghi nhận, trừ BYPASS. Traffic bytes tính response body từ `body_bytes_sent`. [Dashboard JSON](../infra/zhost/monitoring/sneakerstore-shop-dashboard.json) · [Histogram Prometheus](https://prometheus.io/docs/practices/histograms/)
+
+| Alert Nginx | Điều kiện |
+|---|---|
+| HTTP 5xx Error Rate High | Trên 2%, ít nhất 30 request và 3 lỗi 5xx trong 5 phút. Pending 2 phút. |
+| Request Latency High | P95 request trên 1 giây và ít nhất 30 request trong 5 phút. Pending 3 phút. |
+| Log Collector Stale | Thiếu timestamp, mẫu từ 90 giây trở lên hoặc target/textfile scrape lỗi. |
+
+Group **SneakerStore Nginx** đánh giá mỗi 30 giây và gửi trực tiếp tới **SneakerStore Telegram**. Ngưỡng 1 giây là ngưỡng vận hành ban đầu. Cảnh báo **Rate Limit Anomaly** chờ số liệu nền đủ để đặt ngưỡng. [Truy vấn và rule generator](../infra/zhost/monitoring/nginx_grafana.py)
+
+Kiểm tra và đọc tổng hợp trên VPS.
+
+```sh
+systemctl is-enabled sneakerstore-nginx-collector.timer
+systemctl list-timers sneakerstore-nginx-collector.timer --no-pager
+journalctl -u sneakerstore-nginx-collector.service --since '20 minutes ago' --no-pager
+```
+
+Khi cần rollback, tạm dừng hoặc gỡ riêng group **SneakerStore Nginx** để tránh báo stale do thao tác rollback. Khôi phục bản sao Shop Dashboard trước khi thêm hàng Nginx, rồi chạy `bash infra/zhost/monitoring/install-nginx-collector.sh rollback` trên VPS bằng quyền đã cấp. Script dừng timer và lưu lại file, unit và code riêng Nginx trong thư mục backup. [Installer](../infra/zhost/monitoring/install-nginx-collector.sh)
+
+### Kiểm thử production có phê duyệt
+
+Ghi phê duyệt với target, thời gian bắt đầu/kết thúc có múi giờ, release, phạm vi, các profile, ngân sách request và ngưỡng dừng. `VPS_ORIGIN_PERFORMANCE` chạy k6 từ Mac qua chính tunnel của Safety Controller, bind `127.0.0.1:18189` và forward tới gateway loopback. `PRODUCTION_E2E_PERFORMANCE` dùng HTTPS qua Cloudflare. Manifest dành cho production dùng `task: TASK-VPS-READ`, `profile: prod-read` ở CLI và danh sách `stages` theo thứ tự được duyệt. [Safety Controller](../loadtest/safety-controller.py) · [Workload đọc](../loadtest/production-read.js)
+
+#### DEMO_SAFE
+
+Sau khi chủ VPS duyệt target và khung giờ, tạo manifest mới từ terminal Mac. Runner hỏi giờ bắt đầu, giờ kết thúc và release. Nhập thời gian ISO 8601 kèm múi giờ, theo dạng `YYYY-MM-DDTHH:MM:SS+07:00`. Nếu release là tag thay vì SHA Git 40 ký tự, truyền thêm `--release-commit` với SHA đã đối chiếu. Manifest được tạo với quyền 0600 và từ chối ghi đè.
+
+```sh
+printf 'SSH alias hoặc đích được cấp: '
+IFS= read -r PROD_SSH
+DEMO_DIR="$(mktemp -d)"
+DEMO_APPROVAL="$DEMO_DIR/approval.json"
+python3 loadtest/safety-controller.py --ssh "$PROD_SSH" --ssh-port 8686 \
+  --prepare-production "$DEMO_APPROVAL" --plan demo-safe \
+  --measurement-scope VPS_ORIGIN_PERFORMANCE
+```
+
+Trong khung giờ đã duyệt, dùng cùng terminal để chạy demo. Safety Controller hiển thị scope, target, khung giờ và ngân sách rồi yêu cầu gõ đúng Run ID. **DEMO_SAFE** chạy một VU trong tối đa 15 giây, tối đa 1 GET đọc danh mục mỗi giây và 15 request cho cả lượt. Runner kiểm tra release, rate limiter và health Shop/Lab qua SSH trước khi k6 bắt đầu.
+
+```sh
+DEMO_RUN_ID="demo-$(date -u +%Y%m%d-%H%M%S)"
+python3 loadtest/safety-controller.py --ssh "$PROD_SSH" --ssh-port 8686 \
+  --approval "$DEMO_APPROVAL" --profile prod-read --stage demo-safe \
+  --run-id "$DEMO_RUN_ID" --vus 1 --rps 1 --duration 15
+```
+
+Với demo E2E, tạo một manifest riêng cho `PRODUCTION_E2E_PERFORMANCE` sau khi được duyệt phạm vi đó. Với lần demo tiếp theo, tạo manifest và Run ID mới sau khi xác nhận khung giờ mới. Kết quả nằm trong `artifacts/performance/runs/<RUN_ID>/`. Một lượt demo chỉ xác nhận tuyến đọc đã chạy trong ngân sách demo.
+
+#### Các mức tải có kiểm soát
+
+Dùng `--plan benchmark` khi tạo manifest mới cho khung giờ đã duyệt chạy đủ các stage dưới đây. Mỗi stage yêu cầu xác nhận Run ID trên terminal.
+
+| Stage | RPS tối đa | Thời lượng | Trần request |
+|---|---:|---:|---:|
+| smoke | 1 | 30 giây | 30 |
+| baseline | 2 | 60 giây | 120 |
+| low | 3 | 60 giây | 180 |
+| controlled | 5 | 60 giây | 300 |
+
+Chạy theo thứ tự trong cùng một thư mục output và dùng cùng một manifest cho mỗi phạm vi. Một iteration thực hiện một GET đọc danh mục, tắt redirect, không tải tài nguyên phụ và dừng khi response ngoài dự kiến. Safety Controller yêu cầu hai mẫu VPS thông suốt và kiểm tra đủ probe Shop/Lab trước khi khởi động k6. Các cảnh báo tài nguyên, lỗi health, restart, OOM, guard latch, stale telemetry, HTTP 429/5xx, lỗi kết nối và Cloudflare block/challenge kết thúc lượt. Dùng Ctrl+C để dừng thủ công. Chỉ sang stage kế tiếp khi lượt trước hoàn tất và cooldown có hai mẫu đạt. Số request, thời gian và các điều kiện thực tế nằm trong manifest và summary từng Run ID.
+
+| Phạm vi | Đại diện workload | Cách đọc kết quả |
+|---|---|---|
+| Docker Local Staging ARM64 | k6 và gateway loopback, quota local, dữ liệu fixture | Dùng kết quả P7 cho browse, login và nghiệp vụ ghi fixture. |
+| VPS Origin | k6 từ Mac tới gateway VPS qua SSH | Gồm đường truyền riêng SSH và xử lý origin. |
+| Cloudflare E2E | k6 từ Mac bằng HTTPS qua Cloudflare | Gồm mạng, TLS, cache và policy Cloudflare. Block/challenge là kết quả phạm vi truy cập, không phải latency ứng dụng. |
+
+Mức cao nhất đã thử thành công chỉ đại diện cho profile, thời điểm và ngân sách được phê duyệt.
 
 
 ## 3. Docker Local Staging
@@ -431,3 +508,21 @@ Alert thử `SneakerStore TEST Telegram 165535` dùng biểu thức thời gian 
 Trong cửa sổ scheduler thật, MemAvailable thấp nhất là 899,37 MiB và CPU PSI some avg10 cao nhất là 11,03%. Ba container monitoring có 0 OOM và 0 OOM kill mới. Prometheus có bộ nhớ cgroup đỉnh tăng 45,65 MiB giữa hai cửa sổ. Chênh lệch phản ánh tổng hoạt động quan sát được của các tiến trình trong thời gian đo, gồm cả tải nền.
 
 **FULL_MONITORING_INTEGRATION_PASS** · Kiểm tra cuối lúc 00:03 ngày 21/12/2026 xác nhận 11 rule có lần đánh giá gần nhất thành công và đang Normal. Cả 16 truy vấn Shop trả dữ liệu, target scrape ở trạng thái up, textfile scrape error bằng 0 và timer active/enabled. Bằng chứng giai đoạn triển khai gồm [truy vấn Prometheus và snapshot health](../artifacts/performance/evidence/live-monitoring-2026-12-20.json) và [xác nhận dashboard và rule Grafana](../artifacts/performance/evidence/grafana-shop-live-2026-12-20.json). Tài liệu triển khai và bảo mật Phần 2/3 vẫn theo [bàn giao release](p5/BAN_GIAO_RELEASE_P2_P3.md). Khi trình chiếu, giữ timestamp và che credential, cookie/token, địa chỉ quản trị cùng dữ liệu nhận diện.
+
+### Nghiệm thu Nginx và runner production
+
+| Gate | Kết quả |
+|---|---|
+| NGINX_LOG_COLLECTOR | **PASS** · Timer 30 giây active/enabled. Hai parser cùng đếm 40 access log thật trong mẫu đối chiếu. Fixture Docker `local` thực hiện rotation và restart, phát hiện mất anchor và bỏ bản ghi đọc trùng. |
+| NGINX_METRICS_LIVE | **PASS** · Một GET xác minh route trả 200 và được đếm một lần. Prometheus ghi nhận tám lần đổi timestamp trong cửa sổ năm phút, textfile scrape error, parser error và log gap đều bằng 0. |
+| GRAFANA_NGINX_PANELS | **PASS** · Cả 18 truy vấn trong 12 panel trả series ở cửa sổ có probe. Cửa sổ yên tĩnh trả RPS bằng 0 và để trống tỷ lệ, percentile khi thiếu quan sát. |
+| NGINX_ALERTING | **PASS** · Ba rule Nginx được đánh giá thành công và có routing trực tiếp tới SneakerStore Telegram. Fixture Prometheus kiểm chứng Firing, Resolved và cổng lưu lượng thấp. Rate Limit Anomaly chờ thêm dữ liệu nền. |
+| MONITORING_OVERHEAD | **PASS** · Nginx collector publish 34 lần trong 17 phút 02 giây, CPU trung bình 1,72% của một vCPU, RSS đỉnh 23,50 MiB, journal không ghi lỗi. |
+| VPS_PRODUCTION_SMOKE | **CHƯA CHẠY** · Chờ khung giờ được xác nhận và xác nhận lần chạy. |
+| VPS_CONTROLLED_LOAD | **CHƯA CHẠY** · Chờ Smoke đạt và cooldown được xác minh. |
+| CLOUDFLARE_E2E | **CHƯA CHẠY** · Chưa có phép đo k6 qua Cloudflare trong đợt này. |
+| SAFETY_CONTROLLER | **PASS cho fixture và preflight** · Preflight SSH chỉ đọc đạt sau khi CPU hạ. Mock DEMO_SAFE hoàn thành đúng 15 GET và dừng sau request đầu tiên khi gặp 429. Runner từ chối bắt đầu nếu terminal không xác nhận Run ID. |
+| EXISTING_SERVICE_REGRESSION | **PASS** · Bốn probe Shop trả 200, unit và target Lab kiểm tra hoạt động. 11 rule cũ, Host Dashboard và policy chung so khớp bản sao trước triển khai. |
+| DOCUMENTATION_UPDATE | **PASS** · Hướng dẫn này mô tả pipeline, rollback, DEMO_SAFE và khung giờ nhập mới. |
+
+Trong cùng cửa sổ journal, Shop collector dùng trung bình 1,77% CPU và RSS đỉnh 23,88 MiB. So sánh bộ đếm `cpu.stat` của cùng ba tiến trình monitoring qua 8 giờ 25 phút cho CPU trung bình 0,32% ở Node Exporter, 0,90% ở Prometheus và 2,42% ở Grafana, tính theo một vCPU. Không có OOM mới ở ba tiến trình trong khoảng này. Bộ nhớ cgroup lấy từ các snapshot có sẵn. Mẫu bộ nhớ có gián đoạn, còn chênh lệch CPU qua các cửa sổ chịu ảnh hưởng của tải nền. Bằng chứng gồm số đo gốc, truy vấn, trạng thái rule, snapshot health và phạm vi kiểm thử. [Bằng chứng Nginx live](../artifacts/performance/evidence/nginx-live-2026-12-21.json)

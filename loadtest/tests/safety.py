@@ -8,7 +8,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 MON = ROOT / "infra/zhost/monitoring"
@@ -24,6 +26,73 @@ controller = importlib.util.module_from_spec(loader)
 loader.loader.exec_module(controller)
 THRESHOLDS = json.loads((MON / "thresholds.json").read_text())
 PROBES = controller.SHOP_PROBES
+
+
+class ProductionApprovalTests(unittest.TestCase):
+    def test_scope_and_stage_caps(self):
+        args = SimpleNamespace(ssh="approved-vps", ssh_port=8686, stage="smoke", rps=1, duration=30, vus=1)
+        approval = {"origin": controller.VPS_FORWARD, "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
+                    "telemetry_host": args.ssh, "telemetry_port": args.ssh_port,
+                    "stages": ["smoke"], "max_requests": 30}
+        self.assertEqual(controller.validate_production(approval, args), 30)
+        with self.assertRaises(ValueError):
+            controller.validate_production({**approval, "origin": "http://127.0.0.1:8188"}, args)
+        with self.assertRaises(ValueError):
+            controller.validate_production({**approval, "max_requests": 29}, args)
+
+    def test_ledger_requires_recovery_and_prevents_replay(self):
+        approval = {"stages": ["smoke", "baseline"], "max_requests": 150}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            reserve = controller.reserve_production_stage
+            with self.assertRaises(ValueError):
+                reserve(approval, "baseline", "next", 120, out)
+            reserve(approval, "smoke", "first", 30, out)
+            with self.assertRaises(ValueError):
+                reserve(approval, "smoke", "duplicate", 30, out)
+            (out / "first").mkdir()
+            receipt = out / "first" / "manifest.json"
+            receipt.write_text(json.dumps({"state":"COMPLETE", "recovery_state":"NOT_VERIFIED"}))
+            with self.assertRaises(ValueError):
+                reserve(approval, "baseline", "next", 120, out)
+            receipt.write_text(json.dumps({"state":"COMPLETE", "recovery_state":"VERIFIED"}))
+            reserve(approval, "baseline", "next", 120, out)
+
+    def test_demo_window_and_budget_are_operator_selected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "demo.json"
+            args = SimpleNamespace(
+                prepare_production=path, measurement_scope="VPS_ORIGIN_PERFORMANCE",
+                window_start="2030-01-01T10:00:00+07:00", window_end="2030-01-01T10:05:00+07:00",
+                release="a"*40, release_commit=None, plan="demo-safe", docker_root="/var/lib/docker",
+                ssh="approved-vps", ssh_port=8686, stage="demo-safe", vus=1, rps=1, duration=15,
+            )
+            with patch.object(controller.time, "time", return_value=0), patch("builtins.print"):
+                controller.prepare_production(args)
+                with self.assertRaises(FileExistsError):
+                    controller.prepare_production(args)
+            approval = json.loads(path.read_text())
+            self.assertEqual(approval["window_start"], args.window_start)
+            self.assertEqual(approval["window_end"], args.window_end)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(controller.validate_production(approval, args), 15)
+            args.vus = 2
+            with self.assertRaises(ValueError):
+                controller.validate_production(approval, args)
+
+    def test_production_requires_interactive_run_id_confirmation(self):
+        args = SimpleNamespace(run_id="demo-test", stage="demo-safe", vus=1, rps=1, duration=15)
+        approval = {"measurement_scope":"VPS_ORIGIN_PERFORMANCE", "origin":controller.VPS_FORWARD,
+                    "window_start":"start", "window_end":"end"}
+        with patch("builtins.print"), patch.object(controller.sys.stdin,"isatty",return_value=False):
+            with self.assertRaises(ValueError):
+                controller.confirm_production(approval,args,15)
+        with patch("builtins.print"), patch.object(controller.sys.stdin,"isatty",return_value=True):
+            with patch("builtins.input",return_value="incorrect"):
+                with self.assertRaises(ValueError):
+                    controller.confirm_production(approval,args,15)
+            with patch("builtins.input",return_value="demo-test"):
+                controller.confirm_production(approval,args,15)
 
 
 def sample(ts=None):
