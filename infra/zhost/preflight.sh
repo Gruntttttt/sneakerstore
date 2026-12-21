@@ -4,6 +4,8 @@
 #   preflight.sh             phase chosen automatically: --install (no shop yet) or --update
 #   preflight.sh --install   first deployment on a host without the shop
 #   preflight.sh --update    new release while the shop runs (deploy.sh, also after a failed first deploy)
+#   preflight.sh --maintenance  existing release, cached bases, enough RAM to resume the full shop
+#   preflight.sh --activate  application images already cached; check room for migration
 #   preflight.sh --operate   periodic check while the shop runs (24 h observation, before maintenance)
 #   preflight.sh --rollback  operator rollback to the kept previous release (deploy.sh --rollback)
 #   preflight.sh --start     before starting a stopped shop again (after the resource guard): the
@@ -21,8 +23,8 @@ case "$phase" in
   auto|--deploy)
     if [[ -f "$SS_RELEASE_FILE" || -n "$(docker ps -aq --filter "label=com.docker.compose.project=${SS_PROJECT}" 2>/dev/null)" ]]; then
       phase=update; else phase=install; fi ;;
-  --install|--update|--operate|--rollback|--start) phase="${phase#--}" ;;
-  *) ss_die "usage: preflight.sh [--install|--update|--operate|--rollback|--start]" ;;
+  --install|--update|--maintenance|--activate|--operate|--rollback|--start) phase="${phase#--}" ;;
+  *) ss_die "usage: preflight.sh [--install|--update|--maintenance|--activate|--operate|--rollback|--start]" ;;
 esac
 
 # ---- Budget (MiB), docs/p5/HOAN_THIEN_HA_TANG_P5_ZHOST.md section 7, constants in lib.sh -------------
@@ -51,6 +53,16 @@ case "$phase" in
             # A new compose file with another PostgreSQL/Nginx digest: this update downloads like an install
             # while the shop runs. 1192 closed / 1256 public.
             if ss_base_images_missing; then ram_need=$((SLICE + LAB + SS_HOST_PULL_BASE)); base_pull=1; fi ;;
+  # Only the application images are pulled while the API and web are paused. Their combined
+  # 384 MiB caps are absent during that phase, so the unchanged full restart budget dominates
+  # the paused pull budget (SLICE - 384 + LAB + HOST_PULL). Runtime guards still apply.
+  maintenance)
+            ram_need=$ram_operate; disk_need=$((DISK_RESERVE + DISK_RELEASE))
+            [[ -s "$SS_RELEASE_FILE" && -s "${SS_APP_DIR}/release.prev.env" ]] || bad "maintenance requires both retained release manifests"
+            if ss_base_images_missing; then bad "maintenance requires cached base images"; fi ;;
+  # The 640 MiB release slot has already been used by pulls. Keep the entire disk reserve
+  # for PostgreSQL/WAL, logs, uploads, backups and the labs before letting migrations run.
+  activate) ram_need=$ram_operate; disk_need=$DISK_RESERVE ;;
   # Starting a stopped shop (no download): the running shop must fit its operating budget.
   start)    ram_need=$ram_operate; disk_need=$DISK_FLOOR ;;
   # Same caps as normal operation, no download: hard stop floors, warning below the operating budget.
@@ -65,7 +77,7 @@ echo "== host (phase: ${phase}, mode: $(ss_public && echo public || echo closed)
 cg="/sys/fs/cgroup/${SS_CGROUP_PARENT}"
 ss_mem
 anon=$SLICE_ANON avail=$MEM_AVAIL
-if [[ -r "$cg/memory.stat" && "$phase" == update ]]; then
+if [[ -r "$cg/memory.stat" && ( "$phase" == update || "$phase" == maintenance || "$phase" == activate ) ]]; then
   # Room for the migrate job: what the slice cannot give back. Its page cache (logs, Nginx cache, image
   # files) is reclaimed inside the slice before the cap is hit, so memory.current would overstate it.
   used=$(($(cat "$cg/memory.current") / 1048576))
@@ -73,7 +85,7 @@ if [[ -r "$cg/memory.stat" && "$phase" == update ]]; then
     || bad "slice holds $SLICE_HARD MiB it cannot reclaim, need $MIGRATE_ROOM MiB of its $SLICE MiB for migration"
 fi
 case "$phase" in
-  install|update|start)
+  install|update|maintenance|activate|start)
     [[ -n "${base_pull:-}" ]] && warn "a base image (PostgreSQL/Nginx) is not on this host: this update downloads it, budget ${ram_need} MiB (maintenance window, or stop the shop first)"
     (( avail + anon >= ram_need )) && ok "MemAvailable $avail MiB + shop anon $anon MiB >= $ram_need" \
       || bad "MemAvailable $avail MiB + shop anon $anon MiB < $ram_need (need $((ram_need - anon)) MiB available now)" ;;

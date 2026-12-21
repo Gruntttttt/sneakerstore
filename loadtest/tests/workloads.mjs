@@ -79,7 +79,7 @@ async function load(script, settings) {
     const exports = {
       "k6/http": { default: http },
       "k6/execution": { default: executions },
-      "k6/metrics": { Trend: class { add() {} }, Rate: class { constructor(name) { this.name = name; } add(value) { rates.push([this.name, value]); } } },
+      "k6/metrics": { Trend: class { add() {} }, Rate: class { constructor(name) { this.name = name; } add(value) { rates.push([this.name, value]); } }, Counter: class { add() {} } },
       k6: { sleep: () => {} },
     }[id];
     const value = exports
@@ -151,4 +151,26 @@ for (const [status, error_code, type] of [[429, 0, "shop_http_429"], [404, 0, "s
   rateProbe.default(rateProbe.setup());
   assert(rates.slice(-6).some(([name, value]) => name === type && value));
 }
+const demoTarget = "http://127.0.0.1:18189";
+const demo = await load("production-read.js", {
+  BASE_URL: demoTarget, SAFETY_APPROVED_ORIGIN: demoTarget, TEST_RPS: "1",
+  TEST_DURATION_S: "15", TEST_VUS: "1", PROD_REQUEST_CAP: "15", SUMMARY_PATH: "/tmp/demo-summary.json",
+});
+const demoRequests = [];
+let demoStatus = 200;
+http.get = (url) => {
+  demoRequests.push(url);
+  return { status: demoStatus, headers: { "Content-Type": "application/json" } };
+};
+executions.test = { abort: (reason) => { throw new Error(reason); } };
+executions.scenario.iterationInTest = 14;
+demo.default();
+executions.scenario.iterationInTest = 15;
+demo.default();
+assert.deepEqual(demoRequests, [demoTarget + "/api/products?limit=12"]);
+executions.scenario.iterationInTest = 0;
+demoStatus = 429;
+assert.throws(() => demo.default(), /Unexpected HTTP outcome: 429/);
+assert.equal(demoRequests.length, 2);
+
 console.log("Workload, account isolation, write gates, cleanup, metric classification and p99 summary fixtures passed");

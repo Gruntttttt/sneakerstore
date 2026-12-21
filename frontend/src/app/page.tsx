@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Sparkles, Tag } from "lucide-react";
 import { backendFetch } from "@/lib/api";
@@ -19,7 +20,15 @@ interface HomePayload {
   aboutStory: string | null;
 }
 
-export default async function HomePage() {
+export default function HomePage() {
+  return (
+    <Suspense fallback={<p role="status" className="mx-auto max-w-7xl px-4 py-12 text-sm text-zinc-600">Đang tải trang chủ…</p>}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
   const res = await backendFetch<HomePayload>("/api/storefront/home", {
     forwardCookies: false,
   });
@@ -128,6 +137,7 @@ export default async function HomePage() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {bestSellers.length === 0 && <p className="text-sm text-zinc-600">Chưa có sản phẩm bán chạy.</p>}
           {bestSellers.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -186,6 +196,7 @@ export default async function HomePage() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {newArrivals.length === 0 && <p className="text-sm text-zinc-600">Chưa có sản phẩm mới.</p>}
           {newArrivals.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

@@ -51,9 +51,12 @@ export default async function AdminOrderDetailPage({
       </div>
 
       <OrderStatusUpdater
+        key={`${order.id}:${order.status}:${order.paymentStatus}`}
         orderId={order.id}
         currentStatus={order.status}
         currentPaymentStatus={order.paymentStatus}
+        paymentMethod={order.paymentMethod}
+        totalAmount={order.totalAmount}
       />
 
       <div className="rounded-3xl border border-zinc-200 bg-white p-6 space-y-5">

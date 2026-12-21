@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { requestJson, RequestError, requestMessage } from "@/lib/client-request";
 
 export interface ClientUser {
   id: string;
@@ -27,6 +28,7 @@ export interface CartItemDTO {
   basePrice: number;
   quantity: number;
   lineTotal: number;
+  availability: "AVAILABLE" | "UNAVAILABLE" | "OUT_OF_STOCK" | "INSUFFICIENT_STOCK";
 }
 
 interface StoreState {
@@ -34,6 +36,7 @@ interface StoreState {
   cartItems: CartItemDTO[];
   cartSubtotal: number;
   cartCount: number;
+  cartError: string | null;
   wishlistIds: string[];
   initialized: boolean;
   setUser: (user: ClientUser | null) => void;
@@ -41,7 +44,7 @@ interface StoreState {
   refreshCart: () => Promise<void>;
   refreshWishlist: () => Promise<void>;
   refreshAll: () => Promise<void>;
-  toggleWishlist: (productId: string) => Promise<{ ok: boolean; wished?: boolean; error?: string }>;
+  toggleWishlist: (productId: string) => Promise<{ ok: boolean; wished?: boolean; error?: string; status?: number }>;
   addToCart: (variantId: string, quantity?: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -50,6 +53,7 @@ export const useStore = create<StoreState>((set, get) => ({
   cartItems: [],
   cartSubtotal: 0,
   cartCount: 0,
+  cartError: null,
   wishlistIds: [],
   initialized: false,
 
@@ -69,17 +73,10 @@ export const useStore = create<StoreState>((set, get) => ({
 
   refreshCart: async () => {
     try {
-      const res = await fetch("/api/cart", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        set({
-          cartItems: data.items ?? [],
-          cartSubtotal: data.subtotal ?? 0,
-          cartCount: data.totalItems ?? 0,
-        });
-      }
-    } catch {
-      // ignore
+      const data = await requestJson<{ items: CartItemDTO[]; subtotal: number; totalItems: number }>("/api/cart", { cache: "no-store" });
+      set({ cartItems: data.items, cartSubtotal: data.subtotal, cartCount: data.totalItems, cartError: null });
+    } catch (error) {
+      set({ cartError: requestMessage(error) });
     }
   },
 
@@ -101,38 +98,30 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   toggleWishlist: async (productId: string) => {
-    const res = await fetch("/api/wishlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return { ok: false, error: data.error || "Vui lòng đăng nhập" };
+    try {
+      const data = await requestJson<{ wished: boolean }>("/api/wishlist", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId }),
+      });
+      set(({ wishlistIds }) => ({
+        wishlistIds: data.wished ? [...new Set([...wishlistIds, productId])] : wishlistIds.filter((id) => id !== productId),
+      }));
+      return { ok: true, wished: data.wished };
+    } catch (error) {
+      const status = error instanceof RequestError ? error.status : undefined;
+      if (status === 401) set({ user: null, wishlistIds: [] });
+      return { ok: false, error: requestMessage(error), status };
     }
-    const current = get().wishlistIds;
-    const next = data.wished
-      ? Array.from(new Set([...current, productId]))
-      : current.filter((id) => id !== productId);
-    set({ wishlistIds: next });
-    return { ok: true, wished: data.wished };
   },
 
   addToCart: async (variantId: string, quantity = 1) => {
-    const res = await fetch("/api/cart", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ variantId, quantity }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return { ok: false, error: data.error || "Không thể thêm vào giỏ hàng" };
+    try {
+      const data = await requestJson<{ items: CartItemDTO[]; subtotal: number; totalItems: number }>("/api/cart", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variantId, quantity }),
+      });
+      set({ cartItems: data.items, cartSubtotal: data.subtotal, cartCount: data.totalItems, cartError: null });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: requestMessage(error) };
     }
-    set({
-      cartItems: data.items ?? [],
-      cartSubtotal: data.subtotal ?? 0,
-      cartCount: data.totalItems ?? 0,
-    });
-    return { ok: true };
   },
 }));

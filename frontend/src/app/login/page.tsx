@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/validators";
-import { useStore } from "@/store/use-store";
+import { useStore, type ClientUser } from "@/store/use-store";
+import { requestJson, requestMessage } from "@/lib/client-request";
 import { Button, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -30,27 +31,20 @@ function LoginForm() {
 
   const onSubmit = async (values: LoginValues) => {
     setServerError("");
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(values),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setServerError(data.error || "Đăng nhập thất bại");
-      return;
+    try {
+      const data = await requestJson<{ user: ClientUser }>("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      await refreshAll();
+      toast.success(`Chào mừng ${data.user.name} quay lại!`);
+      if (nextUrl && /^\/(?!\/)/.test(nextUrl) && !/[\s\\]/.test(nextUrl)) router.push(nextUrl);
+      else router.push(data.user.role === "ADMIN" ? "/admin" : "/account");
+      router.refresh();
+    } catch (error) {
+      setServerError(requestMessage(error));
     }
-
-    await refreshAll();
-    toast.success(`Chào mừng ${data.user.name} quay lại!`);
-    if (nextUrl && nextUrl.startsWith("/")) {
-      router.push(nextUrl);
-    } else if (data.user.role === "ADMIN") {
-      router.push("/admin");
-    } else {
-      router.push("/account");
-    }
-    router.refresh();
   };
 
   return (
@@ -69,8 +63,8 @@ function LoginForm() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Email</label>
-            <Input
+            <label htmlFor="login-email" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Email</label>
+            <Input id="login-email"
               type="email"
               placeholder="ban@example.com"
               className="mt-1.5"
@@ -81,12 +75,12 @@ function LoginForm() {
 
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">Mật khẩu</label>
+              <label htmlFor="login-password" className="text-xs font-bold uppercase tracking-wider text-zinc-600">Mật khẩu</label>
               <Link href="/forgot-password" className="text-xs font-semibold text-orange-600 hover:underline">
                 Quên mật khẩu?
               </Link>
             </div>
-            <Input
+            <Input id="login-password"
               type="password"
               placeholder="••••••••"
               className="mt-1.5"

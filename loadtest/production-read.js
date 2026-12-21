@@ -43,7 +43,9 @@ export const options = {
 };
 
 export default function () {
-  if (exec.scenario.iterationInTest >= cap) exec.test.abort("Approved request cap");
+  // k6 can start a final iteration at the duration boundary. Keep the
+  // request cap without failing a stage that already completed its budget.
+  if (exec.scenario.iterationInTest >= cap) return;
   const response = http.get(target + "/api/products?limit=12", {
     redirects: 0, timeout: "2s", tags: { name: "/api/products" },
   });

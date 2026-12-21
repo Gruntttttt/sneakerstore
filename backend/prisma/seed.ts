@@ -53,7 +53,7 @@ async function seedDemoData(prisma: Prisma.TransactionClient) {
     { key: "shipping_fee", value: "30000", group: "shipping" },
     { key: "free_shipping_threshold", value: "1500000", group: "shipping" },
     { key: "about_story", value: "SneakerStore được thành lập với sứ mệnh mang đến những đôi giày sneaker và giày thể thao chính hãng, thiết kế hiện đại cùng trải nghiệm mua sắm trực tuyến minh bạch, nhanh chóng và tận tâm.", group: "content" },
-    { key: "shipping_policy", value: "Giao hàng toàn quốc từ 2–4 ngày làm việc. Miễn phí vận chuyển cho đơn hàng từ 1.500.000₫. Hỗ trợ kiểm tra hàng trước khi thanh toán COD.", group: "policy" },
+    { key: "shipping_policy", value: "Giao hàng toàn quốc từ 2–4 ngày làm việc. Hỗ trợ kiểm tra hàng trước khi thanh toán COD.", group: "policy" },
     { key: "return_policy", value: "Đổi size hoặc đổi trả miễn phí trong vòng 14 ngày kể từ ngày nhận hàng với điều kiện sản phẩm còn nguyên tem mác, hộp giày và chưa qua sử dụng ngoài trời.", group: "policy" },
     { key: "privacy_policy", value: "SneakerStore cam kết bảo mật tuyệt đối thông tin cá nhân và lịch sử giao dịch của khách hàng. Chúng tôi không lưu trữ thông tin thẻ ngân hàng và không chia sẻ dữ liệu cho bên thứ ba trái phép.", group: "policy" },
   ];

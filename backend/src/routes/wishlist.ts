@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { getCurrentUser } from "../lib/auth.js";
+import { withCatalogPrices } from "../lib/catalog-prices.js";
 
 const router = Router();
 
@@ -13,12 +14,16 @@ router.get("/", async (req, res) => {
   try {
     const user = await getCurrentUser(req);
     if (!user) {
+      if (req.query.requireAuth === "true") {
+        res.status(401).json({ error: "Phiên đã hết hạn. Vui lòng đăng nhập lại để xem danh sách yêu thích." });
+        return;
+      }
       res.json({ items: [], productIds: [] });
       return;
     }
 
     const wishlists = await prisma.wishlist.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, product: { isActive: true, deletedAt: null } },
       orderBy: { createdAt: "desc" },
       include: {
         product: {
@@ -32,7 +37,7 @@ router.get("/", async (req, res) => {
     });
 
     res.json({
-      items: wishlists.map((w) => w.product),
+      items: await withCatalogPrices(wishlists.map((w) => w.product)),
       productIds: wishlists.map((w) => w.productId),
     });
   } catch (error) {
@@ -66,6 +71,11 @@ router.post("/", async (req, res) => {
       return;
     }
 
+    const product = await prisma.product.findFirst({ where: { id: productId, isActive: true, deletedAt: null }, select: { id: true } });
+    if (!product) {
+      res.status(404).json({ error: "Sản phẩm không còn được bán." });
+      return;
+    }
     await prisma.wishlist.create({
       data: { userId: user.id, productId },
     });

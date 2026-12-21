@@ -9,24 +9,19 @@ import { formatVND } from "@/lib/utils";
 import { Button, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { CART_AVAILABILITY_LABELS, useCheckoutQuote } from "@/lib/use-checkout-quote";
 
 export default function CartPage() {
   const router = useRouter();
-  const { cartItems, cartSubtotal, refreshCart, initialized } = useStore();
+  const { cartItems, cartSubtotal, cartError, refreshCart, initialized } = useStore();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
-  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const { quote, error, loading, blocked, coupon, applyCoupon, refreshQuote } = useCheckoutQuote(cartItems, initialized && !cartError);
 
   useEffect(() => {
     refreshCart();
   }, [refreshCart]);
-
-  const freeShippingThreshold = 1500000;
-  const shippingFee = cartSubtotal >= freeShippingThreshold || cartSubtotal === 0 ? 0 : 30000;
-  const discount = appliedCoupon ? Math.min(appliedCoupon.discountAmount, cartSubtotal) : 0;
-  const total = Math.max(0, cartSubtotal - discount + shippingFee);
 
   const handleQtyChange = async (itemId: string, nextQty: number) => {
     setUpdatingId(itemId);
@@ -39,10 +34,12 @@ export default function CartPage() {
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Không thể cập nhật số lượng");
+        await refreshCart();
         return;
       }
       await refreshCart();
-      if (appliedCoupon) setAppliedCoupon(null);
+    } catch {
+      toast.error("Không thể cập nhật số lượng. Vui lòng thử lại.");
     } finally {
       setUpdatingId(null);
     }
@@ -51,41 +48,26 @@ export default function CartPage() {
   const handleRemove = async (itemId: string) => {
     setUpdatingId(itemId);
     try {
-      await fetch(`/api/cart/${itemId}`, { method: "DELETE" });
+      const res = await fetch(`/api/cart/${itemId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Cart removal failed");
       await refreshCart();
       toast.success("Đã xóa sản phẩm khỏi giỏ hàng");
-      if (appliedCoupon) setAppliedCoupon(null);
+    } catch {
+      toast.error("Không thể xóa sản phẩm. Vui lòng thử lại.");
     } finally {
       setUpdatingId(null);
     }
   };
 
-  const handleApplyCoupon = async (e: React.FormEvent) => {
+  const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!couponInput.trim()) return;
-    setValidatingCoupon(true);
-    try {
-      const res = await fetch("/api/coupons/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: couponInput.trim(), subtotal: cartSubtotal }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Mã giảm giá không hợp lệ");
-        setAppliedCoupon(null);
-        return;
-      }
-      setAppliedCoupon({ code: data.coupon.code, discountAmount: data.discountAmount });
-      toast.success(`Áp dụng mã ${data.coupon.code} thành công (-${formatVND(data.discountAmount)})`);
-    } finally {
-      setValidatingCoupon(false);
-    }
+    applyCoupon(couponInput);
   };
 
   const handleProceedCheckout = () => {
-    const url = appliedCoupon
-      ? `/checkout?coupon=${encodeURIComponent(appliedCoupon.code)}`
+    if (!quote || updatingId) return;
+    const url = quote.couponCode
+      ? `/checkout?coupon=${encodeURIComponent(quote.couponCode)}`
       : "/checkout";
     router.push(url);
   };
@@ -96,6 +78,10 @@ export default function CartPage() {
         Đang tải giỏ hàng...
       </div>
     );
+  }
+
+  if (cartError) {
+    return <div role="alert" className="mx-auto max-w-lg px-4 py-20 text-center">{cartError} <button className="underline" type="button" onClick={() => void refreshCart()}>Thử tải lại giỏ hàng</button></div>;
   }
 
   if (cartItems.length === 0) {
@@ -122,6 +108,11 @@ export default function CartPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <h1 className="text-2xl font-black text-zinc-950 sm:text-3xl">Giỏ hàng của bạn</h1>
       <p className="mt-1 text-sm text-zinc-500">{cartItems.length} dòng sản phẩm trong giỏ</p>
+      {blocked && (
+        <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          Kiểm tra các mặt hàng được đánh dấu. Hãy giảm số lượng hoặc xóa chúng trước khi thanh toán.
+        </p>
+      )}
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Cart items list */}
@@ -152,14 +143,17 @@ export default function CartPage() {
                   <span>Kho còn: {item.stock}</span>
                 </div>
                 <p className="mt-2 text-sm font-bold text-zinc-900">{formatVND(item.unitPrice)}</p>
+                {item.availability !== "AVAILABLE" && (
+                  <p className="mt-1 text-xs font-semibold text-amber-800">{CART_AVAILABILITY_LABELS[item.availability]}</p>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
                 <div className="inline-flex h-9 items-center rounded-xl border border-zinc-200 bg-zinc-50">
                   <button
                     type="button"
-                    disabled={updatingId === item.id || item.quantity <= 1}
-                    onClick={() => handleQtyChange(item.id, item.quantity - 1)}
+                    disabled={Boolean(updatingId) || item.quantity <= 1 || item.availability === "UNAVAILABLE" || item.availability === "OUT_OF_STOCK"}
+                    onClick={() => handleQtyChange(item.id, Math.min(item.quantity - 1, item.stock))}
                     className="flex h-full w-9 items-center justify-center text-zinc-700 hover:bg-zinc-200/60 disabled:opacity-40 cursor-pointer rounded-l-xl"
                     aria-label="Giảm số lượng"
                   >
@@ -168,7 +162,7 @@ export default function CartPage() {
                   <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
                   <button
                     type="button"
-                    disabled={updatingId === item.id || item.quantity >= item.stock}
+                    disabled={Boolean(updatingId) || item.availability !== "AVAILABLE" || item.quantity >= item.stock}
                     onClick={() => handleQtyChange(item.id, item.quantity + 1)}
                     className="flex h-full w-9 items-center justify-center text-zinc-700 hover:bg-zinc-200/60 disabled:opacity-40 cursor-pointer rounded-r-xl"
                     aria-label="Tăng số lượng"
@@ -178,10 +172,10 @@ export default function CartPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="text-base font-extrabold text-zinc-950">{formatVND(item.lineTotal)}</span>
+                  <span className="text-base font-extrabold text-zinc-950">{item.availability === "AVAILABLE" ? formatVND(item.lineTotal) : "Chưa tính"}</span>
                   <button
                     type="button"
-                    disabled={updatingId === item.id}
+                    disabled={Boolean(updatingId)}
                     onClick={() => handleRemove(item.id)}
                     aria-label="Xóa sản phẩm"
                     className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
@@ -216,37 +210,44 @@ export default function CartPage() {
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   placeholder="VD: WELCOME10"
                 />
-                <Button type="submit" variant="secondary" disabled={validatingCoupon}>
+                <Button type="submit" variant="secondary" disabled={blocked || loading}>
                   Áp dụng
                 </Button>
               </div>
-              {appliedCoupon && (
+              {quote?.couponCode && (
                 <p className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Đã áp dụng {appliedCoupon.code} (-{formatVND(discount)})
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Đã áp dụng {quote.couponCode}
                 </p>
               )}
+              {coupon && <button type="button" className="text-xs underline" onClick={() => { setCouponInput(""); applyCoupon(""); }}>Bỏ mã giảm giá</button>}
             </form>
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error} <button type="button" className="underline" onClick={async () => { await refreshCart(); refreshQuote(); }}>Tải lại báo giá</button>
+              </p>
+            )}
+            {loading && <p role="status" className="text-sm text-zinc-500">Đang tính tổng tiền…</p>}
 
             <div className="space-y-2.5 border-t border-zinc-100 pt-4 text-sm">
               <div className="flex justify-between text-zinc-600">
                 <span>Tạm tính</span>
-                <span className="font-semibold text-zinc-900">{formatVND(cartSubtotal)}</span>
+                <span className="font-semibold text-zinc-900">{formatVND(quote?.subtotal ?? cartSubtotal)}</span>
               </div>
-              {discount > 0 && (
+              {quote && quote.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Giảm giá ({appliedCoupon?.code})</span>
-                  <span className="font-semibold">-{formatVND(discount)}</span>
+                  <span>Giảm giá ({quote.couponCode})</span>
+                  <span className="font-semibold">-{formatVND(quote.discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-zinc-600">
                 <span>Phí vận chuyển</span>
                 <span className="font-semibold text-zinc-900">
-                  {shippingFee === 0 ? "Miễn phí" : formatVND(shippingFee)}
+                  {quote ? quote.shippingFee === 0 ? "Miễn phí" : formatVND(quote.shippingFee) : "—"}
                 </span>
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-black text-zinc-950">
                 <span>Tổng cộng</span>
-                <span className="text-orange-600">{formatVND(total)}</span>
+                <span className="text-orange-600">{quote ? formatVND(quote.totalAmount) : "—"}</span>
               </div>
             </div>
 
@@ -256,6 +257,7 @@ export default function CartPage() {
               size="lg"
               className="w-full"
               onClick={handleProceedCheckout}
+              disabled={!quote || Boolean(updatingId)}
             >
               Tiến hành thanh toán <ArrowRight className="h-4 w-4" />
             </Button>

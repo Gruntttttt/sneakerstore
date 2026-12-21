@@ -1,15 +1,22 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import {
   BannerPosition,
   OrderStatus,
+  PaymentMethod,
   PaymentStatus,
+  Prisma,
   ReviewStatus,
   UserRole,
 } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { couponSchema, productFormSchema } from "../lib/validators.js";
+import { dashboardPeriods, dashboardSeries } from "../lib/dashboard.js";
+import { lockProductForReview, updateReviewRating } from "../lib/review-rating.js";
+import { couponDate } from "../lib/coupon-rules.js";
 import { canTransitionOrderStatus, slugify } from "../lib/utils.js";
+import { hashToken } from "../lib/auth.js";
+import { isShippingSetting, parseShippingAmount } from "../lib/checkout.js";
 import {
   requireAdminMiddleware,
   type AuthenticatedRequest,
@@ -21,91 +28,51 @@ router.use(requireAdminMiddleware);
 // ==================== DASHBOARD ====================
 router.get("/dashboard", async (_req, res) => {
   try {
-    const [
-      totalProducts,
-      totalCustomers,
-      totalOrders,
-      pendingOrders,
-      validOrders,
-      topProducts,
-      lowStockVariants,
-    ] = await Promise.all([
-      prisma.product.count({ where: { deletedAt: null } }),
-      prisma.user.count({ where: { role: UserRole.CUSTOMER } }),
-      prisma.order.count(),
-      prisma.order.count({ where: { status: OrderStatus.PENDING } }),
-      prisma.order.findMany({
-        where: {
-          OR: [{ paymentStatus: PaymentStatus.PAID }, { status: OrderStatus.DELIVERED }],
-          status: { not: OrderStatus.CANCELLED },
-        },
-        select: { totalAmount: true, createdAt: true },
-      }),
-      prisma.product.findMany({
-        where: { deletedAt: null },
-        orderBy: { soldCount: "desc" },
-        take: 5,
-        include: { brand: { select: { name: true } } },
-      }),
-      prisma.productVariant.findMany({
-        where: { isActive: true, stock: { lte: 4 }, product: { deletedAt: null } },
-        orderBy: { stock: "asc" },
-        take: 8,
-        include: { product: { select: { id: true, name: true } } },
-      }),
-    ]);
-
-    const totalRevenue = validOrders.reduce((sum, o) => sum + o.totalAmount, 0);
-    const now = new Date();
-
-    const daily = Array.from({ length: 7 }).map((_, idx) => {
-      const d = new Date(now);
-      d.setDate(now.getDate() - (6 - idx));
-      const key = d.toISOString().slice(0, 10);
-      const matching = validOrders.filter((o) => o.createdAt.toISOString().slice(0, 10) === key);
-      return {
-        label: `${d.getDate()}/${d.getMonth() + 1}`,
-        revenue: matching.reduce((s, o) => s + o.totalAmount, 0),
-        orders: matching.length,
-      };
-    });
-
-    const weekly = Array.from({ length: 4 }).map((_, idx) => {
-      const end = new Date(now);
-      end.setDate(now.getDate() - (3 - idx) * 7);
-      const start = new Date(end);
-      start.setDate(end.getDate() - 7);
-      const matching = validOrders.filter((o) => o.createdAt > start && o.createdAt <= end);
-      return {
-        label: `Tuần ${idx + 1}`,
-        revenue: matching.reduce((s, o) => s + o.totalAmount, 0),
-        orders: matching.length,
-      };
-    });
-
-    const monthly = Array.from({ length: 6 }).map((_, idx) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - (5 - idx), 1);
-      const y = d.getFullYear();
-      const m = d.getMonth();
-      const matching = validOrders.filter(
-        (o) => o.createdAt.getFullYear() === y && o.createdAt.getMonth() === m
-      );
-      return {
-        label: `T${m + 1}/${String(y).slice(-2)}`,
-        revenue: matching.reduce((s, o) => s + o.totalAmount, 0),
-        orders: matching.length,
-      };
-    });
-
+    const periods = dashboardPeriods(new Date());
+    const paidWhere = {
+      status: PaymentStatus.PAID, paidAt: { not: null, lte: periods.through },
+      order: { paymentStatus: PaymentStatus.PAID, status: { not: OrderStatus.CANCELLED } },
+    } satisfies Prisma.PaymentWhereInput;
+    const groupedOrders = prisma.order.groupBy({
+      by: ["status", "paymentStatus"],
+      orderBy: { status: "asc" },
+      _count: { _all: true },
+    } satisfies Prisma.OrderGroupByArgs);
+    const [totalProducts, totalCustomers, orderGroups, revenue, receipts, placedOrders, topProducts, lowStockVariants]
+      = await prisma.$transaction([
+        prisma.product.count({ where: { deletedAt: null } }),
+        prisma.user.count({ where: { role: UserRole.CUSTOMER } }),
+        groupedOrders,
+        prisma.payment.aggregate({ where: paidWhere, _sum: { amount: true } }),
+        prisma.payment.findMany({
+          where: { ...paidWhere, paidAt: { gte: periods.from, lte: periods.through } },
+          select: { amount: true, paidAt: true },
+        }),
+        prisma.order.findMany({ where: { createdAt: { gte: periods.from, lte: periods.through } }, select: { createdAt: true } }),
+        prisma.product.findMany({
+          where: { deletedAt: null }, orderBy: { soldCount: "desc" }, take: 5,
+          include: { brand: { select: { name: true } } },
+        }),
+        prisma.productVariant.findMany({
+          where: { isActive: true, stock: { lte: 4 }, product: { deletedAt: null } },
+          orderBy: { stock: "asc" }, take: 8, include: { product: { select: { id: true, name: true } } },
+        }),
+      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    const ordersByStatus = Object.fromEntries(Object.values(OrderStatus).map((status) => [status, 0]));
+    const ordersByPaymentStatus = Object.fromEntries(Object.values(PaymentStatus).map((status) => [status, 0]));
+    let totalOrders = 0;
+    for (const group of orderGroups) {
+      ordersByStatus[group.status] += group._count._all;
+      ordersByPaymentStatus[group.paymentStatus] += group._count._all;
+      totalOrders += group._count._all;
+    }
     res.json({
-      totalRevenue,
-      totalOrders,
-      pendingOrders,
-      totalProducts,
-      totalCustomers,
-      daily,
-      weekly,
-      monthly,
+      totalRevenue: revenue._sum.amount ?? 0,
+      totalOrders, pendingOrders: ordersByStatus.PENDING, totalProducts, totalCustomers,
+      ordersByStatus, ordersByPaymentStatus, timeZone: "Asia/Ho_Chi_Minh",
+      daily: dashboardSeries(periods.daily, placedOrders, receipts),
+      weekly: dashboardSeries(periods.weekly, placedOrders, receipts),
+      monthly: dashboardSeries(periods.monthly, placedOrders, receipts),
       topProducts,
       lowStockVariants,
     });
@@ -199,20 +166,32 @@ router.post("/products", async (req, res) => {
   }
 });
 
+function inventoryVersion(variants: Prisma.ProductVariantGetPayload<object>[]) {
+  return hashToken(JSON.stringify([...variants].sort((left, right) => left.id.localeCompare(right.id))));
+}
+
+class AdminUpdateError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const inventoryConflict = "Sản phẩm hoặc tồn kho đã thay đổi. Hãy tải lại trang trước khi lưu.";
+
 router.get("/products/:id", async (req, res) => {
   try {
     const product = await prisma.product.findUnique({
       where: { id: req.params.id },
       include: {
         images: { orderBy: { sortOrder: "asc" } },
-        variants: { where: { isActive: true }, orderBy: [{ color: "asc" }, { size: "asc" }] },
+        variants: { orderBy: [{ color: "asc" }, { size: "asc" }] },
       },
     });
     if (!product) {
       res.status(404).json({ error: "Không tìm thấy sản phẩm" });
       return;
     }
-    res.json({ product });
+    res.json({ product: { ...product, inventoryVersion: inventoryVersion(product.variants) } });
   } catch (error) {
     console.error("GET /api/admin/products/:id error:", error);
     res.status(500).json({ error: "Không thể tải sản phẩm" });
@@ -243,55 +222,39 @@ router.patch("/products/:id", async (req, res) => {
 
     const data = parsed.data;
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.productImage.deleteMany({ where: { productId: id } });
-
       const existingVariants = await tx.productVariant.findMany({ where: { productId: id } });
-      const incomingIds = new Set(data.variants.map((v) => v.id).filter(Boolean));
-
-      for (const oldVar of existingVariants) {
-        if (!incomingIds.has(oldVar.id)) {
-          await tx.productVariant.update({
-            where: { id: oldVar.id },
-            data: { isActive: false, stock: 0 },
-          });
-        }
+      const submittedIds = data.variants.flatMap((variant) => variant.id ? [variant.id] : []);
+      const incomingIds = new Set(submittedIds);
+      const existingIds = new Set(existingVariants.map((variant) => variant.id));
+      if (incomingIds.size !== submittedIds.length || submittedIds.some((variantId) => !existingIds.has(variantId))) {
+        throw new AdminUpdateError(400, "Biến thể bị lặp hoặc không thuộc sản phẩm đang sửa.");
+      }
+      if (data.inventoryVersion !== inventoryVersion(existingVariants)) {
+        throw new AdminUpdateError(409, inventoryConflict);
       }
 
+      await tx.productImage.deleteMany({ where: { productId: id } });
+      const removedIds = existingVariants.filter((variant) => variant.isActive && !incomingIds.has(variant.id)).map((variant) => variant.id);
+      if (removedIds.length) {
+        await tx.productVariant.updateMany({ where: { id: { in: removedIds }, productId: id }, data: { isActive: false } });
+      }
       for (const v of data.variants) {
+        const variant = {
+          sku: v.sku.toUpperCase(),
+          size: v.size,
+          color: v.color,
+          colorHex: v.colorHex || null,
+          stock: v.stock,
+          priceOverride: v.priceOverride && v.priceOverride > 0 ? v.priceOverride : null,
+          isActive: v.isActive,
+        };
         if (v.id) {
           await tx.productVariant.update({
-            where: { id: v.id },
-            data: {
-              sku: v.sku.toUpperCase(),
-              size: v.size,
-              color: v.color,
-              colorHex: v.colorHex || null,
-              stock: v.stock,
-              priceOverride: v.priceOverride && v.priceOverride > 0 ? v.priceOverride : null,
-              isActive: v.isActive,
-            },
+            where: { id: v.id, productId: id },
+            data: variant,
           });
         } else {
-          await tx.productVariant.upsert({
-            where: { productId_size_color: { productId: id, size: v.size, color: v.color } },
-            update: {
-              sku: v.sku.toUpperCase(),
-              colorHex: v.colorHex || null,
-              stock: v.stock,
-              priceOverride: v.priceOverride && v.priceOverride > 0 ? v.priceOverride : null,
-              isActive: v.isActive,
-            },
-            create: {
-              productId: id,
-              sku: v.sku.toUpperCase(),
-              size: v.size,
-              color: v.color,
-              colorHex: v.colorHex || null,
-              stock: v.stock,
-              priceOverride: v.priceOverride && v.priceOverride > 0 ? v.priceOverride : null,
-              isActive: v.isActive,
-            },
-          });
+          await tx.productVariant.create({ data: { ...variant, productId: id } });
         }
       }
 
@@ -322,10 +285,22 @@ router.patch("/products/:id", async (req, res) => {
         },
         include: { images: true, variants: true },
       });
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
-    res.json({ product: updated });
+    res.json({ product: { ...updated, inventoryVersion: inventoryVersion(updated.variants) } });
   } catch (error) {
+    if (error instanceof AdminUpdateError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      res.status(409).json({ error: inventoryConflict });
+      return;
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      res.status(409).json({ error: "SKU hoặc tổ hợp kích thước và màu sắc đã tồn tại." });
+      return;
+    }
     console.error("PATCH /api/admin/products/:id error:", error);
     res.status(500).json({ error: "Không thể cập nhật sản phẩm" });
   }
@@ -348,6 +323,7 @@ router.delete("/products/:id", async (req, res) => {
 const updateOrderSchema = z.object({
   status: z.nativeEnum(OrderStatus).optional(),
   paymentStatus: z.nativeEnum(PaymentStatus).optional(),
+  confirmCodPayment: z.literal(true).optional(),
   note: z.string().trim().max(400).optional(),
 });
 
@@ -380,6 +356,7 @@ router.get("/orders/:id", async (req, res) => {
       where: { id: req.params.id },
       include: {
         items: true,
+        payments: { select: { status: true, amount: true, paidAt: true, provider: true } },
         statusHistory: {
           orderBy: { createdAt: "asc" },
           include: { changedBy: { select: { name: true, role: true } } },
@@ -416,7 +393,7 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
       return;
     }
 
-    const { status, paymentStatus, note } = parsed.data;
+    const { status, paymentStatus, confirmCodPayment, note } = parsed.data;
     if (status && !canTransitionOrderStatus(order.status, status)) {
       res.status(400).json({
         error: `Không thể chuyển trạng thái đơn hàng từ ${order.status} sang ${status}.`,
@@ -424,18 +401,23 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
       return;
     }
 
+    const isCod = order.paymentMethod === PaymentMethod.COD;
+    if (confirmCodPayment && (!isCod || order.status !== OrderStatus.DELIVERED || order.paymentStatus !== PaymentStatus.UNPAID || status || paymentStatus)) {
+      res.status(400).json({ error: "Chỉ xác nhận thu COD riêng cho đơn đã giao và chưa thu tiền." });
+      return;
+    }
+    if (isCod && paymentStatus && paymentStatus !== order.paymentStatus) {
+      res.status(400).json({ error: "Hãy dùng thao tác xác nhận đã thu tiền COD khi đơn đã giao." });
+      return;
+    }
+    if (isCod && status === OrderStatus.CANCELLED && order.paymentStatus === PaymentStatus.PAID) {
+      res.status(400).json({ error: "Đơn COD đã thu tiền cần được đối soát trước khi hủy." });
+      return;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const nextStatus = status ?? order.status;
-      let nextPaymentStatus = paymentStatus ?? order.paymentStatus;
-
-      if (
-        nextStatus === OrderStatus.DELIVERED &&
-        order.paymentMethod === "COD" &&
-        !paymentStatus &&
-        order.paymentStatus === PaymentStatus.UNPAID
-      ) {
-        nextPaymentStatus = PaymentStatus.PAID;
-      }
+      const nextPaymentStatus = confirmCodPayment ? PaymentStatus.PAID : paymentStatus ?? order.paymentStatus;
 
       const changed = await tx.order.updateMany({
         where: { id: order.id, status: order.status, paymentStatus: order.paymentStatus },
@@ -473,13 +455,21 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
       }
 
       if (nextPaymentStatus !== order.paymentStatus) {
-        await tx.payment.updateMany({
-          where: { orderId: order.id },
+        if (confirmCodPayment && await tx.payment.count({ where: { orderId: order.id } }) !== 1) {
+          throw new AdminUpdateError(409, "Bản ghi thanh toán COD chưa nhất quán. Hãy kiểm tra đơn hàng.");
+        }
+        const payments = await tx.payment.updateMany({
+          where: confirmCodPayment
+            ? { orderId: order.id, provider: PaymentMethod.COD, status: PaymentStatus.UNPAID, paidAt: null, amount: order.totalAmount }
+            : { orderId: order.id },
           data: {
             status: nextPaymentStatus,
             paidAt: nextPaymentStatus === PaymentStatus.PAID ? new Date() : undefined,
           },
         });
+        if (confirmCodPayment && payments.count !== 1) {
+          throw new AdminUpdateError(409, "Bản ghi thanh toán COD chưa nhất quán. Hãy kiểm tra đơn hàng.");
+        }
       }
 
       return tx.order.findUniqueOrThrow({ where: { id: order.id } });
@@ -491,6 +481,10 @@ router.patch("/orders/:id", async (req: AuthenticatedRequest, res) => {
     }
     res.json({ order: updated });
   } catch (error) {
+    if (error instanceof AdminUpdateError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
     console.error("PATCH /api/admin/orders/:id error:", error);
     res.status(500).json({ error: "Không thể cập nhật đơn hàng" });
   }
@@ -611,7 +605,12 @@ router.post("/categories", async (req, res) => {
 
 router.patch("/categories/:id", async (req, res) => {
   try {
-    const body = req.body as Record<string, unknown>;
+    const parsed = categorySchema.pick({ name: true, description: true, isActive: true }).partial().extend({ sortOrder: z.number().int().optional() }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Thông tin danh mục không hợp lệ." });
+      return;
+    }
+    const body = parsed.data;
     const category = await prisma.category.update({
       where: { id: req.params.id },
       data: {
@@ -631,7 +630,7 @@ router.patch("/categories/:id", async (req, res) => {
 router.delete("/categories/:id", async (req, res) => {
   try {
     const count = await prisma.product.count({
-      where: { categoryId: req.params.id, deletedAt: null },
+      where: { categoryId: req.params.id },
     });
     if (count > 0) {
       res.status(400).json({
@@ -642,6 +641,10 @@ router.delete("/categories/:id", async (req, res) => {
     await prisma.category.delete({ where: { id: req.params.id } });
     res.json({ success: true });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      res.status(409).json({ error: "Danh mục đang được tham chiếu. Hãy ẩn danh mục thay vì xóa." });
+      return;
+    }
     console.error("DELETE /api/admin/categories/:id error:", error);
     res.status(500).json({ error: "Không thể xóa danh mục" });
   }
@@ -739,65 +742,74 @@ router.get("/coupons", async (_req, res) => {
   }
 });
 
+function adminCouponData(input: unknown) {
+  const parsed = couponSchema.safeParse(input);
+  if (!parsed.success) throw new AdminUpdateError(400, parsed.error.issues[0]?.message || "Dữ liệu mã giảm giá không hợp lệ.");
+  const data = parsed.data;
+  const startsAt = couponDate(data.startsAt);
+  const expiresAt = couponDate(data.expiresAt, true);
+  if (!startsAt || !expiresAt || startsAt >= expiresAt) {
+    throw new AdminUpdateError(400, "Ngày kết thúc phải sau ngày bắt đầu và có định dạng hợp lệ.");
+  }
+  return { ...data, description: data.description || null, maxDiscount: data.maxDiscount || null,
+    usageLimit: data.usageLimit ?? null, startsAt, expiresAt };
+}
+
+function couponAdminError(res: Response, error: unknown) {
+  if (error instanceof AdminUpdateError) {
+    res.status(error.status).json({ error: error.message });
+  } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    res.status(409).json({ error: "Mã giảm giá này đã tồn tại." });
+  } else {
+    console.error("Admin coupon mutation error:", error);
+    res.status(500).json({ error: "Không thể lưu thay đổi mã giảm giá." });
+  }
+}
+
 router.post("/coupons", async (req, res) => {
   try {
-    const parsed = couponSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Dữ liệu mã giảm giá không hợp lệ",
-      });
-      return;
-    }
-    const d = parsed.data;
-    const coupon = await prisma.coupon.create({
-      data: {
-        code: d.code,
-        description: d.description || null,
-        type: d.type,
-        value: d.value,
-        maxDiscount: d.maxDiscount && d.maxDiscount > 0 ? d.maxDiscount : null,
-        minOrderValue: d.minOrderValue,
-        usageLimit: d.usageLimit && d.usageLimit > 0 ? d.usageLimit : null,
-        startsAt: new Date(d.startsAt),
-        expiresAt: new Date(d.expiresAt),
-        isActive: d.isActive,
-      },
-    });
+    const coupon = await prisma.coupon.create({ data: adminCouponData(req.body) });
     res.status(201).json({ coupon });
   } catch (error) {
-    console.error("POST /api/admin/coupons error:", error);
-    res.status(500).json({ error: "Không thể tạo mã giảm giá (mã có thể đã tồn tại)" });
+    couponAdminError(res, error);
   }
 });
 
 router.patch("/coupons/:id", async (req, res) => {
   try {
-    const body = req.body as Record<string, unknown>;
-    const coupon = await prisma.coupon.update({
-      where: { id: req.params.id },
-      data: {
-        isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
-        description: typeof body.description === "string" ? body.description : undefined,
-        usageLimit: body.usageLimit !== undefined ? Number(body.usageLimit) || null : undefined,
-      },
+    const existing = await prisma.coupon.findUnique({ where: { id: req.params.id } });
+    if (!existing) throw new AdminUpdateError(404, "Không tìm thấy mã giảm giá.");
+    if (Object.keys(req.body ?? {}).length === 1 && typeof req.body.isActive === "boolean") {
+      const coupon = await prisma.coupon.update({ where: { id: existing.id }, data: { isActive: req.body.isActive } });
+      res.json({ coupon });
+      return;
+    }
+    const data = adminCouponData({
+      ...existing, description: existing.description ?? "",
+      startsAt: existing.startsAt.toISOString(), expiresAt: existing.expiresAt.toISOString(), ...req.body,
     });
-    res.json({ coupon });
+    if (data.code !== existing.code && existing.usedCount > 0) {
+      throw new AdminUpdateError(409, "Mã đã được sử dụng. Hãy tắt mã cũ và tạo mã khác nếu cần đổi tên.");
+    }
+    const changed = await prisma.coupon.updateMany({ where: { id: existing.id, updatedAt: existing.updatedAt }, data });
+    if (!changed.count) throw new AdminUpdateError(409, "Mã vừa thay đổi. Vui lòng tải lại.");
+    res.json({ coupon: await prisma.coupon.findUnique({ where: { id: existing.id } }) });
   } catch (error) {
-    console.error("PATCH /api/admin/coupons/:id error:", error);
-    res.status(500).json({ error: "Không thể cập nhật mã giảm giá" });
+    couponAdminError(res, error);
   }
 });
 
 router.delete("/coupons/:id", async (req, res) => {
   try {
-    await prisma.coupon.delete({ where: { id: req.params.id } });
+    const deleted = await prisma.coupon.deleteMany({
+      where: { id: req.params.id, usedCount: 0, usages: { none: {} } },
+    });
+    if (!deleted.count) throw new AdminUpdateError(409, "Mã đã được sử dụng hoặc không còn tồn tại. Hãy tắt mã để giữ lịch sử.");
     res.json({ success: true });
   } catch (error) {
-    console.error("DELETE /api/admin/coupons/:id error:", error);
-    res.status(500).json({ error: "Không thể xóa mã giảm giá" });
+    couponAdminError(res, error);
   }
 });
-
 // ==================== REVIEWS ====================
 const moderateSchema = z.object({
   status: z.nativeEnum(ReviewStatus),
@@ -830,30 +842,27 @@ router.patch("/reviews/:id", async (req: AuthenticatedRequest, res) => {
       return;
     }
 
-    const review = await prisma.review.update({
-      where: { id: req.params.id },
-      data: {
-        status: parsed.data.status,
-        moderationNote: parsed.data.moderationNote || null,
-        moderatedById: admin.id,
-        moderatedAt: new Date(),
-      },
+    const review = await prisma.$transaction(async (tx) => {
+      const where = { id: req.params.id };
+      const current = await tx.review.findUnique({ where, select: { productId: true } });
+      if (!current) return null;
+      await lockProductForReview(tx, current.productId);
+      const moderated = await tx.review.update({
+        where,
+        data: {
+          status: parsed.data.status,
+          moderationNote: parsed.data.moderationNote || null,
+          moderatedById: admin.id,
+          moderatedAt: new Date(),
+        },
+      });
+      await updateReviewRating(tx, current.productId);
+      return moderated;
     });
-
-    const agg = await prisma.review.aggregate({
-      where: { productId: review.productId, status: ReviewStatus.PUBLISHED },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
-
-    await prisma.product.update({
-      where: { id: review.productId },
-      data: {
-        ratingAvg: Number((agg._avg.rating ?? 0).toFixed(2)),
-        ratingCount: agg._count.rating,
-      },
-    });
-
+    if (!review) {
+      res.status(404).json({ error: "Không tìm thấy đánh giá" });
+      return;
+    }
     res.json({ review });
   } catch (error) {
     console.error("PATCH /api/admin/reviews/:id error:", error);
@@ -950,6 +959,9 @@ const settingsSchema = z.object({
       key: z.string().min(1),
       value: z.string(),
       group: z.string().default("general"),
+    }).refine(({ key, value }) => !isShippingSetting(key) || parseShippingAmount(value) !== undefined, {
+      message: "Phí vận chuyển và ngưỡng miễn phí phải là số nguyên VND không âm, tối đa 2.147.483.647.",
+      path: ["value"],
     })
   ),
 });
@@ -969,7 +981,7 @@ router.put("/settings", async (req, res) => {
   try {
     const parsed = settingsSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Dữ liệu cài đặt không hợp lệ" });
+      res.status(400).json({ error: parsed.error.issues[0]?.message || "Dữ liệu cài đặt không hợp lệ" });
       return;
     }
 

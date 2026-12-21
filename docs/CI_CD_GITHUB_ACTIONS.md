@@ -8,7 +8,7 @@ Mở [GitHub Actions](https://github.com/Gruntttttt/sneakerstore/actions/workflo
 | --- | --- |
 | Push `feature/cicd`, PR vào `main`, chạy thủ công trên nhánh thử | Chạy CI Docker và diễn tập rollback. Không dùng khóa VPS. |
 | Push hoặc chạy thủ công trên `main` | Sau khi hai job đầu đạt, build và push ba image production lên GitHub Container Registry (GHCR). Lưu artifact `release-manifest`. |
-| Như dòng trên, kèm biến repository `DEPLOY_ENABLED=true` | Job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
+| Run workflow trên `main` với `deploy_production` bật và biến repository `DEPLOY_ENABLED=true` | Sau khi CI, drill và publish đạt, job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
 
 [ci-cd.yml](../.github/workflows/ci-cd.yml) nối các job bằng `needs`. Nếu test thất bại, job publish bị bỏ qua, kéo theo job deploy. Một lượt xanh với deploy là `Skipped` chưa chứng minh VPS đã cập nhật.
 
@@ -62,7 +62,21 @@ Job deploy dùng environment `production`. Trong [Settings → Environments](htt
 | `VPS_KNOWN_HOSTS` | Một dòng dạng `[HOST]:8686 ssh-ed25519 AAAA...` với HOST giống hệt `VPS_HOST`. Lấy hai trường cuối từ `sudo cat /etc/ssh/ssh_host_ed25519_key.pub` qua console VPS đã xác thực. Đây là khóa công khai của **máy chủ**, khác khóa CI. |
 | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | Khi SSH chỉ qua Tailscale, quản trị viên mạng cấp OAuth client có quyền ghi `auth_keys` và tag `tag:ci`. Cấp đường mạng từ tag đó tới đúng VPS TCP 8686. Xem [Tailscale GitHub Action](https://github.com/tailscale/github-action). |
 
-Trong **Repository variables**, đặt `USE_TAILSCALE=true` nếu dùng mạng quản trị Tailscale của Zhost. Không mở SSH công khai chỉ để runner truy cập. Bật `DEPLOY_ENABLED=true` sau khi xác nhận quyền GHCR, kết nối, cấu hình và tài nguyên VPS. Trên Actions chọn **Run workflow → main**, để `fail_test` tắt. Thay đổi biến không tự khởi động một lượt chạy. Những lần push main sau sẽ tự chạy.
+Trong **Repository variables**, đặt `USE_TAILSCALE=true` nếu dùng mạng quản trị Tailscale của Zhost. Không mở SSH công khai chỉ để runner truy cập. Bật `DEPLOY_ENABLED=true` sau khi xác nhận quyền GHCR, kết nối, cấu hình và tài nguyên VPS.
+
+Sau khi nhóm duyệt đợt triển khai, chọn **Actions → Run workflow → main**, bật `deploy_production` và để `fail_test` tắt. Lượt push lên `main` tự chạy CI, drill và publish image. Job SSH chỉ chạy từ lượt thủ công có yêu cầu triển khai.
+
+Nếu đề bài yêu cầu mỗi lần push `main` tự xếp lịch deploy, có thể dùng GitHub Environment `production` với người duyệt bắt buộc để giữ bước phê duyệt trước SSH. Chỉ chuyển trigger sau khi xác minh quy tắc bảo vệ thực sự chặn một lượt chưa được duyệt. Workflow hiện tại dùng trigger thủ công.
+
+### Cửa sổ bảo trì riêng SneakerStore
+
+Chế độ này dành cho bản cập nhật chỉ thay image ứng dụng. PostgreSQL, Nginx và connector phải khớp với image đang chạy. Cả hai bộ image của release hiện tại và release trước phải còn trong cache. Trong cửa sổ dự kiến, lấy nhiều mẫu với `sudo /opt/sneakerstore/infra/zhost/preflight.sh --maintenance` trước khi nạp image hoặc `--activate` khi đã xác minh đủ ba digest trong cache. Chỉ quản trị viên mở chế độ bằng tệp root:0600 `/etc/sneakerstore/maintenance-deploy.enabled` sau khi nhóm duyệt cửa sổ. Gỡ tệp khi kết thúc cửa sổ.
+
+Worker lấy khóa vận hành, kiểm tra cấu hình, tạo backup đã xác minh rồi ghi bản ghi phục hồi. Nếu cả ba digest đã có trong cache, worker bỏ qua pha dừng và tải. Nếu thiếu digest, preflight `--update` với ngưỡng cold pull hiện hành phải đạt trước khi dừng backend và frontend. Khách có thể nhận 503 trong pha tải image. PostgreSQL, Nginx, connector và monitoring tiếp tục chạy. Sau khi tải, worker khởi động lại bản đang phục vụ và kiểm tra hai endpoint phiên bản qua gateway. Pha `--activate` giữ nguyên 4.080 MiB dự phòng đĩa sau khi slot image đã được sử dụng. Migration chỉ chạy khi pha này đạt. Health check cuối tiếp tục xác minh dữ liệu và nội dung qua Nginx.
+
+Nếu pull, migration hoặc xác minh thất bại, worker khôi phục bộ image đang phục vụ trước khi bắt đầu. Nếu worker chết hoặc host khởi động lại giữa chừng, watchdog của SneakerStore thử lại từ bản ghi `maintenance.pending`. Quản trị viên có thể chạy `sudo /opt/sneakerstore/infra/zhost/deploy.sh --recover-pending` để yêu cầu kiểm tra lại ngay. Recovery đợi migration còn chạy kết thúc và tôn trọng resource guard cùng ngưỡng khởi động lại. Kiểm tra log deploy và `journalctl -u sneakerstore-watchdog.service` trước khi mở đợt triển khai khác.
+
+Rollback giữ schema theo hướng tiến. Mỗi migration phải tương thích với bản API hiện đang chạy, kể cả khi chỉ một phần chuỗi migration hoàn thành. Restore DB là thao tác phục hồi riêng, có kiểm tra backup và phê duyệt.
 
 ## 5. Kiểm thử và đọc kết quả
 
@@ -81,4 +95,4 @@ Hai lượt chạy ngày 18/12/2026 trên nhánh `feature/cicd`, commit `1372c60
 
 Lần đầu chưa có bản ổn định để khôi phục. Lỗi trước khi đổi ứng dụng giữ bản cũ. Lỗi sau khi đổi khiến worker khôi phục và xác minh lại bản đã chạy trước đó. Lượt deploy vẫn báo **failed** dù rollback thành công. Rollback chỉ đổi image, không tự hạ schema DB. Dùng migration tương thích ngược và kiểm tra backup trước khi đổi schema.
 
-Nếu mất SSH hoặc Actions bị hủy, worker trên VPS có thể còn chạy. Đọc ID trong log, đối chiếu `/var/lib/sneakerstore/deploy/<id>.log` và `<id>.rc` bằng sudo trước khi thử lại. Để ngừng tự động triển khai cho các lượt sau, đặt `DEPLOY_ENABLED=false`.
+Nếu mất SSH hoặc Actions bị hủy, worker trên VPS có thể còn chạy. Đọc ID trong log, đối chiếu `/var/lib/sneakerstore/deploy/<id>.log` và `<id>.rc` bằng sudo trước khi thử lại. Để khóa job triển khai cho các lượt sau, đặt `DEPLOY_ENABLED=false`.

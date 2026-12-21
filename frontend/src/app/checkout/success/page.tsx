@@ -64,6 +64,20 @@ export default async function CheckoutSuccessPage({
               <span className="text-zinc-500">Trạng thái</span>
               <span className="font-bold text-amber-700">{ORDER_STATUS_LABELS[order.status]}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500">Tạm tính</span>
+              <span>{formatVND(order.subtotal)}</span>
+            </div>
+            {order.discountAmount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Giảm giá</span>
+                <span>-{formatVND(order.discountAmount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-zinc-500">Phí vận chuyển</span>
+              <span>{order.shippingFee ? formatVND(order.shippingFee) : "Miễn phí"}</span>
+            </div>
             <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-black">
               <span>Tổng thanh toán</span>
               <span className="text-orange-600">{formatVND(order.totalAmount)}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Heart, Star, ArrowUpRight } from "lucide-react";
 import { useStore } from "@/store/use-store";
 import { calcDiscountPercent, formatVND } from "@/lib/utils";
@@ -14,6 +15,8 @@ export interface ProductCardData {
   slug: string;
   basePrice: number;
   salePrice: number | null;
+  catalogPrice: number;
+  catalogPriceVaries: boolean;
   ratingAvg?: number;
   ratingCount?: number;
   brand: { name: string; slug: string };
@@ -37,20 +40,23 @@ export function ProductCard({
   const router = useRouter();
   const { wishlistIds, toggleWishlist } = useStore();
   const isWished = wishlistIds.includes(product.id);
+  const [updatingWishlist, setUpdatingWishlist] = useState(false);
 
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
   const inStock = totalStock > 0;
-  const discount = calcDiscountPercent(product.basePrice, product.salePrice);
-  const displayPrice = product.salePrice ?? product.basePrice;
-  const primaryImg = product.images[0]?.url || "/images/shoes/sneaker-01.jpg";
+  const displayPrice = product.catalogPrice;
+  const discount = product.catalogPriceVaries ? 0 : calcDiscountPercent(product.basePrice, displayPrice);
+  const primaryImg = product.images[0]?.url || "";
 
   const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const res = await toggleWishlist(product.id);
+    if (updatingWishlist) return;
+    setUpdatingWishlist(true);
+    const res = await toggleWishlist(product.id).finally(() => setUpdatingWishlist(false));
     if (!res.ok) {
       toast.error(res.error || "Vui lòng đăng nhập để yêu thích sản phẩm");
-      router.push("/login");
+      if (res.status === 401) router.push("/login");
       return;
     }
     toast.success(res.wished ? "Đã thêm vào danh sách yêu thích" : "Đã xóa khỏi danh sách yêu thích");
@@ -88,6 +94,7 @@ export function ProductCard({
         <button
           type="button"
           onClick={handleWishlist}
+          disabled={updatingWishlist}
           aria-label={isWished ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
           className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition cursor-pointer ${
             isWished
@@ -125,7 +132,7 @@ export function ProductCard({
         </Link>
 
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-base font-extrabold text-zinc-950">{formatVND(displayPrice)}</span>
+          <span className="text-base font-extrabold text-zinc-950">{product.catalogPriceVaries ? "Từ " : ""}{formatVND(displayPrice)}</span>
           {discount > 0 && (
             <span className="text-xs font-medium text-zinc-400 line-through">
               {formatVND(product.basePrice)}

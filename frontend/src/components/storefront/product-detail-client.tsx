@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Heart,
@@ -21,6 +21,7 @@ import { calcDiscountPercent, formatVND, getEffectivePrice } from "@/lib/utils";
 import { Button, Textarea, Input } from "@/components/ui/primitives";
 import { toast } from "sonner";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
+import { requestJson, requestMessage } from "@/lib/client-request";
 
 interface VariantDTO {
   id: string;
@@ -74,7 +75,7 @@ export function ProductDetailClient({
   const isWished = wishlistIds.includes(product.id);
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const sizeGuide = useRef<HTMLDialogElement>(null);
 
   // Extract unique colors
   const colors = useMemo(() => {
@@ -108,6 +109,7 @@ export function ProductDetailClient({
 
   // Reviews state
   const [reviews, setReviews] = useState<ReviewDTO[]>(initialReviews);
+  const reviewAverage = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0;
   const [rating, setRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState("");
   const [reviewComment, setReviewComment] = useState("");
@@ -162,7 +164,7 @@ export function ProductDetailClient({
     const res = await toggleWishlist(product.id);
     if (!res.ok) {
       toast.error(res.error || "Vui lòng đăng nhập");
-      router.push("/login");
+      if (res.status === 401) router.push("/login");
       return;
     }
     toast.success(res.wished ? "Đã thêm vào danh sách yêu thích" : "Đã bỏ khỏi danh sách yêu thích");
@@ -170,13 +172,14 @@ export function ProductDetailClient({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingReview) return;
     if (!reviewComment.trim()) {
       toast.error("Vui lòng nhập nội dung nhận xét");
       return;
     }
     setSubmittingReview(true);
     try {
-      const res = await fetch("/api/reviews", {
+      const { review } = await requestJson<{ review: ReviewDTO }>("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -186,26 +189,13 @@ export function ProductDetailClient({
           comment: reviewComment,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Không thể gửi đánh giá");
-        return;
-      }
       toast.success("Cảm ơn bạn đã đánh giá sản phẩm!");
-      setReviews((prev) => [
-        {
-          id: data.review.id,
-          rating: data.review.rating,
-          title: data.review.title,
-          comment: data.review.comment,
-          createdAt: data.review.createdAt,
-          user: { name: data.review.user.name },
-        },
-        ...prev.filter((r) => r.id !== data.review.id),
-      ]);
+      setReviews((prev) => [review, ...prev.filter((entry) => entry.id !== review.id)]);
       setReviewTitle("");
       setReviewComment("");
       router.refresh();
+    } catch (error) {
+      toast.error(requestMessage(error));
     } finally {
       setSubmittingReview(false);
     }
@@ -270,10 +260,10 @@ export function ProductDetailClient({
               <span className="text-xs font-bold uppercase tracking-widest text-orange-600">
                 {product.brand.name} • {product.category.name}
               </span>
-              {product.ratingCount > 0 && (
+              {reviews.length > 0 && (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-zinc-800">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  {product.ratingAvg.toFixed(1)} ({product.ratingCount} đánh giá)
+                  {reviewAverage.toFixed(1)} ({reviews.length} đánh giá)
                 </span>
               )}
             </div>
@@ -332,7 +322,7 @@ export function ProductDetailClient({
               </p>
               <button
                 type="button"
-                onClick={() => setSizeGuideOpen(true)}
+                onClick={() => sizeGuide.current?.showModal()}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:underline cursor-pointer"
               >
                 <Ruler className="h-3.5 w-3.5" /> Hướng dẫn chọn size
@@ -447,7 +437,7 @@ export function ProductDetailClient({
           <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 space-y-2.5 text-xs text-zinc-600">
             <div className="flex items-center gap-2.5">
               <Truck className="h-4 w-4 text-orange-600 shrink-0" />
-              <span>Miễn phí giao hàng cho đơn từ 1.500.000₫ (COD toàn quốc).</span>
+              <span>COD toàn quốc. Xem phí vận chuyển trong giỏ hàng.</span>
             </div>
             <div className="flex items-center gap-2.5">
               <RefreshCw className="h-4 w-4 text-orange-600 shrink-0" />
@@ -476,7 +466,7 @@ export function ProductDetailClient({
             <h2 className="text-xl font-extrabold text-zinc-950">Đánh giá từ khách hàng</h2>
             <p className="text-sm text-zinc-500">
               {reviews.length > 0
-                ? `Điểm trung bình ${product.ratingAvg.toFixed(1)}/5 từ ${reviews.length} đánh giá đã xác minh`
+                ? `Điểm trung bình ${reviewAverage.toFixed(1)}/5 từ ${reviews.length} đánh giá đã xác minh`
                 : "Chưa có đánh giá nào cho sản phẩm này."}
             </p>
           </div>
@@ -505,11 +495,13 @@ export function ProductDetailClient({
                 ))}
               </div>
               <Input
+                aria-label="Tiêu đề đánh giá"
                 value={reviewTitle}
                 onChange={(e) => setReviewTitle(e.target.value)}
                 placeholder="Tiêu đề ngắn (không bắt buộc)"
               />
               <Textarea
+                aria-label="Nội dung đánh giá"
                 rows={3}
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
@@ -564,15 +556,16 @@ export function ProductDetailClient({
       </section>
 
       {/* Size Guide Modal */}
-      {sizeGuideOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setSizeGuideOpen(false)} />
-          <div className="relative z-10 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+      <dialog ref={sizeGuide} aria-labelledby="size-guide-title"
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+        className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-3xl bg-white shadow-2xl backdrop:bg-black/50">
+          <div className="p-6">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <h3 className="text-lg font-extrabold text-zinc-950">Bảng quy đổi kích thước giày</h3>
+              <h3 id="size-guide-title" className="text-lg font-extrabold text-zinc-950">Bảng quy đổi kích thước giày</h3>
               <button
                 type="button"
-                onClick={() => setSizeGuideOpen(false)}
+                aria-label="Đóng bảng kích thước"
+                onClick={() => sizeGuide.current?.close()}
                 className="rounded-lg p-1.5 hover:bg-zinc-100 cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -612,8 +605,7 @@ export function ProductDetailClient({
               Mẹo: Nếu bàn chân bè ngang, bạn nên tăng thêm 0.5 – 1 size để mang thoải mái hơn.
             </p>
           </div>
-        </div>
-      )}
+      </dialog>
     </div>
   );
 }

@@ -56,7 +56,7 @@ export default async function AccountOrderDetailPage({
           <div className="rounded-2xl bg-zinc-50 p-4 space-y-1">
             <p className="text-xs font-bold uppercase text-zinc-400">Thông tin nhận hàng</p>
             <p className="font-bold text-zinc-950">{order.receiverName}</p>
-            <p className="text-zinc-600">
+            <p className="text-zinc-600 [overflow-wrap:anywhere]">
               {order.receiverPhone} • {order.receiverEmail}
             </p>
             <p className="text-zinc-600">

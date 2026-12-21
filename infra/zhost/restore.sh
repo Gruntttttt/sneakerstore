@@ -6,8 +6,8 @@
 #   restore.sh live   <dir>/<stamp> --confirm   replace the live database (and uploads) with that backup.
 #                                               Takes a safety backup first; backend is stopped meanwhile
 #                                               (the gateway keeps serving cached pages / a 503 page).
-# <stamp> is the path prefix printed by backup.sh, e.g. /var/backups/sneakerstore/20261214T033000Z
-# Encrypted sets (*.gpg) must be decrypted first on the machine that holds the private key.
+# Legacy backups use a path prefix. V2 directories use backup-verify.sh for integrity
+# checking and explicitly isolated fixture verification.
 set -Eeuo pipefail
 SS_SCRIPT=restore
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -15,10 +15,21 @@ SS_SCRIPT=restore
 mode="${1:-}"; set_prefix="${2:-}"
 [[ "${mode}" == verify || "${mode}" == live ]] || ss_die "usage: restore.sh verify|live <backup-prefix> [--confirm]"
 [[ -n "${set_prefix}" ]] || ss_die "missing backup prefix"
+if [[ -d "${set_prefix}" ]]; then
+  [[ "${mode}" == verify ]] || ss_die 'v2 sets require the separately approved restore procedure'
+  exec bash "$(dirname "$(readlink -f "$0")")/backup-verify.sh" "$set_prefix" "${3:-}"
+fi
 dump="${set_prefix}-db.dump"; uploads="${set_prefix}-uploads.tgz"; sums="${set_prefix}.sha256"
 [[ -f "${dump}" ]] || ss_die "missing ${dump} (decrypt *.gpg first)"
-[[ -f "${sums}" ]] && ( cd "$(dirname "${sums}")" && sha256sum --quiet -c "$(basename "${sums}")" --ignore-missing ) \
-  || ss_die "checksum verification failed"
+[[ -f "${uploads}" && -f "${sums}" && ! -L "${dump}" && ! -L "${uploads}" && ! -L "${sums}" ]] ||
+  ss_die 'legacy set is incomplete'
+awk -v db="$(basename "$dump")" -v media="$(basename "$uploads")" '
+  length($1)!=64 || $1 ~ /[^a-f0-9]/ || NF!=2 {exit 1}
+  $2!=db && $2!=media {exit 1}
+  {if (++files[$2]!=1) exit 1}
+  END {if (NR!=2) exit 1}
+' "$sums" && (cd "$(dirname "$sums")" && sha256sum --strict --quiet -c "$(basename "$sums")") ||
+  ss_die 'legacy set checksum verification failed'
 ss_log "checksums ok for $(basename "${set_prefix}")"
 
 pg="$(ss_container postgres)"; [[ -n "${pg}" ]] || ss_die "postgres of project ${SS_PROJECT} is not running"

@@ -9,7 +9,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { backendFetch } from "@/lib/api";
-import { formatVND } from "@/lib/utils";
+import { formatVND, ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/utils";
+import type { OrderStatus, PaymentStatus } from "@/lib/types";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { BackendUnavailable } from "@/components/layout/backend-unavailable";
 
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 interface DashboardPayload {
   totalRevenue: number;
   totalOrders: number;
+  ordersByStatus: Record<OrderStatus, number>;
+  ordersByPaymentStatus: Record<PaymentStatus, number>;
   pendingOrders: number;
   totalProducts: number;
   totalCustomers: number;
@@ -51,6 +54,8 @@ export default async function AdminDashboardPage() {
   const {
     totalRevenue,
     totalOrders,
+    ordersByStatus,
+    ordersByPaymentStatus,
     pendingOrders,
     totalProducts,
     totalCustomers,
@@ -63,7 +68,7 @@ export default async function AdminDashboardPage() {
 
   const kpis = [
     {
-      label: "Doanh thu hợp lệ",
+      label: "Doanh thu thực thu",
       value: formatVND(totalRevenue),
       icon: TrendingUp,
       accent: "text-orange-600 bg-orange-50",
@@ -129,6 +134,22 @@ export default async function AdminDashboardPage() {
       </div>
 
       <RevenueChart daily={daily} weekly={weekly} monthly={monthly} />
+      <section className="rounded-3xl border border-zinc-200 bg-white p-6">
+        <h2 className="text-base font-extrabold text-zinc-950">Đơn hàng theo trạng thái</h2>
+        <p className="my-2 text-xs text-zinc-500">Tổng toàn thời gian. Mỗi nhóm đếm cùng tập đơn hàng theo một tiêu chí riêng.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <dl>{(Object.keys(ordersByStatus) as OrderStatus[]).map((status) => (
+            <div key={status} className="flex justify-between border-b border-zinc-100 py-2 text-sm">
+              <dt>{ORDER_STATUS_LABELS[status]}</dt><dd>{ordersByStatus[status]}</dd>
+            </div>
+          ))}</dl>
+          <dl>{(Object.keys(ordersByPaymentStatus) as PaymentStatus[]).map((status) => (
+            <div key={status} className="flex justify-between border-b border-zinc-100 py-2 text-sm">
+              <dt>{PAYMENT_STATUS_LABELS[status]}</dt><dd>{ordersByPaymentStatus[status]}</dd>
+            </div>
+          ))}</dl>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-3xl border border-zinc-200 bg-white p-6">

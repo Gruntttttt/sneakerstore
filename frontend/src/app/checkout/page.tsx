@@ -12,6 +12,9 @@ import { Button, Input, Textarea } from "@/components/ui/primitives";
 import { Truck, ShieldCheck, Tag, Lock } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { CART_AVAILABILITY_LABELS, useCheckoutQuote } from "@/lib/use-checkout-quote";
+import { readCheckoutIntent, recoverCheckoutIntent, saveCheckoutIntent } from "@/lib/checkout-intent";
+import { requestJson, requestMessage } from "@/lib/client-request";
 
 type CheckoutValues = z.input<typeof checkoutSchema>;
 
@@ -30,23 +33,53 @@ function CheckoutContent() {
   const searchParams = useSearchParams();
   const initialCoupon = searchParams.get("coupon") || "";
 
-  const { user, cartItems, cartSubtotal, refreshCart, initialized } = useStore();
+  const { user, cartItems, cartError, refreshCart, initialized } = useStore();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [addressError, setAddressError] = useState("");
   const [couponCode, setCouponCode] = useState(initialCoupon);
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [couponApplied, setCouponApplied] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [recovering, setRecovering] = useState(true);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
+  const [orderMessage, setOrderMessage] = useState("");
+  const [intentNeedsAttention, setIntentNeedsAttention] = useState(false);
+  const { quote, error, loading, blocked, coupon, applyCoupon, refreshQuote } =
+    useCheckoutQuote(cartItems, initialized && !cartError, initialCoupon);
 
-  // Unique idempotency key per checkout page mount to prevent duplicate orders
-  const idempotencyKeyRef = useRef<string>("");
+  const submittingRef = useRef(false);
   useEffect(() => {
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const controller = new AbortController();
+    async function recoverOrder() {
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
+      const intent = readCheckoutIntent();
+      if (!intent) {
+        setRecovering(false);
+        return;
+      }
+      setRecovering(true);
+      try {
+        const result = await recoverCheckoutIntent(intent.key, controller.signal);
+        if (controller.signal.aborted) return;
+        if (result.scope !== intent.scope) saveCheckoutIntent(null);
+        else if (result.orderCode) {
+          saveCheckoutIntent(null);
+          router.replace(`/checkout/success?code=${encodeURIComponent(result.orderCode)}`);
+          return;
+        }
+        setOrderMessage("");
+        setIntentNeedsAttention(false);
+      } catch {
+        if (!controller.signal.aborted) {
+          setOrderMessage("Chưa kiểm tra được lần đặt hàng trước. Bạn có thể thử kiểm tra lại.");
+          setIntentNeedsAttention(true);
+        }
+      } finally {
+        if (!controller.signal.aborted) setRecovering(false);
+      }
     }
-  }, []);
+    void recoverOrder();
+    return () => controller.abort();
+  }, [recoveryAttempt, router]);
 
   const {
     register,
@@ -78,9 +111,11 @@ function CheckoutContent() {
     setValue("receiverEmail", user.email);
     if (user.phone) setValue("receiverPhone", user.phone);
 
-    fetch("/api/account/addresses")
-      .then((r) => (r.ok ? r.json() : null))
+    const controller = new AbortController();
+    requestJson<{ addresses: SavedAddress[] }>("/api/account/addresses", { signal: controller.signal })
       .then((data) => {
+        if (controller.signal.aborted) return;
+        setAddressError("");
         if (data?.addresses?.length) {
           setAddresses(data.addresses);
           const def = data.addresses.find((a: SavedAddress) => a.isDefault) || data.addresses[0];
@@ -93,81 +128,92 @@ function CheckoutContent() {
           }
         }
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (!controller.signal.aborted) setAddressError(requestMessage(error));
+      });
+    return () => controller.abort();
   }, [user, setValue]);
 
-  // Auto-validate coupon from query param
-  useEffect(() => {
-    if (!initialCoupon || cartSubtotal <= 0) return;
-    fetch("/api/coupons/validate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: initialCoupon, subtotal: cartSubtotal }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.valid) {
-          setDiscountAmount(data.discountAmount);
-          setCouponApplied(data.coupon.code);
-        }
-      })
-      .catch(() => {});
-  }, [initialCoupon, cartSubtotal]);
-
-  const applyCoupon = async () => {
-    if (!couponCode.trim()) return;
-    const res = await fetch("/api/coupons/validate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: couponCode.trim(), subtotal: cartSubtotal }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || "Mã giảm giá không hợp lệ");
-      setDiscountAmount(0);
-      setCouponApplied("");
+  const onSubmit = async (values: CheckoutValues) => {
+    if (submittingRef.current || recovering || !quote) return;
+    const pending = readCheckoutIntent();
+    if (pending?.scope === quote.intentScope && pending.quoteId !== quote.quoteId) {
+      setIntentNeedsAttention(true);
+      setOrderMessage("Báo giá đã đổi từ lần thử trước. Hãy kiểm tra đơn cũ trước khi bắt đầu lần đặt hàng mới.");
       return;
     }
-    setDiscountAmount(data.discountAmount);
-    setCouponApplied(data.coupon.code);
-    toast.success(`Đã áp dụng mã ${data.coupon.code}`);
-  };
-
-  const shippingFee = cartSubtotal >= 1500000 || cartSubtotal === 0 ? 0 : 30000;
-  const totalAmount = Math.max(0, cartSubtotal - discountAmount + shippingFee);
-
-  const onSubmit = async (values: CheckoutValues) => {
-    if (submitting) return;
+    const key = pending?.scope === quote.intentScope ? pending.key
+      : typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    saveCheckoutIntent({ key, scope: quote.intentScope, quoteId: quote.quoteId });
+    submittingRef.current = true;
     setSubmitting(true);
+    setOrderMessage("");
+    setIntentNeedsAttention(false);
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...values,
-          couponCode: couponApplied || undefined,
-          idempotencyKey: idempotencyKeyRef.current,
+          couponCode: quote.couponCode || undefined,
+          quoteId: quote.quoteId,
+          idempotencyKey: key,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data.error || "Đặt hàng thất bại");
+        setOrderMessage(data.error || "Đặt hàng thất bại");
+        setIntentNeedsAttention(res.status >= 500 || ["INTENT_CONFLICT", "STALE_CART"].includes(data.code));
+        if (["QUOTE_CHANGED", "STALE_CART", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK", "INVALID_COUPON"].includes(data.code)) {
+          if (data.code !== "STALE_CART") saveCheckoutIntent(null);
+          await refreshCart();
+          refreshQuote();
+        }
         return;
       }
 
+      saveCheckoutIntent(null);
       await refreshCart();
       toast.success("Đặt hàng thành công!");
       router.push(`/checkout/success?code=${encodeURIComponent(data.order.orderCode)}`);
+    } catch {
+      setIntentNeedsAttention(true);
+      setOrderMessage("Không nhận được phản hồi đặt hàng. Vui lòng kiểm tra lại trước khi thử lại.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
+
+  async function startNewIntent() {
+    const intent = readCheckoutIntent();
+    if (!intent || submittingRef.current) return;
+    setRecovering(true);
+    try {
+      const result = await recoverCheckoutIntent(intent.key);
+      if (result.orderCode && result.scope === intent.scope) {
+        router.replace(`/checkout/success?code=${encodeURIComponent(result.orderCode)}`);
+      }
+      saveCheckoutIntent(null);
+      setOrderMessage("");
+      setIntentNeedsAttention(false);
+    } catch {
+      setOrderMessage("Chưa kiểm tra được đơn cũ. Hãy thử lại trước khi bắt đầu lần đặt hàng mới.");
+    } finally {
+      setRecovering(false);
+    }
+  }
+
+  if (recovering) return <p role="status" className="px-4 py-16 text-center">Đang kiểm tra lần đặt hàng…</p>;
+
+  if (cartError) return <div role="alert" className="mx-auto max-w-lg px-4 py-20 text-center">{cartError} <button className="underline" type="button" onClick={() => void refreshCart()}>Thử tải lại giỏ hàng</button></div>;
 
   if (initialized && cartItems.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <h1 className="text-2xl font-extrabold text-zinc-950">Chưa có sản phẩm để thanh toán</h1>
         <p className="mt-2 text-sm text-zinc-500">Vui lòng thêm sản phẩm vào giỏ hàng trước khi thanh toán.</p>
+        {orderMessage && <p role="alert" className="mt-3 text-amber-800">{orderMessage} <button type="button" className="underline" onClick={() => setRecoveryAttempt((n) => n + 1)}>Kiểm tra lại</button></p>}
         <Link
           href="/products"
           className="mt-6 inline-flex h-11 items-center rounded-full bg-zinc-950 px-6 text-sm font-semibold text-white"
@@ -181,10 +227,16 @@ function CheckoutContent() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <h1 className="text-2xl font-black text-zinc-950 sm:text-3xl">Thanh toán đơn hàng</h1>
+      {blocked && (
+        <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          Một số mặt hàng không thể đặt. <Link href="/cart" className="font-semibold underline">Quay về giỏ hàng để điều chỉnh</Link>
+        </p>
+      )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Left: Shipping & Payment */}
         <div className="lg:col-span-7 space-y-6">
+          {user && addressError && <p role="alert" className="text-sm text-amber-800">{addressError} Bạn vẫn có thể nhập địa chỉ bên dưới.</p>}
           {/* Saved addresses picker */}
           {addresses.length > 0 && (
             <div className="rounded-3xl border border-zinc-200 bg-white p-6">
@@ -219,45 +271,45 @@ function CheckoutContent() {
             <h2 className="text-lg font-extrabold text-zinc-950">Thông tin giao hàng</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase text-zinc-600">Họ tên người nhận *</label>
-                <Input className="mt-1" placeholder="Nguyễn Văn A" {...register("receiverName")} />
+                <label htmlFor="checkout-name" className="text-xs font-bold uppercase text-zinc-600">Họ tên người nhận *</label>
+                <Input id="checkout-name" className="mt-1" placeholder="Nguyễn Văn A" {...register("receiverName")} />
                 {errors.receiverName && <p className="mt-1 text-xs text-red-600">{errors.receiverName.message}</p>}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase text-zinc-600">Số điện thoại *</label>
-                <Input className="mt-1" placeholder="0901234567" {...register("receiverPhone")} />
+                <label htmlFor="checkout-phone" className="text-xs font-bold uppercase text-zinc-600">Số điện thoại *</label>
+                <Input id="checkout-phone" className="mt-1" placeholder="0901234567" {...register("receiverPhone")} />
                 {errors.receiverPhone && <p className="mt-1 text-xs text-red-600">{errors.receiverPhone.message}</p>}
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-zinc-600">Email nhận thông báo *</label>
-              <Input type="email" className="mt-1" placeholder="ban@example.com" {...register("receiverEmail")} />
+              <label htmlFor="checkout-email" className="text-xs font-bold uppercase text-zinc-600">Email nhận thông báo *</label>
+              <Input id="checkout-email" type="email" className="mt-1" placeholder="ban@example.com" {...register("receiverEmail")} />
               {errors.receiverEmail && <p className="mt-1 text-xs text-red-600">{errors.receiverEmail.message}</p>}
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-zinc-600">Địa chỉ cụ thể (Số nhà, tên đường) *</label>
-              <Input className="mt-1" placeholder="128 Nguyễn Huệ" {...register("shippingAddress")} />
+              <label htmlFor="checkout-street" className="text-xs font-bold uppercase text-zinc-600">Địa chỉ cụ thể (Số nhà, tên đường) *</label>
+              <Input id="checkout-street" className="mt-1" placeholder="128 Nguyễn Huệ" {...register("shippingAddress")} />
               {errors.shippingAddress && <p className="mt-1 text-xs text-red-600">{errors.shippingAddress.message}</p>}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-bold uppercase text-zinc-600">Phường / Xã *</label>
-                <Input className="mt-1" placeholder="Phường Bến Nghé" {...register("ward")} />
+                <label htmlFor="checkout-ward" className="text-xs font-bold uppercase text-zinc-600">Phường / Xã *</label>
+                <Input id="checkout-ward" className="mt-1" placeholder="Phường Bến Nghé" {...register("ward")} />
                 {errors.ward && <p className="mt-1 text-xs text-red-600">{errors.ward.message}</p>}
               </div>
               <div>
-                <label className="text-xs font-bold uppercase text-zinc-600">Tỉnh / Thành phố *</label>
-                <Input className="mt-1" placeholder="TP. Hồ Chí Minh" {...register("province")} />
+                <label htmlFor="checkout-province" className="text-xs font-bold uppercase text-zinc-600">Tỉnh / Thành phố *</label>
+                <Input id="checkout-province" className="mt-1" placeholder="TP. Hồ Chí Minh" {...register("province")} />
                 {errors.province && <p className="mt-1 text-xs text-red-600">{errors.province.message}</p>}
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-zinc-600">Ghi chú đơn hàng</label>
-              <Textarea rows={2} className="mt-1" placeholder="Giao giờ hành chính, gọi trước khi giao..." {...register("note")} />
+              <label htmlFor="checkout-note" className="text-xs font-bold uppercase text-zinc-600">Ghi chú đơn hàng</label>
+              <Textarea id="checkout-note" rows={2} className="mt-1" placeholder="Giao giờ hành chính, gọi trước khi giao..." {...register("note")} />
             </div>
           </div>
 
@@ -312,8 +364,11 @@ function CheckoutContent() {
                     <p className="text-xs text-zinc-500">
                       Size {item.size} • {item.color} × {item.quantity}
                     </p>
+                    {item.availability !== "AVAILABLE" && (
+                      <p className="text-xs font-semibold text-amber-800">{CART_AVAILABILITY_LABELS[item.availability]}</p>
+                    )}
                   </div>
-                  <span className="text-sm font-bold text-zinc-900">{formatVND(item.lineTotal)}</span>
+                  <span className="text-sm font-bold text-zinc-900">{item.availability === "AVAILABLE" ? formatVND(item.lineTotal) : "Chưa tính"}</span>
                 </li>
               ))}
             </ul>
@@ -321,39 +376,58 @@ function CheckoutContent() {
             {/* Coupon */}
             <div className="flex gap-2 border-t border-zinc-100 pt-4">
               <Input
+                aria-label="Mã giảm giá"
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                 placeholder="Nhập mã giảm giá (WELCOME10)"
               />
-              <Button type="button" variant="secondary" onClick={applyCoupon}>
+              <Button type="button" variant="secondary" disabled={blocked || loading || submitting} onClick={() => applyCoupon(couponCode)}>
                 <Tag className="h-4 w-4" /> Áp dụng
               </Button>
             </div>
+            {coupon && <button type="button" className="text-xs underline" disabled={submitting} onClick={() => { setCouponCode(""); applyCoupon(""); }}>Bỏ mã giảm giá</button>}
+            {loading && <p role="status" className="text-sm text-zinc-500">Đang tính tổng tiền…</p>}
+            {error && (
+              <p role="alert" className="text-sm text-red-700">
+                {error} <button type="button" className="underline" onClick={async () => { await refreshCart(); refreshQuote(); }}>Tải lại báo giá</button>
+              </p>
+            )}
+            {orderMessage && (
+              <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <p>{orderMessage}</p>
+                {intentNeedsAttention && (
+                  <div className="flex flex-wrap gap-3">
+                    <button type="button" disabled={submitting} className="underline" onClick={() => setRecoveryAttempt((n) => n + 1)}>Kiểm tra lần đặt hàng</button>
+                    <button type="button" disabled={submitting} className="underline" onClick={() => void startNewIntent()}>Bắt đầu lần đặt hàng mới</button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2 border-t border-zinc-100 pt-4 text-sm">
               <div className="flex justify-between text-zinc-600">
                 <span>Tạm tính</span>
-                <span className="font-semibold text-zinc-900">{formatVND(cartSubtotal)}</span>
+                <span className="font-semibold text-zinc-900">{quote ? formatVND(quote.subtotal) : "—"}</span>
               </div>
-              {discountAmount > 0 && (
+              {quote && quote.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Giảm giá ({couponApplied})</span>
-                  <span className="font-semibold">-{formatVND(discountAmount)}</span>
+                  <span>Giảm giá ({quote.couponCode})</span>
+                  <span className="font-semibold">-{formatVND(quote.discountAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-zinc-600">
                 <span>Phí vận chuyển</span>
                 <span className="font-semibold text-zinc-900">
-                  {shippingFee === 0 ? "Miễn phí" : formatVND(shippingFee)}
+                  {quote ? quote.shippingFee === 0 ? "Miễn phí" : formatVND(quote.shippingFee) : "—"}
                 </span>
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-3 text-lg font-black text-zinc-950">
                 <span>Tổng thanh toán</span>
-                <span className="text-orange-600">{formatVND(totalAmount)}</span>
+                <span className="text-orange-600">{quote ? formatVND(quote.totalAmount) : "—"}</span>
               </div>
             </div>
 
-            <Button type="submit" variant="accent" size="lg" className="w-full" disabled={submitting}>
+            <Button type="submit" variant="accent" size="lg" className="w-full" disabled={submitting || !quote}>
               {submitting ? "Đang xác nhận đơn hàng..." : "Xác nhận đặt hàng"}
             </Button>
 

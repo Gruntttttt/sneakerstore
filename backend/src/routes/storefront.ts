@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { BannerPosition, OrderStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { withCatalogPrices } from "../lib/catalog-prices.js";
 import { getCurrentUser, hasGuestReceipt } from "../lib/auth.js";
 
 const router = Router();
@@ -73,8 +74,8 @@ router.get("/home", async (_req, res) => {
       heroBanners,
       promo: promoBanners[0] ?? null,
       collectionBanners,
-      bestSellers,
-      newArrivals,
+      bestSellers: await withCatalogPrices(bestSellers),
+      newArrivals: await withCatalogPrices(newArrivals),
       brands,
       aboutStory: aboutSetting?.value ?? null,
     });
@@ -214,7 +215,7 @@ router.get("/products/:slug", async (req, res) => {
 
     res.json({
       product,
-      relatedProducts,
+      relatedProducts: await withCatalogPrices(relatedProducts),
       canReview,
       returnPolicy:
         returnPolicySetting?.value ||
@@ -280,6 +281,9 @@ router.get("/orders/by-code/:code", async (req, res) => {
         province: true,
         paymentMethod: true,
         status: true,
+        subtotal: true,
+        shippingFee: true,
+        discountAmount: true,
         totalAmount: true,
         items: true,
       },

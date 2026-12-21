@@ -1,6 +1,7 @@
 import { Router } from "express";
-import type { Gender, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
+import { type CatalogPriceRow, withCatalogPrices } from "../lib/catalog-prices.js";
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.get("/suggestions", async (req, res) => {
         ],
       },
       take: 6,
-      orderBy: { soldCount: "desc" },
+      orderBy: [{ soldCount: "desc" }, { id: "asc" }],
       select: {
         id: true,
         name: true,
@@ -34,7 +35,7 @@ router.get("/suggestions", async (req, res) => {
       },
     });
 
-    res.json({ suggestions: products });
+    res.json({ suggestions: await withCatalogPrices(products) });
   } catch (error) {
     console.error("GET /api/products/suggestions error:", error);
     res.json({ suggestions: [] });
@@ -50,89 +51,55 @@ router.get("/", async (req, res) => {
     const size = String(req.query.size || "").trim();
     const color = String(req.query.color || "").trim();
     const inStock = req.query.inStock === "true";
-    const minPrice = Number(req.query.minPrice || 0);
-    const maxPrice = Number(req.query.maxPrice || 0);
+    const minPrice = Math.max(0, Number(req.query.minPrice) || 0);
+    const maxPrice = Math.max(0, Number(req.query.maxPrice) || 0);
+    const page = Math.min(1000000, Math.max(1, Math.trunc(Number(req.query.page) || 1)));
+    const limit = Math.min(48, Math.max(1, Math.trunc(Number(req.query.limit) || 12)));
     const sort = String(req.query.sort || "newest");
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(48, Math.max(1, Number(req.query.limit || 12)));
+    const sortBy = new Map([
+      ["price_asc", Prisma.sql`"catalogPrice" ASC`],
+      ["price_desc", Prisma.sql`"catalogPrice" DESC`],
+      ["best_selling", Prisma.sql`"soldCount" DESC`],
+      ["name_asc", Prisma.sql`name ASC`],
+    ]).get(sort) ?? Prisma.sql`"createdAt" DESC`;
 
-    const where: Prisma.ProductWhereInput = {
-      isActive: true,
-      deletedAt: null,
-    };
-
+    const conditions = [Prisma.sql`p."isActive" AND p."deletedAt" IS NULL`];
     if (q) {
-      where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { shortDesc: { contains: q, mode: "insensitive" } },
-        { brand: { name: { contains: q, mode: "insensitive" } } },
-        { category: { name: { contains: q, mode: "insensitive" } } },
-      ];
+      const pattern = `%${q}%`;
+      conditions.push(Prisma.sql`(p.name ILIKE ${pattern} OR p."shortDesc" ILIKE ${pattern} OR b.name ILIKE ${pattern} OR c.name ILIKE ${pattern})`);
     }
+    if (brand) conditions.push(Prisma.sql`b.slug = ${brand}`);
+    if (category) conditions.push(Prisma.sql`c.slug = ${category}`);
+    if (["MEN", "WOMEN", "UNISEX"].includes(gender)) conditions.push(Prisma.sql`p.gender::text = ${gender}`);
+    if (size || color || inStock) {
+      const variants = [Prisma.sql`v."productId" = p.id AND v."isActive"`];
+      if (size) variants.push(Prisma.sql`v.size = ${size}`);
+      if (color) variants.push(Prisma.sql`v.color ILIKE ${`%${color}%`}`);
+      if (inStock) variants.push(Prisma.sql`v.stock > 0`);
+      conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM "product_variants" v WHERE ${Prisma.join(variants, " AND ")})`);
+    }
+    if (minPrice > 0) conditions.push(Prisma.sql`pr."catalogPrice" >= ${minPrice}`);
+    if (maxPrice > 0) conditions.push(Prisma.sql`pr."catalogPrice" <= ${maxPrice}`);
 
-    if (brand) where.brand = { slug: brand };
-    if (category) where.category = { slug: category };
-    if (gender && ["MEN", "WOMEN", "UNISEX"].includes(gender)) {
-      where.gender = gender as Gender;
-    }
-
-    const variantFilter: Prisma.ProductVariantWhereInput = { isActive: true };
-    let hasVariantFilter = false;
-    if (size) {
-      variantFilter.size = size;
-      hasVariantFilter = true;
-    }
-    if (color) {
-      variantFilter.color = { contains: color, mode: "insensitive" };
-      hasVariantFilter = true;
-    }
-    if (inStock) {
-      variantFilter.stock = { gt: 0 };
-      hasVariantFilter = true;
-    }
-    if (hasVariantFilter) {
-      where.variants = { some: variantFilter };
-    }
-
-    if (minPrice > 0 || maxPrice > 0) {
-      const priceRange: Prisma.IntFilter = {};
-      if (minPrice > 0) priceRange.gte = minPrice;
-      if (maxPrice > 0) priceRange.lte = maxPrice;
-      where.AND = [
-        {
-          OR: [
-            { salePrice: priceRange },
-            { AND: [{ salePrice: null }, { basePrice: priceRange }] },
-          ],
-        },
-      ];
-    }
-
-    let orderBy: Prisma.ProductOrderByWithRelationInput = { createdAt: "desc" };
-    switch (sort) {
-      case "price_asc":
-        orderBy = { basePrice: "asc" };
-        break;
-      case "price_desc":
-        orderBy = { basePrice: "desc" };
-        break;
-      case "best_selling":
-        orderBy = { soldCount: "desc" };
-        break;
-      case "name_asc":
-        orderBy = { name: "asc" };
-        break;
-      default:
-        orderBy = { createdAt: "desc" };
-    }
-
-    const [total, products] = await Promise.all([
-      prisma.product.count({ where }),
-      prisma.product.findMany({
-        where,
-        orderBy,
-        skip: (page - 1) * limit,
-        take: limit,
+    const { total, products } = await prisma.$transaction(async (tx) => {
+      const [result] = await tx.$queryRaw<{ total: number; rows: CatalogPriceRow[] | null }[]>`
+        WITH candidates AS MATERIALIZED (
+          SELECT pr.*, p."createdAt", p."soldCount", p.name FROM "products" p
+          JOIN "brands" b ON b.id = p."brandId"
+          JOIN "categories" c ON c.id = p."categoryId"
+          JOIN "catalog_product_prices" pr ON pr."productId" = p.id
+          WHERE ${Prisma.join(conditions, " AND ")}
+        ), ranked AS (
+          SELECT "productId", "catalogPrice", "catalogPriceVaries",
+                 row_number() OVER (ORDER BY ${sortBy}, "productId") AS rank
+          FROM candidates ORDER BY rank OFFSET ${(page - 1) * limit} LIMIT ${limit}
+        )
+        SELECT count(*)::integer AS total, (SELECT json_agg(ranked ORDER BY rank) FROM ranked) AS rows
+        FROM candidates
+      `;
+      const rows = result.rows ?? [];
+      const products = await tx.product.findMany({
+        where: { id: { in: rows.map((row) => row.productId) } },
         include: {
           brand: { select: { id: true, name: true, slug: true } },
           category: { select: { id: true, name: true, slug: true } },
@@ -142,8 +109,12 @@ router.get("/", async (req, res) => {
             select: { id: true, size: true, color: true, colorHex: true, stock: true },
           },
         },
-      }),
-    ]);
+      });
+      const byId = new Map(products.map((product) => [product.id, product]));
+      return { total: result.total, products: rows.map(({ productId, catalogPrice, catalogPriceVaries }) => ({
+        ...byId.get(productId)!, catalogPrice, catalogPriceVaries,
+      })) };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
     res.json({
       products,

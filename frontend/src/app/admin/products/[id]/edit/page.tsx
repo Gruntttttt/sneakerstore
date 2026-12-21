@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 interface ProductEditPayload {
   product: {
     id: string;
+    inventoryVersion: string;
     name: string;
     slug: string;
     shortDesc: string | null;
@@ -72,6 +73,7 @@ export default async function AdminEditProductPage({
         categories={categoriesRes.data.categories}
         initialData={{
           id: product.id,
+          inventoryVersion: product.inventoryVersion,
           name: product.name,
           slug: product.slug,
           shortDesc: product.shortDesc || "",

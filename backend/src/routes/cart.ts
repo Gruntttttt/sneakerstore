@@ -7,6 +7,7 @@ import {
   getOrCreateGuestCartToken,
 } from "../lib/auth.js";
 import { getEffectivePrice } from "../lib/utils.js";
+import { cartAvailability } from "../lib/checkout.js";
 
 const router = Router();
 
@@ -50,7 +51,6 @@ async function fetchFormattedCart(cartId: string | null) {
   }
 
   const items = cart.items
-    .filter((i) => i.variant.isActive && i.variant.product.isActive && !i.variant.product.deletedAt)
     .map((item) => {
       const unitPrice = getEffectivePrice(
         item.variant.product.basePrice,
@@ -74,10 +74,11 @@ async function fetchFormattedCart(cartId: string | null) {
         basePrice: item.variant.product.basePrice,
         quantity: item.quantity,
         lineTotal: unitPrice * item.quantity,
+        availability: cartAvailability(item.variant, item.quantity),
       };
     });
 
-  const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  const subtotal = items.reduce((sum, i) => sum + (i.availability === "AVAILABLE" ? i.lineTotal : 0), 0);
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return { items, subtotal, totalItems };
@@ -190,7 +191,7 @@ router.patch("/:itemId", async (req, res) => {
 
     const item = await prisma.cartItem.findFirst({
       where: { id: itemId, cartId },
-      include: { variant: true },
+      include: { variant: { include: { product: true } } },
     });
     if (!item) {
       res.status(404).json({ error: "Sản phẩm không có trong giỏ hàng" });
@@ -203,6 +204,10 @@ router.patch("/:itemId", async (req, res) => {
       return;
     }
 
+    if (cartAvailability(item.variant, parsed.data.quantity) === "UNAVAILABLE") {
+      res.status(409).json({ error: "Sản phẩm không còn bán. Hãy xóa mặt hàng này khỏi giỏ." });
+      return;
+    }
     if (parsed.data.quantity > item.variant.stock) {
       res.status(400).json({
         error: `Tồn kho hiện tại chỉ còn ${item.variant.stock} sản phẩm.`,

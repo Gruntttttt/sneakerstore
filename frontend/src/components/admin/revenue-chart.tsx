@@ -28,16 +28,21 @@ export function RevenueChart({
   monthly: Point[];
 }) {
   const [range, setRange] = useState<"daily" | "weekly" | "monthly">("daily");
+  const [metric, setMetric] = useState<"revenue" | "orders">("revenue");
   const data = range === "daily" ? daily : range === "weekly" ? weekly : monthly;
 
   return (
     <div className="rounded-3xl border border-zinc-200 bg-white p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h2 className="text-lg font-extrabold text-zinc-950">Biểu đồ doanh thu hợp lệ</h2>
+          <h2 className="text-lg font-extrabold text-zinc-950">{metric === "revenue" ? "Biểu đồ doanh thu thực thu" : "Biểu đồ đơn hàng"}</h2>
           <p className="text-xs text-zinc-500">
-            Chỉ tính các đơn đã thanh toán (PAID) hoặc đã giao hàng thành công (DELIVERED).
+            {metric === "revenue" ? "Theo thời điểm thu. Loại trừ đơn đã hủy và khoản hoàn tiền." : "Theo ngày tạo đơn, gồm tất cả trạng thái."} Giờ Việt Nam (UTC+7).
           </p>
+          <div className="mt-2 flex gap-3 text-xs">
+            <button type="button" aria-pressed={metric === "revenue"} onClick={() => setMetric("revenue")} className="underline">Doanh thu</button>
+            <button type="button" aria-pressed={metric === "orders"} onClick={() => setMetric("orders")} className="underline">Số đơn</button>
+          </div>
         </div>
         <div className="inline-flex rounded-xl bg-zinc-100 p-1 text-xs font-semibold">
           {(
@@ -74,15 +79,16 @@ export function RevenueChart({
             <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#71717a" }} />
             <YAxis
               tick={{ fontSize: 11, fill: "#71717a" }}
-              tickFormatter={(v) => `${Math.round(v / 1_000_000)}tr`}
+              allowDecimals={false}
+              tickFormatter={(value) => metric === "revenue" ? new Intl.NumberFormat("vi-VN", { notation: "compact" }).format(value) : String(value)}
             />
             <Tooltip
-              formatter={(value) => [formatVND(Number(value ?? 0)), "Doanh thu"]}
+              formatter={(value) => metric === "revenue" ? [formatVND(Number(value ?? 0)), "Doanh thu"] : [Number(value ?? 0), "Số đơn"]}
               contentStyle={{ borderRadius: 12, borderColor: "#e4e4e7", fontSize: 12 }}
             />
             <Area
               type="monotone"
-              dataKey="revenue"
+              dataKey={metric}
               stroke="#ea580c"
               strokeWidth={2.5}
               fill="url(#revGrad)"

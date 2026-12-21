@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { Button, Input, Textarea } from "@/components/ui/primitives";
 import { toast } from "sonner";
+import { requestJson, requestMessage } from "@/lib/client-request";
 
 interface Option {
   id: string;
@@ -30,6 +31,7 @@ interface ImageInput {
 
 export interface ProductFormInitialData {
   id?: string;
+  inventoryVersion?: string;
   name: string;
   slug: string;
   shortDesc: string;
@@ -102,21 +104,22 @@ export function ProductForm({
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || uploading || saving) return;
     setUploading(true);
     try {
+      let uploaded = 0;
       for (const file of Array.from(files)) {
         const fd = new FormData();
         fd.append("file", file);
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) {
-          toast.error(data.error || "Upload ảnh thất bại");
-          continue;
+        try {
+          const data = await requestJson<{ url: string }>("/api/upload", { method: "POST", body: fd });
+          setImages((prev) => [...prev, { url: data.url, alt: name, isPrimary: prev.length === 0 }]);
+          uploaded++;
+        } catch (error) {
+          toast.error(requestMessage(error));
         }
-        setImages((prev) => [...prev, { url: data.url, alt: name, isPrimary: prev.length === 0 }]);
       }
-      toast.success("Đã tải ảnh lên thành công");
+      if (uploaded > 0) toast.success(`Đã tải ${uploaded}/${files.length} ảnh`);
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -125,9 +128,11 @@ export function ProductForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || uploading) return;
     setSaving(true);
     try {
       const payload = {
+        inventoryVersion: initialData?.inventoryVersion,
         name,
         slug: slug || undefined,
         shortDesc,
@@ -158,20 +163,16 @@ export function ProductForm({
       const url = isEdit ? `/api/admin/products/${initialData!.id}` : "/api/admin/products";
       const method = isEdit ? "PATCH" : "POST";
 
-      const res = await fetch(url, {
+      await requestJson(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Lưu sản phẩm thất bại");
-        return;
-      }
-
       toast.success(isEdit ? "Đã cập nhật sản phẩm" : "Đã tạo sản phẩm mới");
       router.push("/admin/products");
       router.refresh();
+    } catch (error) {
+      toast.error(requestMessage(error));
     } finally {
       setSaving(false);
     }
@@ -402,12 +403,20 @@ export function ProductForm({
                 />
               </div>
               <div className="flex justify-end">
+                <label className="mr-2 flex items-center gap-1 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={v.isActive}
+                    onChange={(e) => setVariants((prev) => prev.map((it, i) => i === idx ? { ...it, isActive: e.target.checked } : it))}
+                  /> Đang bán
+                </label>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   disabled={variants.length <= 1}
                   onClick={() => setVariants((prev) => prev.filter((_, i) => i !== idx))}
+                  aria-label="Bỏ biến thể khỏi danh sách đang bán"
                 >
                   <Trash2 className="h-4 w-4 text-red-600" />
                 </Button>

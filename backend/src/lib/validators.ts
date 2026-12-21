@@ -78,7 +78,15 @@ export const addressSchema = z.object({
   isDefault: z.boolean().optional(),
 });
 
-export const checkoutSchema = z.object({
+export const checkoutQuoteSchema = z.object({
+  couponCode: z.string().trim().max(50).optional(),
+});
+
+export const checkoutIntentSchema = z.object({
+  idempotencyKey: z.string().trim().min(8).max(100),
+});
+
+export const checkoutSchema = checkoutQuoteSchema.extend({
   receiverName: z.string().trim().min(2, "Vui lòng nhập họ tên người nhận").max(100),
   receiverPhone: z
     .string()
@@ -90,8 +98,8 @@ export const checkoutSchema = z.object({
   province: z.string().trim().min(2, "Vui lòng nhập tỉnh/thành phố").max(100),
   note: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["COD", "VNPAY", "MOMO", "BANK_TRANSFER"]).default("COD"),
-  couponCode: z.string().trim().max(50).optional().or(z.literal("")),
-  idempotencyKey: z.string().trim().min(8).max(100).optional(),
+  quoteId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  idempotencyKey: checkoutIntentSchema.shape.idempotencyKey.optional(),
 });
 
 export const reviewSchema = z.object({
@@ -101,7 +109,22 @@ export const reviewSchema = z.object({
   comment: z.string().trim().min(5, "Nhận xét cần ít nhất 5 ký tự").max(1000),
 });
 
+export const imageUrlSchema = z.string().trim().max(2000).refine((value) => {
+  if (/\s|\\/.test(value)) return false;
+  if (/^\/(?!\/)/.test(value)) {
+    const url = new URL(value, "https://asset.invalid");
+    return url.pathname === value && url.origin === "https://asset.invalid";
+  }
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, "URL ảnh phải là đường dẫn nội bộ hoặc địa chỉ HTTP/HTTPS hợp lệ.");
+
 export const productFormSchema = z.object({
+  inventoryVersion: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   name: z.string().trim().min(2, "Tên sản phẩm tối thiểu 2 ký tự").max(200),
   slug: z.string().trim().min(2).max(200).optional(),
   shortDesc: z.string().trim().max(300).optional().or(z.literal("")),
@@ -119,7 +142,7 @@ export const productFormSchema = z.object({
   images: z
     .array(
       z.object({
-        url: z.string().min(1),
+        url: imageUrlSchema,
         alt: z.string().optional(),
         isPrimary: z.boolean().optional(),
       })
@@ -141,15 +164,19 @@ export const productFormSchema = z.object({
     .min(1, "Cần ít nhất 1 biến thể size/màu"),
 });
 
-export const couponSchema = z.object({
+export const couponFields = z.object({
   code: z.string().trim().min(3).max(40).toUpperCase(),
   description: z.string().trim().max(250).optional().or(z.literal("")),
   type: z.enum(["PERCENTAGE", "FIXED"]),
-  value: z.coerce.number().int().min(1),
-  maxDiscount: z.coerce.number().int().min(0).optional().nullable(),
-  minOrderValue: z.coerce.number().int().min(0).default(0),
-  usageLimit: z.coerce.number().int().min(1).optional().nullable(),
+  value: z.coerce.number().int().min(1).max(2147483647),
+  maxDiscount: z.coerce.number().int().min(0).max(2147483647).optional().nullable(),
+  minOrderValue: z.coerce.number().int().min(0).max(2147483647).default(0),
+  usageLimit: z.coerce.number().int().min(1).max(2147483647).optional().nullable(),
   startsAt: z.string().min(1),
   expiresAt: z.string().min(1),
   isActive: z.boolean().default(true),
+});
+
+export const couponSchema = couponFields.refine((data) => data.type !== "PERCENTAGE" || data.value <= 100, {
+  path: ["value"], message: "Mức giảm phần trăm tối đa là 100.",
 });

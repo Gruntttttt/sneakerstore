@@ -6,6 +6,9 @@
 set -Eeuo pipefail
 SS_SCRIPT=watchdog
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+if [[ -d "${SS_DEPLOY_DIR:-/var/lib/sneakerstore/deploy}/maintenance.pending" ]]; then
+  exec "$(dirname "$(readlink -f "$0")")/deploy.sh" --recover-pending
+fi
 ss_lock 0
 # The resource guard stopped the shop on purpose: never bring a container back while its latch exists.
 [[ ! -e "$SS_GUARD_LATCH" ]] || exit 0
