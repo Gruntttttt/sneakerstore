@@ -6,9 +6,9 @@ Mở [GitHub Actions](https://github.com/Gruntttttt/sneakerstore/actions/workflo
 
 | Sự kiện | GitHub-hosted Runner thực hiện |
 | --- | --- |
-| Push `feature/cicd`, PR vào `main`, chạy thủ công trên nhánh thử | Chạy CI Docker và diễn tập rollback. Không dùng khóa VPS. |
+| Push `feature/cicd`, PR vào `main`, chạy thủ công trên nhánh thử | Chạy CI Docker. Không dùng khóa VPS. |
 | Push hoặc chạy thủ công trên `main` | Sau khi hai job đầu đạt, build và push ba image production lên GitHub Container Registry (GHCR). Lưu artifact `release-manifest`. |
-| Push lên `main` hoặc chạy thủ công trên `main` với `deploy_production` bật, khi `DEPLOY_ENABLED=true` | Sau khi CI, drill và publish đạt, job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
+| Push lên `main` hoặc chạy thủ công trên `main` với `deploy_production` bật, khi `DEPLOY_ENABLED=true` | Sau khi CI và publish đạt, job deploy dùng SSH tới VPS, đợi kiểm tra hoặc rollback, rồi trả trạng thái về Actions. |
 
 [ci-cd.yml](../.github/workflows/ci-cd.yml) nối các job bằng `needs`. Nếu test thất bại, job publish bị bỏ qua, kéo theo job deploy. Một lượt xanh với deploy là `Skipped` chưa chứng minh VPS đã cập nhật.
 
@@ -64,7 +64,7 @@ Job deploy dùng environment `production`. Trong [Settings → Environments](htt
 
 Trong **Repository variables**, đặt `USE_TAILSCALE=true` nếu dùng mạng quản trị Tailscale của Zhost. Không mở SSH công khai chỉ để runner truy cập. Bật `DEPLOY_ENABLED=true` sau khi xác nhận quyền GHCR, kết nối, cấu hình và tài nguyên VPS.
 
-Khi `DEPLOY_ENABLED=true`, mỗi lần push lên `main` tự chạy CI, drill, publish và deploy qua SSH. Job deploy kiểm tra cấu hình VPS trước khi gửi manifest. Để phát hành lại thủ công, chọn **Actions → Run workflow → main** và bật `deploy_production`.
+Khi `DEPLOY_ENABLED=true`, mỗi lần push lên `main` tự chạy CI, publish và deploy qua SSH. Job deploy kiểm tra cấu hình VPS trước khi gửi manifest. Để phát hành lại thủ công, chọn **Actions → Run workflow → main** và bật `deploy_production`.
 
 ### Cửa sổ bảo trì riêng SneakerStore
 
@@ -85,9 +85,9 @@ Hai lượt chạy ngày 18/12/2026 trên nhánh `feature/cicd`, commit `1372c60
 
 | Tình huống | Cách thử và dấu hiệu đạt |
 | --- | --- |
-| CI đạt | Push nhánh thử, mở log Vitest và kiểm tra website/API/DB. Cả CI và drill xanh. |
+| CI đạt | Push nhánh thử, mở log Vitest và kiểm tra website/API/DB. Job CI xanh. |
 | Mã nguồn trượt test | Run workflow với `fail_test` bật. Một test tạm trong container cố tình so sánh 1 với 2. Bước Vitest đỏ, publish/deploy bị bỏ qua. Không sửa mã nguồn nhánh. |
-| Deploy thành công, lỗi migrate, lỗi startup, DB hoặc web lỗi | Job drill chạy [test-deploy.sh](../.github/test-deploy.sh) trên Linux. Dùng parser, worker và verify thật với Docker, backup và HTTP mô phỏng. Xem các dòng `PASS`, `ROLLBACK` và `running release restored and verified`. |
+| Deploy thành công, lỗi migrate, lỗi startup, DB hoặc web lỗi | Chạy thủ công `bash .github/test-deploy.sh` trên Linux. Script dùng parser, worker và verify thật với Docker, backup và HTTP mô phỏng. Xem các dòng `PASS`, `ROLLBACK` và `running release restored and verified`. |
 | Deploy thật | Lượt main phải có job SSH xanh, log kiểm đúng SHA cho cả hai ứng dụng và `run ... finished with status 0`. Kiểm thêm website qua trình duyệt khi đã public. |
 | Rollback thật trên máy thử | Chuẩn bị staging riêng có bản tốt A. Dùng manifest của B đã duyệt nhưng có lỗi healthcheck trên staging, triển khai qua `sudo /opt/sneakerstore/infra/zhost/deploy.sh --manifest "$HOME/candidate.env"`. Mong đợi mã thoát 1, log khôi phục A. Chạy `sudo /opt/sneakerstore/infra/zhost/verify.sh SHA_CUA_A` và kiểm tra `release.env` vẫn ghi A. |
 
