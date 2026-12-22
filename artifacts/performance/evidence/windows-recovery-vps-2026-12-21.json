@@ -1,0 +1,1479 @@
+{
+  "method": "SSH read-only host counters and two reads of Node Exporter /metrics, no k6",
+  "host": "[redacted: internal VPS hostname]",
+  "node_exporter_version": "1.7.0",
+  "samples": [
+    {
+      "utc": "2026-12-21T15:18:03Z",
+      "memory_available_kib": 1315124,
+      "swap_total_kib": 0,
+      "slice_current_bytes": 268066816,
+      "disk_available_mib": 15415,
+      "node_textfile_scrape_error": 0,
+      "shop_timestamp_present": false,
+      "nginx_timestamp_present": false,
+      "textfiles": [
+        "/var/lib/prometheus/node-exporter/apt.prom",
+        "/var/lib/prometheus/node-exporter/nvme.prom"
+      ]
+    },
+    {
+      "utc": "2026-12-21T15:18:35Z",
+      "memory_available_kib": 1321068,
+      "swap_total_kib": 0,
+      "slice_current_bytes": 268066816,
+      "disk_available_mib": 15415,
+      "node_textfile_scrape_error": 0,
+      "shop_timestamp_present": false,
+      "nginx_timestamp_present": false,
+      "textfiles": [
+        "/var/lib/prometheus/node-exporter/apt.prom",
+        "/var/lib/prometheus/node-exporter/nvme.prom"
+      ]
+    }
+  ],
+  "active_release_from_origin_liveness": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+  "release_evidence_utc": "2026-12-21T15:07:13Z",
+  "live_origin_status": {
+    "gateway": 200,
+    "frontend": 200,
+    "backend": 200,
+    "backend_rate_limit_enabled": true
+  },
+  "collector_units_present": false,
+  "collector_gate": "BLOCKED: sudo requires interactive authentication; Docker audit incomplete",
+  "p7_preflight": "BLOCKED: SSH collector cannot read Docker socket (PermissionError)",
+  "windows_verification": "BLOCKED: Windows loopback APIs are not reachable from this Mac; import package verified on local Grafana fixture",
+  "windows_reported_by_operator": {
+    "host_dashboard": "SneakerStore - VPS Monitoring",
+    "evaluation_group": "VPS Monitoring",
+    "host_rules": [
+      "VPS High CPU",
+      "VPS High RAM",
+      "VPS High Disk Usage",
+      "VPS Node Exporter Down"
+    ],
+    "grafana_telegram": [
+      "Firing",
+      "Resolved"
+    ],
+    "kuma_monitors_http_200": [
+      "Website Public",
+      "Backend Health"
+    ],
+    "kuma_telegram_test": "PASS_REPORTED",
+    "kuma_down_up": "OUT_OF_SCOPE"
+  },
+  "local_validation": {
+    "monitoring_unit_tests": 8,
+    "safety_controller_tests": 15,
+    "local_runner_tests": 3,
+    "promql_expressions_validated": 42,
+    "shared_stale_scenarios_passed": 5,
+    "grafana_fixture": "13.4.0: repeat stage, eight paused rules, accepted 30s payloads and four identical host rules",
+    "postgresql_fixture": {
+      "transaction_read_only": "on",
+      "connections": 20,
+      "shared_buffers_mib": 40,
+      "work_mem_mib": 2,
+      "jit": "off"
+    },
+    "loopback_k6_fixtures": [
+      "browse",
+      "login",
+      "cart",
+      "checkout"
+    ]
+  },
+  "follow_up_2026_12_22": {
+    "audit_log": "artifacts/performance/evidence/vps-sudo-audit.log",
+    "audit_utc": "2026-12-22T03:35:46Z",
+    "privileged_audit": "PASS_RUNTIME",
+    "release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+    "docker": {
+      "version": "29.10.2",
+      "cgroup_version": 2,
+      "cgroup_driver": "systemd",
+      "root": "/var/lib/docker",
+      "four_required_services_healthy": true
+    },
+    "nginx": {
+      "version": "1.30.6",
+      "log_format": "shop escape=json",
+      "stdout_access_and_stderr_warn": true,
+      "tty": false,
+      "log_driver": "local",
+      "max_size": "8m",
+      "max_file": 3,
+      "gzip": true,
+      "gzip_level": 2,
+      "gzip_min_length": 1024,
+      "webp_variant_location_present": true
+    },
+    "postgresql": {
+      "version": "17.12",
+      "max_connections": 20,
+      "shared_buffers_mib": 40,
+      "work_mem_mib": 2,
+      "jit": false,
+      "max_parallel_workers": 0,
+      "max_wal_size_mb": 256,
+      "log_min_duration_statement_ms": 500
+    },
+    "host": {
+      "cpu_count": 1,
+      "mem_available_mib": 1302,
+      "disk_available_mib": 15095,
+      "host_swap_mib": 0,
+      "shop_cpu_quota_percent": 85,
+      "shop_memory_cap_mib": 624,
+      "shop_memory_current_bytes": 243216384
+    },
+    "node_exporter": {
+      "version": "1.7.0",
+      "textfile_path": "/var/lib/prometheus/node-exporter",
+      "owner": "root:root",
+      "mode": "0755",
+      "scrape_error": 0
+    },
+    "collector_compatibility": "PASS_CONFIG",
+    "collector_runtime": "PASS_RUNTIME: both installed and observed for three timer cycles",
+    "windows": "PASS_RUNTIME: Stage, Enable and Verify evidence; eight scheduler checks ok",
+    "p7_local": {
+      "status": "PASS_LOCAL",
+      "monitoring_tests": 9,
+      "safety_tests": 15,
+      "runner_tests": 3,
+      "loopback_k6_profiles": [
+        "browse",
+        "login",
+        "cart",
+        "checkout"
+      ]
+    },
+    "p7_preflight": "PARTIAL: SSH connected; automated telemetry blocked at Docker socket"
+  },
+  "acceptance_2026_12_22": {
+    "vps": {
+      "sudo_audit": "PASS_CONFIG",
+      "collector_installation": "PASS_RUNTIME",
+      "release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+      "precheck": {
+        "event": "precheck_pass",
+        "unix_time": 1797911938.4509606,
+        "release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+        "docker_root": "/var/lib/docker",
+        "memory_available_mib": 1279.52734375,
+        "disk_available_mib": 15094,
+        "nginx_access_records": 20,
+        "nginx_error_lines": 0
+      },
+      "runtime_pass": {
+        "event": "runtime_pass",
+        "unix_time": 1797912039.6894681,
+        "release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+        "parse_errors_and_log_gaps": {
+          "parse_errors": 0,
+          "gaps": 0
+        }
+      },
+      "collectors": {
+        "shop": {
+          "cycles": [
+            {
+              "sample_unixtime": 1797911974.9109793,
+              "cpu_seconds": 0.50723,
+              "peak_rss_kib": 24576
+            },
+            {
+              "sample_unixtime": 1797912004.6933308,
+              "cpu_seconds": 0.421804,
+              "peak_rss_kib": 24576
+            },
+            {
+              "sample_unixtime": 1797912034.882193,
+              "cpu_seconds": 0.454534,
+              "peak_rss_kib": 24448
+            }
+          ],
+          "intervals_s": [
+            29.78235149383545,
+            30.188862323760986
+          ],
+          "mean_cpu_seconds_per_cycle": 0.46118933333333334,
+          "peak_rss_mib": 24.0
+        },
+        "nginx": {
+          "cycles": [
+            {
+              "sample_unixtime": 1797911978.254858,
+              "requests": 0,
+              "body_bytes": 0,
+              "http_429": 0,
+              "error_lines": 0,
+              "parse_errors": 0,
+              "gaps": 0,
+              "records": 0,
+              "cpu_seconds": 0.352134,
+              "peak_rss_kib": 24064
+            },
+            {
+              "sample_unixtime": 1797912009.3614597,
+              "requests": 1,
+              "body_bytes": 24236,
+              "http_429": 0,
+              "error_lines": 0,
+              "parse_errors": 0,
+              "gaps": 0,
+              "records": 1,
+              "cpu_seconds": 0.502001,
+              "peak_rss_kib": 24064
+            },
+            {
+              "sample_unixtime": 1797912039.2851968,
+              "requests": 0,
+              "body_bytes": 0,
+              "http_429": 0,
+              "error_lines": 0,
+              "parse_errors": 0,
+              "gaps": 0,
+              "records": 0,
+              "cpu_seconds": 0.419336,
+              "peak_rss_kib": 24064
+            }
+          ],
+          "intervals_s": [
+            31.10660171508789,
+            29.923737049102783
+          ],
+          "mean_cpu_seconds_per_cycle": 0.42449033333333336,
+          "peak_rss_mib": 23.5
+        }
+      },
+      "followup_read_only": {
+        "utc": "2026-12-22T11:21:19Z",
+        "timers_active": true,
+        "scrape_error": 0,
+        "parser_errors": 0,
+        "log_gaps": 0,
+        "shop_sample_unixtime": 1797938472.554242,
+        "nginx_sample_unixtime": 1797938472.5157886,
+        "release_health_utc": "2026-12-22T11:23:09Z",
+        "frontend_and_backend_release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+        "rate_limiter_enabled": true,
+        "guard_and_watchdog_active": true
+      }
+    },
+    "windows": {
+      "artifact": "sneakerstore-windows-evidence-2026-12-22.zip",
+      "archive_sha256": "28d747296e81d87ed14d05ae12a4088a41bcabed78dfcf64c0e42b61ea657c40",
+      "checked_entries": 5,
+      "status": "PASS_RUNTIME",
+      "previous_blocked_attempts": [
+        {
+          "file": "20261222-112347-stage.json",
+          "timestamp_utc": "2026-12-22T04:23:48.072490+00:00",
+          "mode": "stage",
+          "result": "BLOCKED",
+          "method": "GET",
+          "endpoint": "/api/datasources/name/prometheus",
+          "http_status": 400
+        },
+        {
+          "file": "20261222-112914-check.json",
+          "timestamp_utc": "2026-12-22T04:29:15.076174+00:00",
+          "mode": "check",
+          "result": "BLOCKED",
+          "method": "GET",
+          "endpoint": "/api/datasources/name/prometheus",
+          "http_status": 401
+        }
+      ],
+      "verified_reports": {
+        "enable": {
+          "file": "20261222-113133-enable.json",
+          "timestamp_utc": "2026-12-22T04:32:55.297009+00:00",
+          "mode": "enable",
+          "result": "PASS",
+          "host_rules": [
+            "VPS High CPU",
+            "VPS High Disk Usage",
+            "VPS High RAM",
+            "VPS Node Exporter Down"
+          ],
+          "host_rules_unchanged": true,
+          "recovery_rules": {
+            "ss-windows-memory-high": false,
+            "ss-windows-nginx-5xx": false,
+            "ss-windows-nginx-latency": false,
+            "ss-windows-nginx-stale": false,
+            "ss-windows-oom": false,
+            "ss-windows-restart": false,
+            "ss-windows-service-down": false,
+            "ss-windows-stale": false
+          },
+          "queries": {
+            "up": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                1.0
+              ]
+            },
+            "scrape_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                7.676999807357788
+              ]
+            },
+            "textfile_error": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "shop_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                8.352701663970947
+              ]
+            },
+            "shop_updates": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                3.0
+              ]
+            },
+            "nginx_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                8.406904935836792
+              ]
+            },
+            "nginx_updates": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                3.0
+              ]
+            },
+            "nginx_coverage": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                2031.3149428367615
+              ]
+            },
+            "nginx_requests": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                47.0
+              ]
+            },
+            "nginx_parser_errors": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "nginx_log_gaps": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "panel_10_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_11_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_1_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_8_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_2_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_2_B": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_3_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_3_B": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_4_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_5_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_6_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_7_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_12_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_13_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_14_A": {
+              "series": 16,
+              "non_finite": 0
+            },
+            "panel_15_A": {
+              "series": 12,
+              "non_finite": 0
+            },
+            "panel_21_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_22_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_23_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_23_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_24_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_C": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_26_A": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_26_B": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_26_C": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_27_A": {
+              "series": 7,
+              "non_finite": 0
+            },
+            "panel_28_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_29_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_31_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_30_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_32_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_32_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-memory-high": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "ss-windows-service-down": {
+              "series": 8,
+              "non_finite": 0
+            },
+            "ss-windows-restart": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "ss-windows-oom": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-stale": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-nginx-5xx": {
+              "series": 0,
+              "non_finite": 0,
+              "state": "LOW_TRAFFIC_OR_NO_OBSERVATIONS"
+            },
+            "ss-windows-nginx-latency": {
+              "series": 0,
+              "non_finite": 0,
+              "state": "LOW_TRAFFIC_OR_NO_OBSERVATIONS"
+            },
+            "ss-windows-nginx-stale": {
+              "series": 1,
+              "non_finite": 0
+            }
+          }
+        },
+        "stage": {
+          "file": "20261222-113133-stage.json",
+          "timestamp_utc": "2026-12-22T04:32:12.833822+00:00",
+          "mode": "stage",
+          "result": "PASS",
+          "host_rules": [
+            "VPS High CPU",
+            "VPS High Disk Usage",
+            "VPS High RAM",
+            "VPS Node Exporter Down"
+          ],
+          "host_rules_unchanged": true,
+          "recovery_rules": {
+            "ss-windows-memory-high": true,
+            "ss-windows-nginx-5xx": true,
+            "ss-windows-nginx-latency": true,
+            "ss-windows-nginx-stale": true,
+            "ss-windows-oom": true,
+            "ss-windows-restart": true,
+            "ss-windows-service-down": true,
+            "ss-windows-stale": true
+          }
+        },
+        "verify": {
+          "file": "20261222-113133-verify.json",
+          "timestamp_utc": "2026-12-22T04:32:57.277735+00:00",
+          "mode": "verify",
+          "result": "PASS",
+          "host_rules": [
+            "VPS High CPU",
+            "VPS High Disk Usage",
+            "VPS High RAM",
+            "VPS Node Exporter Down"
+          ],
+          "host_rules_unchanged": true,
+          "recovery_rules": {
+            "ss-windows-memory-high": false,
+            "ss-windows-nginx-5xx": false,
+            "ss-windows-nginx-latency": false,
+            "ss-windows-nginx-stale": false,
+            "ss-windows-oom": false,
+            "ss-windows-restart": false,
+            "ss-windows-service-down": false,
+            "ss-windows-stale": false
+          },
+          "queries": {
+            "up": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                1.0
+              ]
+            },
+            "scrape_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                9.562999963760376
+              ]
+            },
+            "textfile_error": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "shop_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                10.206701755523682
+              ]
+            },
+            "shop_updates": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                3.0
+              ]
+            },
+            "nginx_age": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                10.228904962539673
+              ]
+            },
+            "nginx_updates": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                3.0
+              ]
+            },
+            "nginx_coverage": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                2033.1319427490234
+              ]
+            },
+            "nginx_requests": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                47.0
+              ]
+            },
+            "nginx_parser_errors": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "nginx_log_gaps": {
+              "series": 1,
+              "non_finite": 0,
+              "values": [
+                0.0
+              ]
+            },
+            "panel_10_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_11_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_1_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_8_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_2_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_2_B": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_3_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_3_B": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_4_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_5_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_6_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_7_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_12_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_13_A": {
+              "series": 6,
+              "non_finite": 0
+            },
+            "panel_14_A": {
+              "series": 16,
+              "non_finite": 0
+            },
+            "panel_15_A": {
+              "series": 12,
+              "non_finite": 0
+            },
+            "panel_21_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_22_A": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "panel_23_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_23_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_24_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_25_C": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_26_A": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_26_B": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_26_C": {
+              "series": 0,
+              "non_finite": 0
+            },
+            "panel_27_A": {
+              "series": 7,
+              "non_finite": 0
+            },
+            "panel_28_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_29_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_31_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_30_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_32_A": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "panel_32_B": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-memory-high": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "ss-windows-service-down": {
+              "series": 8,
+              "non_finite": 0
+            },
+            "ss-windows-restart": {
+              "series": 5,
+              "non_finite": 0
+            },
+            "ss-windows-oom": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-stale": {
+              "series": 1,
+              "non_finite": 0
+            },
+            "ss-windows-nginx-5xx": {
+              "series": 0,
+              "non_finite": 0,
+              "state": "LOW_TRAFFIC_OR_NO_OBSERVATIONS"
+            },
+            "ss-windows-nginx-latency": {
+              "series": 0,
+              "non_finite": 0,
+              "state": "LOW_TRAFFIC_OR_NO_OBSERVATIONS"
+            },
+            "ss-windows-nginx-stale": {
+              "series": 1,
+              "non_finite": 0
+            }
+          },
+          "scheduler": {
+            "Nginx HTTP 5xx Error Rate High": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Nginx Request Latency High": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Nginx Log Collector Stale": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Container Memory High": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Service Down": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Container Restart": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "OOM Detected": {
+              "health": "ok",
+              "state": "inactive"
+            },
+            "Collector Stale": {
+              "health": "ok",
+              "state": "inactive"
+            }
+          }
+        }
+      },
+      "operator_reported_only": {
+        "point_in_time_series_count": 163,
+        "grafana_telegram_simulated": [
+          "Firing",
+          "Resolved"
+        ],
+        "kuma_http_200": [
+          "Website Public",
+          "Backend Health"
+        ],
+        "kuma_telegram_test": "PASS",
+        "kuma_down_up": "NOT_EXERCISED"
+      }
+    },
+    "p7": {
+      "historical_local_benchmark": {
+        "status_counts": {
+          "FAIL": 2,
+          "PASS": 21
+        },
+        "run_count": 23,
+        "request_count": 31516,
+        "baseline_5vu_p95_ms_median": 33.62039999999994,
+        "control_5vu_p95_ms_median": 27.438749999999988,
+        "failed_runs": {
+          "base5-1": "setup failed before any request",
+          "regress-login": {
+            "requests": 4,
+            "p95_ms": 3438.7452
+          }
+        },
+        "load_50vu": {
+          "request_count": 1488.0,
+          "req_s": 18.598836875238913,
+          "p95_ms": 4.937599999999995
+        },
+        "soak_30min": {
+          "request_count": 18710.0,
+          "req_s": 10.365558460509009,
+          "p95_ms": 17.66084999999996
+        }
+      },
+      "recovery_loopback": "PASS_LOCAL",
+      "automated_preflight": "PARTIAL: SSH works; unprivileged collector cannot connect to Docker socket; no k6 production",
+      "production_load": "NOT_RUN",
+      "profiles_passed": [
+        "browse",
+        "login",
+        "cart",
+        "checkout"
+      ],
+      "verified_abort_fixture_cases": [
+        "HTTP 403",
+        "HTTP 429",
+        "HTTP 503",
+        "network error",
+        "Cloudflare challenge",
+        "new OOM",
+        "CPU warning",
+        "RAM warning"
+      ],
+      "test_counts": {
+        "monitoring": 9,
+        "controller": 16,
+        "local_runner": 3
+      }
+    },
+    "git_integration": {
+      "origin_main": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "isolated_merge_tree": "PASS",
+      "pushed": false
+    }
+  },
+  "sudo_preflight_follow_up_2026_12_22": {
+    "vps_snapshot_utc": "2026-12-22T11:27:07Z",
+    "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+    "ssh_read_only": "PASS_RUNTIME",
+    "origin_health_200": [
+      "frontend-health",
+      "api/health/live"
+    ],
+    "rate_limiter_enabled": true,
+    "timers_active": [
+      "shop-collector",
+      "nginx-collector",
+      "guard",
+      "watchdog"
+    ],
+    "collector_timers_enabled": true,
+    "collector_last_exit_status": 0,
+    "shop_readiness_probes": [
+      "backend",
+      "backend_readiness",
+      "database",
+      "frontend",
+      "gateway"
+    ],
+    "exporter": {
+      "textfile_scrape_error": 0,
+      "nginx_parse_errors": 0,
+      "nginx_gaps": 0
+    },
+    "installed_collectors_match_source_sha256": {
+      "collect.py": "876f678fcd6b37750e879b5c2d8bbebc67452e445efbc1e59681c4c1af52758e",
+      "publish_shop.py": "d0c595842a71202dd72f0225a22373ddbd5f3b5453f783a770d109c8de73d041",
+      "publish_nginx.py": "03bdb016d297f7bd502a243bbf998ac5c989767fa340b93a42eaf57e89f41836"
+    },
+    "infra_config_diff_from_a26f7cb_to_current_release": [],
+    "current_release_privileged_effective_config_audit": "PARTIAL: operator sudo required; prior full privileged audit is for a26f7cb",
+    "p7_status": "WAITING_FOR_INTERACTIVE_SUDO_AND_WINDOWS_LOCALHOST",
+    "preflight_batch_mode": "BLOCKED: Docker socket PermissionError",
+    "mac_loopback_check_utc": "2026-12-22T11:31:11Z",
+    "mac_loopback_windows_health": {
+      "grafana": false,
+      "kuma": true,
+      "prometheus": false,
+      "node_exporter": false
+    },
+    "local_kuma_probe": {
+      "root": 302,
+      "dashboard": 200
+    },
+    "local_tests": {
+      "monitoring": 9,
+      "safety_controller": 20,
+      "runner": 3,
+      "workload_harness": "PASS",
+      "real_k6_loopback": [
+        "browse",
+        "login",
+        "cart",
+        "checkout"
+      ],
+      "local_pty_ssh_fixture": "PASS: hidden interactive input, merged Windows health and confirmed two fresh samples"
+    },
+    "production_requests_started": 0,
+    "origin_main_checked": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+    "github_action_taken": "none",
+    "live_ssh_pty_authentication": {
+      "sudo_prompt_observed": true,
+      "password_entered": false,
+      "cancelled_before_collector": true,
+      "production_workload_started": false
+    }
+  },
+  "integrated_preflight_acceptance_2026_12_22": {
+    "status": "PASS_RUNTIME_AT_RECORDED_WINDOW",
+    "archive": "sneakerstore-p7-preflight-evidence-2026-12-22.zip",
+    "archive_sha256": "1055dd7eb02332cb6353895eef7ff56c654560f7272d6795ac93f0638b462503",
+    "audit": {
+      "utc": "2026-12-22T12:25:08Z",
+      "status": "PASS_RUNTIME",
+      "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "nginx": "1.30.6",
+      "postgresql": "17.12",
+      "docker": "29.10.2",
+      "docker_cgroup": "v2/systemd",
+      "gateway_logging": "non-TTY local, 8 MiB x 3; JSON shop access log",
+      "node_exporter_scrape_error": 0,
+      "collector_timers_active": true,
+      "guard_and_watchdog_active": true
+    },
+    "windows_health": {
+      "utc": "2026-12-22T12:24:59.021841+00:00",
+      "status": "PASS_RUNTIME",
+      "checks": {
+        "grafana": true,
+        "kuma": true,
+        "prometheus": true,
+        "node_exporter": true
+      }
+    },
+    "retry": {
+      "initial_file_empty": true,
+      "initial_error_operator_reported": "MissingSample; mistyped release SHA",
+      "successful_samples": [
+        {
+          "timestamp_utc": "2026-12-22T12:26:22.805239+00:00",
+          "sample_unixtime": 1797942382.9390204,
+          "timestamp_age_s": -0.13378143310546875,
+          "severity": "OK",
+          "warnings": [],
+          "stops": [],
+          "host_cpu_pct": 47.72727272727273,
+          "mem_available_mib": 1279.7109375,
+          "slice_memory_pct": 41.11515925480769,
+          "disk_free_mib": {
+            "root": 14439,
+            "docker": 14439
+          },
+          "cpu_psi_some": 9.41,
+          "memory_psi_full": 0.0,
+          "oom_kill": 0,
+          "restart_counts": {
+            "frontend": 0,
+            "backend": 0,
+            "cloudflared": 0,
+            "gateway": 0,
+            "postgres": 0
+          },
+          "guard_latched": false,
+          "health": {
+            "gateway": true,
+            "frontend": true,
+            "backend": true,
+            "database": true,
+            "grafana": true,
+            "kuma": true,
+            "prometheus": true,
+            "node_exporter": true
+          }
+        },
+        {
+          "timestamp_utc": "2026-12-22T12:26:27.760394+00:00",
+          "sample_unixtime": 1797942387.9105096,
+          "timestamp_age_s": -0.1501154899597168,
+          "severity": "OK",
+          "warnings": [],
+          "stops": [],
+          "host_cpu_pct": 14.747474747474747,
+          "mem_available_mib": 1290.671875,
+          "slice_memory_pct": 41.08323317307692,
+          "disk_free_mib": {
+            "root": 14439,
+            "docker": 14439
+          },
+          "cpu_psi_some": 10.27,
+          "memory_psi_full": 0.0,
+          "oom_kill": 0,
+          "restart_counts": {
+            "frontend": 0,
+            "backend": 0,
+            "cloudflared": 0,
+            "gateway": 0,
+            "postgres": 0
+          },
+          "guard_latched": false,
+          "health": {
+            "gateway": true,
+            "frontend": true,
+            "backend": true,
+            "database": true,
+            "grafana": true,
+            "kuma": true,
+            "prometheus": true,
+            "node_exporter": true
+          }
+        }
+      ],
+      "interval_s": 4.971489191055298,
+      "final_event": {
+        "type": "telemetry_check_pass",
+        "timestamp": "2026-12-22T12:26:27.760744+00:00",
+        "samples": 2,
+        "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+        "sudo_telemetry": true
+      }
+    },
+    "operator_confirmed": [
+      "WSL Ubuntu mirrored networking",
+      "SSH key and host fingerprint verified"
+    ],
+    "release_and_tunnel_recheck": {
+      "release_health_utc": "2026-12-22T12:30:23Z",
+      "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "origin_loopback_tunnel": "PASS_HTTP_200_LIVENESS_ONLY",
+      "catalog_requests": 0
+    },
+    "local_tests": {
+      "monitoring": 9,
+      "safety_controller": 20,
+      "runner": 3,
+      "workload_harness": "PASS",
+      "k6_version_mac": "v2.4.0",
+      "real_k6_loopback": [
+        "browse",
+        "login",
+        "cart",
+        "checkout"
+      ]
+    },
+    "production_load_approved": false,
+    "production_load_started": false,
+    "fresh_preflight_required_per_run": true
+  },
+  "demo_safe_origin_incident_2026_12_22": {
+    "run_id": "demo-origin-20261222T125627Z",
+    "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+    "runner_git_commit": "2d750c834cc80e272d24452adb55420acf71eb2a",
+    "window_start": "2026-12-22T19:55:00+07:00",
+    "window_end": "2026-12-22T20:00:00+07:00",
+    "started_at": "2026-12-22T12:56:51.260407+00:00",
+    "workload_started_at": "2026-12-22T12:57:06.848723+00:00",
+    "workload_finished_at": "2026-12-22T12:57:14.620544+00:00",
+    "finished_at": "2026-12-22T12:57:26.745858+00:00",
+    "request_cap": 15,
+    "state": "ABORTED",
+    "recovery_state": "VERIFIED",
+    "stop_reason": "telemetry_unavailable",
+    "result": 2,
+    "vps_preflight_samples": 2,
+    "archive": {
+      "name": "demo-safe-origin-result.tar.gz",
+      "sha256": "fd7a9c053d3135bb3f9c0956cb966b6558cf0ff0563bfa9acc88d50577a93e38",
+      "bytes": 6520,
+      "preserved_local_unchanged": true
+    },
+    "workload_result": {
+      "http_requests": 8,
+      "http_status": {
+        "2xx": 8,
+        "3xx": 0,
+        "4xx": 0,
+        "5xx": 0,
+        "network": 0,
+        "other": 0
+      },
+      "http_duration_ms": {
+        "avg": 74.12151175,
+        "p50": 59.157908,
+        "p95": 134.10048695,
+        "p99": 135.05573019000002
+      },
+      "error_rate": 0,
+      "http_429": 0,
+      "dropped_iterations": 0,
+      "cache_outcomes": {
+        "HIT": 7,
+        "MISS": 1,
+        "BYPASS": 0,
+        "EXPIRED": 0,
+        "STALE": 0,
+        "UPDATING": 0,
+        "REVALIDATED": 0,
+        "other": 0
+      },
+      "execution_duration_ms": 7723.340996
+    },
+    "telemetry_timeline": [
+      {
+        "timestamp": "2026-12-22T12:57:01.776674+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944222.0583577,
+        "receiver_age_s": -0.281684,
+        "collector_wall_s": 0.20473,
+        "cpu_pct": 44.186,
+        "memory_available_mib": 1274.5625,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      },
+      {
+        "timestamp": "2026-12-22T12:57:06.845095+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944227.128005,
+        "receiver_age_s": -0.28291,
+        "collector_wall_s": 0.273578,
+        "cpu_pct": 41.4343,
+        "memory_available_mib": 1259.3477,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      },
+      {
+        "timestamp": "2026-12-22T12:57:11.798838+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944232.0815258,
+        "receiver_age_s": -0.282688,
+        "collector_wall_s": 0.226477,
+        "cpu_pct": 14.664,
+        "memory_available_mib": 1259.375,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      },
+      {
+        "timestamp": "2026-12-22T12:57:14.604811+00:00",
+        "type": "abort",
+        "reason": "telemetry_unavailable"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:14.847760+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:15.005340+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:15.144250+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.176426+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.354953+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.493259+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.640510+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.765550+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944237.041486,
+        "receiver_age_s": -0.275936,
+        "collector_wall_s": 0.186635,
+        "cpu_pct": 6.1475,
+        "memory_available_mib": 1259.3789,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      },
+      {
+        "timestamp": "2026-12-22T12:57:16.835649+00:00",
+        "type": "cooldown_verification_failed"
+      },
+      {
+        "timestamp": "2026-12-22T12:57:21.787418+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944242.0430033,
+        "receiver_age_s": -0.255585,
+        "collector_wall_s": 0.188334,
+        "cpu_pct": 11.3131,
+        "memory_available_mib": 1259.3789,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      },
+      {
+        "timestamp": "2026-12-22T12:57:26.745677+00:00",
+        "type": "sample",
+        "severity": "OK",
+        "warnings": [],
+        "stops": [],
+        "source_unixtime": 1797944247.0318434,
+        "receiver_age_s": -0.286166,
+        "collector_wall_s": 0.176736,
+        "cpu_pct": 10.8871,
+        "memory_available_mib": 1259.3867,
+        "oom_kill": 0,
+        "container_restart_counts": {
+          "frontend": 0,
+          "backend": 0,
+          "cloudflared": 0,
+          "gateway": 0,
+          "postgres": 0
+        }
+      }
+    ],
+    "incident_analysis": {
+      "abort_utc": "2026-12-22T12:57:14.604811+00:00",
+      "last_sample_age_at_abort_s": 2.523285,
+      "time_since_last_accepted_sample_s": 2.805973,
+      "source_publish_interval_s": 4.95996,
+      "cooldown_verification_failed": 8,
+      "accepted_cooldown_samples": 3,
+      "collector_stderr_closed_only": true,
+      "confirmed": "Runner stopped via telemetry error gate before configured sample timeout; older logs did not record the exception type or incoming frame.",
+      "reproduced_locally": "PTY input echo introduces non-JSON records; disabling echo preserves JSON. Evidence does not identify the actual rejected bytes.",
+      "limits": "No production rerun. Eight responses in one interrupted catalog workload are not a full benchmark."
+    },
+    "remediation": {
+      "status": "PASS_LOCAL; production trigger remains unconfirmed",
+      "thresholds_changed": false,
+      "fail_closed_preserved": true,
+      "tests": {
+        "monitoring": 9,
+        "safety_controller": 28,
+        "local_runner": 3,
+        "pty_echo_reproduction": "PASS",
+        "javascript_workload_harness": "PASS",
+        "loopback_k6": [
+          "browse",
+          "login",
+          "cart",
+          "checkout"
+        ]
+      },
+      "new_production_requests": 0,
+      "next_demo_safe_approved": false
+    }
+  },
+  "course_closeout_2026_12_22": {
+    "scope": "CLOUD_COMPUTING_COURSE_PROJECT",
+    "p5": "COMPLETED_WITH_LIMITATIONS",
+    "p7": "COMPLETED_WITH_LIMITATIONS",
+    "p5_partial": [
+      "real_nginx_5xx_and_p95_alert_lifecycle",
+      "kuma_down_up",
+      "production_cache_webp_and_natural_log_rotation_measurements",
+      "off_project_process_inventory"
+    ],
+    "historical_local_benchmarks": {
+      "acceptance": "PASS_LOCAL",
+      "runs": 23,
+      "pass": 21,
+      "fail": 2,
+      "requests": 31516
+    },
+    "demo_safe_origin": {
+      "state": "ABORTED",
+      "acceptance": "PARTIAL_RUNTIME",
+      "cooldown": "VERIFIED",
+      "window_status": "EXPIRED",
+      "historical_manifest_reuse_allowed": false
+    },
+    "runner_f273366": {
+      "acceptance": "PASS_LOCAL",
+      "production_revalidation": "NOT_TESTED",
+      "production_root_cause_confirmed": false
+    },
+    "local_closeout_validation": {
+      "python_tests_passed": 40,
+      "javascript_harness": "PASS",
+      "k6_loopback_profiles_passed": [
+        "browse",
+        "login",
+        "cart",
+        "checkout"
+      ]
+    },
+    "integrity": {
+      "archive_sha256_matches": 3,
+      "windows_zip_crc_passed": 2,
+      "baseline_config_sha256_matches": 16,
+      "baseline_manifest_sha256_matches": 5
+    },
+    "production_test_scope": "CLOSED_BY_OPERATOR",
+    "demo_safe_retry": "NOT_RUN",
+    "smoke_origin": "NOT_RUN",
+    "smoke_e2e": "NOT_RUN",
+    "production_load_stress_soak": "NOT_RUN",
+    "production_requests_added_in_closeout": 0,
+    "next_project_scope": "PART_6_ISOLATED_BACKUP_RESTORE_ACCEPTANCE",
+    "report": "docs/reports/FINAL_REPORT_P5_P7.md"
+  }
+}

@@ -80,3 +80,22 @@ npm run lint        # ESLint cả backend & frontend
 npm test            # Vitest unit + API/DB integration tests (backend)
 npm run build       # Build production cả backend & frontend standalone
 ```
+
+## 5. Bàn giao Phần 5 và Phần 7
+
+**Phần 5 Monitoring và Phần 7 Performance Testing đều COMPLETED_WITH_LIMITATIONS trong phạm vi đồ án.** Báo cáo tổng kết có ma trận trạng thái kỹ thuật, 23 lượt benchmark lịch sử, bằng chứng theo release và kịch bản bảo vệ 6 phút 30 giây. [Báo cáo tổng kết Phần 5/7](docs/reports/FINAL_REPORT_P5_P7.md)
+
+Nhánh bàn giao `feature/p5-p7-monitoring-performance` tích hợp kết quả review tại `60b04ba`. VPS Linux xuất Node Exporter qua Tailscale với địa chỉ do nhóm vận hành cấp. Prometheus `:9090`, Grafana `:3000` và Uptime Kuma Docker `:13001` chạy trên Windows. Prometheus dùng job `linux-vps`.
+
+| Hạng mục | Sau reset |
+|---|---|
+| Host monitoring | Nhóm xác nhận CPU/RAM/Disk/Network, bốn rule CPU/RAM/Disk/Node Exporter Down và Grafana Telegram Firing/Resolved. Đọc trực tiếp exporter thấy phiên bản 1.7.0 và scrape error bằng 0. |
+| Uptime Kuma | Nhóm xác nhận hai monitor HTTP 200 và Telegram Test. Diễn tập DOWN/UP thật nằm ngoài phạm vi nghiệm thu đợt này. |
+| Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Dashboard và tám rule chuyên biệt qua Windows Stage/Enable/Verify. Hai rule Nginx 5xx và P95 còn thiếu quan sát để thử vòng đời cảnh báo thật. |
+| Audit và P7 | SSH đã xác thực. Liveness trả 200. Backend báo limiter bật và frontend/backend cùng chạy `9a02cd7`. Log nghiệm thu buổi sáng được ghi trên `a26f7cb`. Audit sudo tương tác đã đọc được Docker 29.10.2, Nginx 1.30.6 và PostgreSQL 17.12. Preflight tích hợp từ WSL đạt lúc 19:26 ngày 22/12 (UTC+7), bốn probe Windows và hai mẫu telemetry đều đạt. DEMO_SAFE Origin ngày 22/12 abort tại telemetry sau 8/15 GET. Cả 8 trả 2xx và cooldown đạt. Workload **ABORTED / PARTIAL_RUNTIME**, cooldown **VERIFIED**. Runner đã sửa và được kiểm thử **PASS_LOCAL**. DEMO_SAFE retry, Smoke Origin, Smoke E2E và production Stress **NOT_RUN**. Phạm vi tải production của đồ án đã đóng. |
+
+Gói Windows hỗ trợ cài lại qua stage paused, kiểm PromQL qua datasource Grafana rồi mới enable. Lần nghiệm thu 22/12 đã xong, chỉ dùng quy trình import khi cần khôi phục lại. Cách vận hành và rollback theo [bàn giao tích hợp Windows](docs/MONITORING_PERFORMANCE_GUIDE.md#9-bàn-giao-tích-hợp-windows-cuối-đợt).
+
+Đợt recovery lấy phần đo P50, ý tưởng lập manifest Smoke riêng và Compose Kuma từ các thay đổi chưa commit của source cũ, rồi điều chỉnh cấu hình cho Windows. Các thay đổi CD, bảo mật VPS, fixture backup Phần 6 và ma trận nghiệm thu toàn dự án của source cũ thuộc phạm vi riêng. Các số đo và thông báo của VPS trước reset được giữ trong mục bằng chứng lịch sử. [Hướng dẫn Monitoring và Performance](docs/MONITORING_PERFORMANCE_GUIDE.md)
+
+Bước tiếp theo là nghiệm thu sao lưu và khôi phục **Phần 6** trên môi trường cô lập, song song với phối hợp tích hợp và nghiệm thu Phần 1/4. [Roadmap bàn giao](docs/BAN_GIAO_SNEAKERSTORE.md#5-bàn-giao-phần-5-và-phần-7)

@@ -158,9 +158,10 @@ const demo = await load("production-read.js", {
 });
 const demoRequests = [];
 let demoStatus = 200;
+let demoHeaders = { "Content-Type": "application/json" };
 http.get = (url) => {
   demoRequests.push(url);
-  return { status: demoStatus, headers: { "Content-Type": "application/json" } };
+  return { status: demoStatus, headers: demoHeaders };
 };
 executions.test = { abort: (reason) => { throw new Error(reason); } };
 executions.scenario.iterationInTest = 14;
@@ -169,8 +170,23 @@ executions.scenario.iterationInTest = 15;
 demo.default();
 assert.deepEqual(demoRequests, [demoTarget + "/api/products?limit=12"]);
 executions.scenario.iterationInTest = 0;
-demoStatus = 429;
-assert.throws(() => demo.default(), /Unexpected HTTP outcome: 429/);
-assert.equal(demoRequests.length, 2);
+for (const [status, reason] of [
+  [403, /denied access or reported a challenge/],
+  [429, /Unexpected HTTP outcome: 429/],
+  [503, /Unexpected HTTP outcome: 503/],
+  [0, /Unexpected HTTP outcome: 0/],
+]) {
+  const before = demoRequests.length;
+  demoStatus = status;
+  assert.throws(() => demo.default(), reason);
+  assert.equal(demoRequests.length, before + 1);
+}
+demoStatus = 200;
+demoHeaders = { "Cf-Mitigated": "challenge", "Content-Type": "application/json" };
+assert.throws(() => demo.default(), /denied access or reported a challenge/);
+const productionSummary = JSON.parse(demo.handleSummary({ state: { testRunDurationMs: 15000 }, metrics: {
+  http_req_duration: { values: { avg: 4, "p(50)": 3, "p(95)": 8, "p(99)": 11 } },
+} })["/tmp/demo-summary.json"]);
+assert.deepEqual(productionSummary.http_duration_ms, { avg: 4, p50: 3, p95: 8, p99: 11 });
 
 console.log("Workload, account isolation, write gates, cleanup, metric classification and p99 summary fixtures passed");

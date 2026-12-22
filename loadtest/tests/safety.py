@@ -2,11 +2,14 @@ import copy
 import importlib.util
 import io
 import json
+import os
+import pty
 from pathlib import Path
 import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 from types import SimpleNamespace
 import unittest
@@ -23,22 +26,53 @@ from report_export import read_samples, sample_rows
 
 loader = importlib.util.spec_from_file_location("controller", ROOT / "loadtest/safety-controller.py")
 controller = importlib.util.module_from_spec(loader)
-loader.loader.exec_module(controller)
+with patch.dict(os.environ, {"P7_VPS_SSH_TARGET": "fixture@vps.example.invalid",
+                             "P5_NODE_EXPORTER_INSTANCE": "node-exporter.example.invalid:9100"}):
+    loader.loader.exec_module(controller)
 THRESHOLDS = json.loads((MON / "thresholds.json").read_text())
 PROBES = controller.SHOP_PROBES
 
 
 class ProductionApprovalTests(unittest.TestCase):
     def test_scope_and_stage_caps(self):
-        args = SimpleNamespace(ssh="approved-vps", ssh_port=8686, stage="smoke", rps=1, duration=30, vus=1)
+        args = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, stage="smoke", rps=1, duration=30, vus=1)
         approval = {"origin": controller.VPS_FORWARD, "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
                     "telemetry_host": args.ssh, "telemetry_port": args.ssh_port,
-                    "stages": ["smoke"], "max_requests": 30}
+                    "stages": ["smoke"], "max_requests": 30, "monitoring_layout": "windows"}
         self.assertEqual(controller.validate_production(approval, args), 30)
+        for setting in ("WINDOWS_SSH", "WINDOWS_INSTANCE"):
+            with self.subTest(setting=setting), patch.object(controller, setting, ""), self.assertRaises(ValueError):
+                controller.validate_production(approval, args)
         with self.assertRaises(ValueError):
             controller.validate_production({**approval, "origin": "http://127.0.0.1:8188"}, args)
         with self.assertRaises(ValueError):
             controller.validate_production({**approval, "max_requests": 29}, args)
+        with self.assertRaises(ValueError):
+            controller.validate_production({**approval, "monitoring_layout": "legacy-vps"}, args)
+
+    def test_windows_health_checks_allow_only_a_fresh_exporter_scrape(self):
+        replies = {
+            "/api/health": {"database": "ok"},
+            "/api/v1/query": {
+                "status": "success", "data": {"resultType": "vector", "result": [{"value": [123, "1"]}]}
+            },
+        }
+
+        def open_fixture(url, timeout):
+            self.assertEqual(timeout, 1)
+            path = controller.urllib.parse.urlsplit(url).path
+            response = io.BytesIO(json.dumps(replies.get(path, {})).encode())
+            response.status = 200
+            return response
+
+        with patch.object(controller.urllib.request, "build_opener", return_value=SimpleNamespace(open=open_fixture)):
+            self.assertTrue(all(controller.windows_monitoring_health().values()))
+            replies["/api/v1/query"]["data"]["result"] = []
+            result = controller.windows_monitoring_health()
+            self.assertFalse(result["node_exporter"])
+            self.assertTrue(all(result[name] for name in ("grafana", "prometheus", "kuma")))
+        self.assertIn('job="linux-vps",instance="node-exporter.example.invalid:9100"', controller.NODE_QUERY)
+        self.assertIn("timestamp(up", controller.NODE_QUERY)
 
     def test_ledger_requires_recovery_and_prevents_replay(self):
         approval = {"stages": ["smoke", "baseline"], "max_requests": 150}
@@ -65,16 +99,23 @@ class ProductionApprovalTests(unittest.TestCase):
                 prepare_production=path, measurement_scope="VPS_ORIGIN_PERFORMANCE",
                 window_start="2030-01-01T10:00:00+07:00", window_end="2030-01-01T10:05:00+07:00",
                 release="a"*40, release_commit=None, plan="demo-safe", docker_root="/var/lib/docker",
-                ssh="approved-vps", ssh_port=8686, stage="demo-safe", vus=1, rps=1, duration=15,
+                ssh=controller.WINDOWS_SSH, ssh_port=8686, stage="demo-safe", vus=1, rps=1, duration=15,
             )
             with patch.object(controller.time, "time", return_value=0), patch("builtins.print"):
                 controller.prepare_production(args)
                 with self.assertRaises(FileExistsError):
                     controller.prepare_production(args)
             approval = json.loads(path.read_text())
+            self.assertFalse(approval["approved"])
+            self.assertEqual(approval["monitoring_layout"], "windows")
             self.assertEqual(approval["window_start"], args.window_start)
             self.assertEqual(approval["window_end"], args.window_end)
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            args.approval, args.run_id, args.profile = str(path), "draft-fixture", "prod-read"
+            with patch.object(controller.subprocess, "Popen") as launch:
+                with self.assertRaisesRegex(ValueError, "must explicitly approve"):
+                    controller.run(args)
+                launch.assert_not_called()
             self.assertEqual(controller.validate_production(approval, args), 15)
             args.vus = 2
             with self.assertRaises(ValueError):
@@ -159,6 +200,27 @@ class AlertsTests(unittest.TestCase):
             _, stops = alerts.evaluate({**sample(now), "host_cpu_pct": 91}, now)
             self.assertEqual(stops, ["cpu_saturation"] if now == 130 else [])
 
+    def test_production_monitor_stops_child_on_oom_or_first_overload_warning(self):
+        cases = (
+            ({"oom_kill": 1}, "oom_kill"),
+            ({"host_cpu_pct": 80}, "cpu_saturation"),
+            ({"mem_available_mib": 480}, "host_memory"),
+        )
+        for fields, expected in cases:
+            with self.subTest(reason=expected), patch.object(controller.time, "time", return_value=105), (
+                patch.object(controller, "stop")
+            ) as stop_child:
+                alerts = Alerts(THRESHOLDS, PROBES)
+                alerts.evaluate(sample(100), 100)
+                child = SimpleNamespace(poll=lambda: None)
+                telemetry = SimpleNamespace(read=lambda timeout: {**sample(105), **fields})
+                output = io.StringIO()
+                reason = controller.monitor(child, telemetry, alerts, output, THRESHOLDS,
+                                            time.monotonic() + 1, stop_on_warning=True)
+                self.assertEqual(reason, expected)
+                stop_child.assert_called_once_with(child, THRESHOLDS)
+                self.assertEqual(json.loads(output.getvalue().splitlines()[-1])["type"], "abort")
+
     def test_health_restart_and_oom(self):
         alerts = Alerts(THRESHOLDS, PROBES)
         first = sample(100)
@@ -200,6 +262,196 @@ class BaselineApprovalTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
+    def test_poll_retries_an_empty_wakeup_within_the_same_deadline(self):
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, "rb", buffering=0) as stream, os.fdopen(write_fd, "wb", buffering=0) as feed:
+            feed.write(json.dumps(sample(100)).encode() + b"\n")
+            telemetry = controller.Telemetry(stream)
+            poll = telemetry.selector.select
+            attempts = []
+
+            def wake_early_once(timeout):
+                attempts.append(timeout)
+                return poll(timeout) if len(attempts) > 1 else []
+
+            try:
+                with patch.object(telemetry.selector, "select", side_effect=wake_early_once):
+                    self.assertEqual(telemetry.read(1)["timestamp"], 100)
+            finally:
+                telemetry.close()
+        self.assertEqual(len(attempts), 2)
+        self.assertLessEqual(attempts[1], attempts[0])
+
+    def test_pty_blank_frames_do_not_mask_malformed_frames(self):
+        valid = json.dumps(sample(100)).encode()
+        frames = b"\r\n\n" + valid + b"\r\n" + b"unexpected-input\r\n"
+        child = subprocess.Popen([sys.executable, "-c", f"import os; os.write(1, {frames!r})"],
+                                 stdout=subprocess.PIPE)
+        with child:
+            telemetry = controller.Telemetry(child.stdout, allow_empty_pty_frames=True)
+            try:
+                self.assertEqual(telemetry.read(1)["timestamp"], 100)
+                with self.assertRaisesRegex(controller.TelemetryError, "telemetry_invalid_json"):
+                    telemetry.read(1)
+                with self.assertRaisesRegex(controller.MissingSample, "telemetry_stream_closed"):
+                    telemetry.read(1)
+            finally:
+                telemetry.close()
+
+    def test_pty_input_echo_can_poison_stream_and_disabled_echo_preserves_json(self):
+        master, slave = pty.openpty()
+        with os.fdopen(master, "rb", buffering=0) as stream:
+            telemetry = controller.Telemetry(stream, allow_empty_pty_frames=True)
+            try:
+                attrs = termios.tcgetattr(slave)
+                attrs[3] |= termios.ECHO
+                termios.tcsetattr(slave, termios.TCSANOW, attrs)
+                os.write(master, b"unexpected-input\n")
+                with self.assertRaisesRegex(controller.TelemetryError, "telemetry_invalid_json"):
+                    telemetry.read(1)
+                attrs[3] &= ~(termios.ECHO | termios.ECHONL)
+                termios.tcsetattr(slave, termios.TCSANOW, attrs)
+                os.write(master, b"more-input\n")
+                os.write(slave, json.dumps(sample(100)).encode() + b"\n")
+                self.assertEqual(telemetry.read(1)["timestamp"], 100)
+            finally:
+                telemetry.close()
+                os.close(slave)
+
+    def test_demonstrated_early_bad_frame_aborts_with_classified_diagnostics(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        alerts.evaluate(sample(100), 100)
+        output = io.StringIO()
+        def bad_frame(_):
+            raise controller.TelemetryError("telemetry_invalid_json")
+        child = SimpleNamespace(poll=lambda: None)
+        with patch.object(controller.time, "time", return_value=102.52), patch.object(controller, "stop") as stop:
+            self.assertEqual(controller.monitor(child, SimpleNamespace(read=bad_frame), alerts,
+                             output, THRESHOLDS, time.monotonic() + 2, stop_on_warning=True),
+                             "telemetry_unavailable")
+        stop.assert_called_once_with(child, THRESHOLDS)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["detail"], "telemetry_invalid_json")
+        self.assertEqual(payload["last_sample_age_s"], 2.52)
+
+    def test_cooldown_rebaselines_a_gap_but_requires_two_later_samples(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        alerts.evaluate(sample(100), 100)
+        readings = iter((112, 117, 122))
+        clock = [111]
+        def read(_):
+            clock[0] = next(readings)
+            reading = sample(clock[0])
+            reading["oom_kill"] = 1
+            return reading
+
+        output = io.StringIO()
+        with patch.object(controller.time, "time", side_effect=lambda: clock[0]):
+            self.assertTrue(controller.verify_cooldown(SimpleNamespace(read=read), alerts, output,
+                                                       THRESHOLDS, 130, strict=True))
+        events = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(len(events), 3)
+        self.assertEqual(events[0]["warnings"], ["telemetry_gap"])
+        self.assertEqual(events[0]["stops"], ["oom_kill"])
+
+    def test_cooldown_disconnect_and_window_boundary_do_not_recover(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        alerts.evaluate(sample(100), 100)
+        output = io.StringIO()
+        def disconnect(_):
+            raise controller.MissingSample("telemetry_stream_closed")
+        with patch.object(controller.time, "time", return_value=101):
+            self.assertFalse(controller.verify_cooldown(SimpleNamespace(read=disconnect), alerts, output,
+                                                        THRESHOLDS, 116, strict=True))
+        self.assertEqual(json.loads(output.getvalue())["detail"], "telemetry_stream_closed")
+        clock = [101]
+        readings = iter((105, 106))
+        def at_boundary(_):
+            clock[0] = next(readings)
+            return sample(clock[0])
+        with patch.object(controller.time, "time", side_effect=lambda: clock[0]):
+            self.assertFalse(controller.verify_cooldown(SimpleNamespace(read=at_boundary), alerts, io.StringIO(),
+                                                        THRESHOLDS, 106, strict=True))
+
+    def test_wait_for_window_rechecks_after_early_wake_and_rejects_expiry(self):
+        with (patch.object(controller.time, "time", side_effect=[98, 99.9, 100]),
+              patch.object(controller.time, "sleep") as sleep):
+            controller.wait_for_window(100, 120)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertLessEqual(sleep.call_args_list[0].args[0], 1)
+        with (patch.object(controller.time, "time", side_effect=[99, 120]),
+              patch.object(controller.time, "sleep")):
+            with self.assertRaisesRegex(ValueError, "window ended while waiting"):
+                controller.wait_for_window(100, 120)
+
+    def test_workload_start_guard_rejects_clock_before_start_and_exact_cutoff(self):
+        for now in (99.999, 180):
+            with patch.object(controller.time, "time", return_value=now), self.assertRaises(ValueError):
+                controller.require_run_time(100, 200, 15)
+        with patch.object(controller.time, "time", return_value=179.999):
+            controller.require_run_time(100, 200, 15)
+
+    def test_sudo_command_uses_fixed_installed_collector_and_no_load_forward_for_preflight(self):
+        args = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, identity=None, sudo_telemetry=True)
+        cmd = controller.collector_command(args, THRESHOLDS, "/var/lib/docker", production_release="a" * 40)
+        self.assertIn("-tt", cmd)
+        self.assertNotIn("-L", cmd)
+        self.assertIn("ClearAllForwardings=yes", cmd)
+        self.assertIn("/api/health", cmd[-1])
+        self.assertIn("sudo -p 'P7_SUDO_PASSWORD:' /bin/sh -c", cmd[-1])
+        self.assertIn("exec /usr/bin/python3 -B -u /opt/sneakerstore-monitoring/collect.py", cmd[-1])
+        self.assertIn("stty -echo -echonl", cmd[-1])
+        self.assertIn("</dev/null", cmd[-1])
+        with self.assertRaisesRegex(ValueError, "restricted"):
+            controller.collector_command(SimpleNamespace(**{**vars(args), "ssh": "some-other-host"}),
+                                         THRESHOLDS, "/var/lib/docker")
+
+    def test_sudo_preflight_combines_pty_json_and_windows_health(self):
+        preflight = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, identity=None,
+                                   sudo_telemetry=True, docker_root="/var/lib/docker", release="a" * 40)
+        first = sample(time.time() - 0.2)
+        second = sample(time.time() - 0.1)
+        fake_frames = (b"untrusted startup output\r\n" + controller.SUDO_PROMPT + b"\r\n"
+                       + controller.SUDO_READY + b"\r\n"
+                       + b"\r\n".join(json.dumps(row).encode() for row in (first, second)) + b"\r\n")
+        actual_popen = subprocess.Popen
+        output, terminal = io.StringIO(), io.StringIO()
+
+        def fixture_popen(command, **kwargs):
+            self.assertIn("-tt", command)
+            self.assertIsNone(kwargs["stdin"])
+            self.assertFalse(kwargs["start_new_session"])
+            return actual_popen([sys.executable, "-c", f"import os; os.write(1, {fake_frames!r})"],
+                                stdout=subprocess.PIPE)
+
+        with (patch.object(controller.subprocess, "Popen", side_effect=fixture_popen),
+              patch.object(controller.sys.stdin, "isatty", return_value=True),
+              patch.object(controller.sys, "stdout", output), patch.object(controller.sys, "stderr", terminal),
+              patch.object(controller, "windows_monitoring_health",
+                           return_value=dict.fromkeys(controller.LAB_PROBES, True)) as windows):
+            self.assertEqual(controller.check_telemetry(preflight), 0)
+        self.assertEqual(windows.call_count, 2)
+        samples = [json.loads(record) for record in output.getvalue().splitlines()]
+        self.assertEqual(samples[-1]["type"], "telemetry_check_pass")
+        self.assertTrue(all(samples[0]["sample"]["health"][probe] for probe in controller.LAB_PROBES))
+        self.assertIn("input is hidden", terminal.getvalue())
+        self.assertNotIn("untrusted startup", output.getvalue() + terminal.getvalue())
+
+    def test_windows_kuma_checks_dashboard_without_following_root_redirect(self):
+        self.assertEqual(controller.WINDOWS_ENDPOINTS["kuma"], "http://127.0.0.1:13001/dashboard")
+
+    def test_sudo_disconnect_cannot_promote_unconfirmed_samples(self):
+        fake_json = json.dumps(sample()).encode() + b"\n"
+        child = subprocess.Popen([sys.executable, "-c", f"import os; os.write(1, {fake_json!r})"],
+                                 stdout=subprocess.PIPE)
+        with child:
+            telemetry = controller.Telemetry(child.stdout)
+            try:
+                with self.assertRaises(controller.MissingSample):
+                    telemetry.await_sudo(2, io.StringIO())
+            finally:
+                telemetry.close()
+
     def test_counters_and_nginx_parser(self):
         self.assertEqual(interface_counters("head\nhead\neth0: 10 0 0 0 0 0 0 0 20\n")["eth0"]["tx_bytes"], 20)
         self.assertEqual(disk_counters("8 0 sda 0 0 3 0 0 0 5 0 0 11 0\n")["sda"]["write_bytes"], 2560)

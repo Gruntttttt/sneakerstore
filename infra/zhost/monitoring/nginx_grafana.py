@@ -5,9 +5,9 @@ import argparse
 import json
 from pathlib import Path
 
-from grafana_rules import build_group
+from grafana_rules import WINDOWS_INSTANCE, WINDOWS_JOB, build_group
 
-GROUP = "SneakerStore Nginx"
+GROUP = "SneakerStore Nginx Windows"
 PREFIX = "sneakerstore_nginx_"
 DASHBOARD = Path(__file__).with_name("sneakerstore-shop-dashboard.json")
 
@@ -52,7 +52,8 @@ class NginxQueries:
             ("nginx-latency", "Nginx Request Latency High", "warning", "3m",
              f"({self.latency('request',0.95)}) > bool 1 and on(job,instance) {requests}", 25),
             ("nginx-stale", "Nginx Log Collector Stale", "critical", "0s",
-             f"(vector(1) unless on() {self.fresh}) or vector(0)", 30),
+             f"((vector(1) unless on() {self.fresh}) and on() ({self.up} == 1)"
+             f" and on() ({self.scrape_error} == 0)) or vector(0)", 30),
         ])
 
 
@@ -110,8 +111,8 @@ def main():
     p.add_argument("--refresh-dashboard-json", action="store_true")
     p.add_argument("--folder", default="sneakerstore-observability")
     p.add_argument("--datasource")
-    p.add_argument("--job", default="linux-server")
-    p.add_argument("--instance", default="127.0.0.1:9100")
+    p.add_argument("--job", default=WINDOWS_JOB)
+    p.add_argument("--instance", default=WINDOWS_INSTANCE)
     p.add_argument("--receiver")
     p.add_argument("--org", default=1, type=int)
     args = p.parse_args()

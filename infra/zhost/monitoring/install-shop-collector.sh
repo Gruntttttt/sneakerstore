@@ -7,17 +7,18 @@ service=sneakerstore-shop-collector.service
 timer=sneakerstore-shop-collector.timer
 units=/etc/systemd/system
 code=/opt/sneakerstore-monitoring
-state=/var/lib/sneakerstore-monitoring
+textfile=/var/lib/prometheus/node-exporter
+output="$textfile/sneakerstore.prom"
 config=/etc/sneakerstore-shop-collector.conf
 dropin="$units/$service.d"
 src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-owned=("$code" "$state" "$config" "$units/$service" "$units/$timer" "$dropin")
+owned=("$code" "$output" "$config" "$units/$service" "$units/$timer" "$dropin")
 
 [[ $EUID == 0 ]] || { echo 'Run as root.' >&2; exit 1; }
 
 rollback() {
-  systemctl disable --now "$timer"
-  systemctl stop "$service"
+  systemctl disable --now "$timer" || true
+  systemctl stop "$service" || true
   local backup
   backup=$(mktemp -d /var/backups/sneakerstore-monitoring-rollback.XXXXXXXX)
   for path in "${owned[@]}"; do
@@ -27,14 +28,21 @@ rollback() {
   printf 'Collector removed; archived at %s\n' "$backup"
 }
 
+if [[ ${1:-} == apply || ${1:-} == rollback ]]; then
+  exec 9>/run/lock/sneakerstore-shop-collector.install.lock
+  flock -n 9 || { echo "Another collector install or rollback is running." >&2; exit 1; }
+fi
+
 case "${1:-}" in
   apply)
+    [[ -z $(systemctl show "$service" "$timer" -p FragmentPath --value | tr -d '[:space:]') ]]
     for path in "${owned[@]}"; do
       [[ ! -e "$path" && ! -L "$path" ]] || { echo "Existing path: $path" >&2; exit 1; }
     done
+    [[ -d "$textfile" && ! -L "$textfile" && $(stat -c %u "$textfile") == 0 ]]
+    (( (8#$(stat -c %a "$textfile") & 022) == 0 ))
     [[ $(stat -fc %T /sys/fs/cgroup) == cgroup2fs ]]
     systemctl is-active --quiet docker.service
-    systemctl is-active --quiet sneakerstore.slice
     docker_root=$(docker info --format '{{.DockerRootDir}}')
     [[ "$docker_root" =~ ^/[A-Za-z0-9_./-]+$ && -d "$docker_root" ]]
     before=$(mktemp /var/backups/sneakerstore-monitoring-before.XXXXXXXX)
@@ -43,19 +51,19 @@ case "${1:-}" in
       stat -fc %T /sys/fs/cgroup
       awk '/^MemAvailable:/ {print}' /proc/meminfo
       df -Pm / "$docker_root"
-      systemctl is-active sneakerstore.slice docker.service
+      systemctl is-active docker.service
       printf 'Dedicated collector paths absent\n'
     } > "$before"
     trap 'rc=$?; trap - ERR; rollback || echo "Automatic rollback failed" >&2; exit "$rc"' ERR
-    install -d -m 0755 "$code" "$state" "$state/textfile" "$dropin"
+    install -d -m 0755 "$code" "$dropin"
     install -m 0644 "$src"/{collect,prometheus_text,publish_shop}.py "$code/"
     install -m 0644 "$src/../systemd/$service" "$src/../systemd/$timer" "$units/"
-    printf 'TEXTFILE_DIRECTORY=%s/textfile\nDOCKER_ROOT=%s\n' "$state" "$docker_root" > "$config"
-    printf '[Service]\nReadWritePaths=%s/textfile\n' "$state" > "$dropin/output.conf"
+    printf 'TEXTFILE_DIRECTORY=%s\nDOCKER_ROOT=%s\n' "$textfile" "$docker_root" > "$config"
+    printf '[Service]\nReadWritePaths=%s\n' "$textfile" > "$dropin/output.conf"
     systemd-analyze verify "$units/$service" "$units/$timer"
     systemctl daemon-reload
     systemctl start "$service"
-    test -s "$state/textfile/sneakerstore.prom"
+    test -s "$output"
     systemctl enable --now "$timer"
     systemctl is-active --quiet "$timer"
     trap - ERR
@@ -63,6 +71,7 @@ case "${1:-}" in
     ;;
   rollback)
     [[ -f "$config" && -f "$code/publish_shop.py" && -f "$units/$timer" ]]
+    grep -Fxq "TEXTFILE_DIRECTORY=$textfile" "$config"
     rollback
     ;;
   *) printf 'Usage: %s apply|rollback\n' "$0" >&2; exit 2 ;;

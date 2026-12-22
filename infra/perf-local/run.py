@@ -333,5 +333,5 @@ if __name__=="__main__":
     p.add_argument("--cache",default="warm-steady")
     p.add_argument("--rate-layer",choices=("nginx","express"),default="nginx")
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--k6",default="/opt/homebrew/bin/k6")
+    p.add_argument("--k6",default="k6",help="k6 executable on PATH or an explicit path")
     sys.exit(run_locked(p.parse_args()))

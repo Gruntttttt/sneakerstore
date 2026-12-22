@@ -1,0 +1,178 @@
+{
+  "status": "COMPLETED_WITH_LIMITATIONS; PRODUCTION_TESTING_SCOPE_CLOSED_BY_OPERATOR",
+  "plans": [
+    {
+      "task": "TASK-VPS-READ",
+      "approved": false,
+      "monitoring_layout": "windows",
+      "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
+      "origin": "http://127.0.0.1:18189",
+      "telemetry_host": "[redacted: internal SSH target]",
+      "telemetry_port": 8686,
+      "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "commit": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "window_start": null,
+      "window_end": null,
+      "profiles": [
+        "prod-read"
+      ],
+      "max_vus": 1,
+      "max_rps": 1,
+      "cache_state": "observe X-Cache and CF-Cache-Status",
+      "rate_limits": "enabled; reject any HTTP 429",
+      "background": "shared-VPS",
+      "dataset_id": "production-readonly",
+      "lab_probes": [
+        "grafana",
+        "kuma",
+        "prometheus",
+        "node_exporter"
+      ],
+      "docker_root": "/var/lib/docker",
+      "stages": [
+        "demo-safe"
+      ],
+      "max_duration_s": 15,
+      "max_requests": 15
+    },
+    {
+      "task": "TASK-VPS-READ",
+      "approved": false,
+      "monitoring_layout": "windows",
+      "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
+      "origin": "http://127.0.0.1:18189",
+      "telemetry_host": "[redacted: internal SSH target]",
+      "telemetry_port": 8686,
+      "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "commit": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "window_start": null,
+      "window_end": null,
+      "profiles": [
+        "prod-read"
+      ],
+      "max_vus": 1,
+      "max_rps": 1,
+      "cache_state": "observe X-Cache and CF-Cache-Status",
+      "rate_limits": "enabled; reject any HTTP 429",
+      "background": "shared-VPS",
+      "dataset_id": "production-readonly",
+      "lab_probes": [
+        "grafana",
+        "kuma",
+        "prometheus",
+        "node_exporter"
+      ],
+      "docker_root": "/var/lib/docker",
+      "stages": [
+        "smoke"
+      ],
+      "max_duration_s": 30,
+      "max_requests": 30
+    },
+    {
+      "task": "TASK-VPS-READ",
+      "approved": false,
+      "monitoring_layout": "windows",
+      "measurement_scope": "PRODUCTION_E2E_PERFORMANCE",
+      "origin": "https://sneakerstore.duonghieuduc.id.vn",
+      "telemetry_host": "[redacted: internal SSH target]",
+      "telemetry_port": 8686,
+      "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "commit": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "window_start": null,
+      "window_end": null,
+      "profiles": [
+        "prod-read"
+      ],
+      "max_vus": 1,
+      "max_rps": 1,
+      "cache_state": "observe X-Cache and CF-Cache-Status",
+      "rate_limits": "enabled; reject any HTTP 429",
+      "background": "shared-VPS",
+      "dataset_id": "production-readonly",
+      "lab_probes": [
+        "grafana",
+        "kuma",
+        "prometheus",
+        "node_exporter"
+      ],
+      "docker_root": "/var/lib/docker",
+      "stages": [
+        "smoke"
+      ],
+      "max_duration_s": 30,
+      "max_requests": 30
+    }
+  ],
+  "supersedes_release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
+  "release_checked_utc": "2026-12-22T12:30:23Z",
+  "preflight": {
+    "status": "PASS_RUNTIME_HISTORICAL_ONLY",
+    "production_load_approved": false,
+    "expected_collector_transport": "ssh_interactive_sudo",
+    "window_and_target_need_separate_confirmation": true,
+    "pass_utc": "2026-12-22T12:26:27.760744+00:00",
+    "fresh_preflight_required_per_run": true,
+    "extended_or_other_window_needs_separate_confirmation": true
+  },
+  "operator_approval": {
+    "stage": "demo-safe",
+    "scope": "VPS_ORIGIN_PERFORMANCE",
+    "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+    "window_start": "2026-12-22T19:55:00+07:00",
+    "window_end": "2026-12-22T20:00:00+07:00",
+    "max_vus": 1,
+    "max_rps": 1,
+    "max_duration_s": 15,
+    "max_requests": 15,
+    "cancelled_window": {
+      "window_start": "2026-12-22T19:40:00+07:00",
+      "window_end": "2026-12-22T19:45:00+07:00"
+    },
+    "requires_two_fresh_preflight_samples": true,
+    "requires_two_healthy_cooldown_samples": true,
+    "status": "CONSUMED_ABORTED",
+    "run_id": "demo-origin-20261222T125627Z",
+    "window_status": "EXPIRED",
+    "reuse_allowed": false
+  },
+  "next_demo_safe": {
+    "stage": "demo-safe",
+    "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
+    "target": "GET /api/products?limit=12 via SSH loopback Origin",
+    "candidate_release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+    "max_vus": 1,
+    "max_requests": 15,
+    "max_rps": 1,
+    "max_duration_s": 15,
+    "window_start": null,
+    "window_end": null,
+    "approved": false,
+    "requires": [
+      "WSL preflight with patched runner",
+      "verify current release",
+      "new scope and window approval",
+      "two fresh preflight samples before load",
+      "two healthy cooldown samples"
+    ],
+    "status": "NOT_RUN",
+    "disposition": "CLOSED_BY_OPERATOR"
+  },
+  "closeout": {
+    "demo_safe_origin": {
+      "state": "ABORTED",
+      "acceptance": "PARTIAL_RUNTIME",
+      "cooldown": "VERIFIED",
+      "requests": 8,
+      "request_cap": 15
+    },
+    "demo_safe_retry": "NOT_RUN",
+    "smoke_origin": "NOT_RUN",
+    "smoke_e2e": "NOT_RUN",
+    "production_load_stress_soak": "NOT_RUN",
+    "production_work_remaining_in_course_scope": false,
+    "disposition": "CLOSED_BY_OPERATOR",
+    "historical_plan_budgets_only": true,
+    "historical_manifest_reuse_allowed": false
+  }
+}

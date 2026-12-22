@@ -3,6 +3,12 @@
 import math
 
 
+class InvalidTelemetrySample(ValueError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
 class Alerts:
     def __init__(self, thresholds, probes):
         self.thresholds = thresholds
@@ -11,7 +17,7 @@ class Alerts:
         self.cpu_since = None
         self.health_failures = 0
 
-    def evaluate(self, sample, now):
+    def evaluate(self, sample, now, recovery=False):
         t = self.thresholds
         stamp = sample["timestamp"]
         host_cpu = sample["host_cpu_pct"]
@@ -26,12 +32,17 @@ class Alerts:
                (stamp, host_cpu, cpu_psi, memory_psi, available, slice_used, disk["root"], disk["docker"], oom)):
             raise ValueError("non-finite or invalid telemetry")
         if not -t["max_clock_lead_s"] <= now - stamp < t["max_sample_age_s"]:
-            raise ValueError("stale telemetry or unsynchronized clocks")
+            raise InvalidTelemetrySample("telemetry_clock_lead" if stamp > now else "telemetry_stale_sample")
         previous = self.previous
-        if previous and not 0 < stamp - previous["timestamp"] < t["max_sample_age_s"]:
-            raise ValueError("duplicate or missing telemetry")
+        gap = stamp - previous["timestamp"] if previous else 0
+        if previous and (gap <= 0 or (gap >= t["max_sample_age_s"] and not recovery)):
+            raise InvalidTelemetrySample("telemetry_nonmonotonic_sample" if gap <= 0 else "telemetry_sample_gap")
 
         warnings, stops = [], []
+        if gap >= t["max_sample_age_s"]:
+            # A fresh sample can restore the recovery baseline after a gap,
+            # but cannot itself count towards consecutive healthy samples.
+            warnings.append("telemetry_gap")
         if type(sample["guard_latched"]) is not bool:
             raise ValueError("invalid latch state")
         if sample["guard_latched"]:
@@ -75,7 +86,7 @@ class Alerts:
             stops.append("health")
         if previous:
             if oom < previous["oom_kill"]:
-                raise ValueError("host counters reset during run")
+                raise InvalidTelemetrySample("telemetry_oom_counter_reset")
             if oom > previous["oom_kill"]:
                 stops.append("oom_kill")
             if containers.keys() != previous["containers"].keys():

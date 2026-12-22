@@ -157,7 +157,7 @@ def container_inventory(restarts, cursor):
     return containers, until
 
 
-def sample(previous_cpu, docker_root, inventory, probe_pool):
+def sample(previous_cpu, docker_root, inventory, probe_pool, probes=PROBES):
     mem = counters(Path("/proc/meminfo"))
     current_cpu = cpu_ticks()
     ticks = current_cpu[0] - previous_cpu[0]
@@ -181,7 +181,7 @@ def sample(previous_cpu, docker_root, inventory, probe_pool):
                "restart_count": metadata["restarts"], "health": metadata["health"], "id": metadata["id"]}
         for name, metadata in inventory.items()
     }
-    healthy = dict(probe_pool.map(probe, PROBES.items()))
+    healthy = dict(probe_pool.map(probe, probes.items()))
     filesystems = {"root": filesystem("/"), "docker": filesystem(docker_root)}
     socket_line = next(line for line in Path("/proc/net/sockstat").read_text().splitlines() if line.startswith("TCP:"))
     socket_parts = socket_line.split()[1:]
@@ -208,7 +208,12 @@ def sample(previous_cpu, docker_root, inventory, probe_pool):
     }, current_cpu
 
 
-def collect(interval, docker_root):
+def collect(interval, docker_root, monitoring_layout="legacy-vps"):
+    if monitoring_layout not in ("legacy-vps", "windows"):
+        raise ValueError("unknown monitoring layout")
+    probes = PROBES if monitoring_layout == "legacy-vps" else {
+        name: endpoint for name, endpoint in PROBES.items() if name in ("gateway", "frontend", "backend", "database")
+    }
     if not docker_root.startswith("/"):
         raise ValueError("missing absolute Docker root")
     previous_cpu = cpu_ticks()
@@ -220,7 +225,7 @@ def collect(interval, docker_root):
         while True:
             started = time.monotonic()
             inventory, cursor = container_inventory(restarts, cursor)
-            data, previous_cpu = sample(previous_cpu, docker_root, inventory, pool)
+            data, previous_cpu = sample(previous_cpu, docker_root, inventory, pool, probes)
             own_usage = resource.getrusage(resource.RUSAGE_SELF)
             process_cpu = time.process_time()
             data["collector_cpu_seconds"] = process_cpu - last_process_cpu
@@ -234,7 +239,8 @@ def collect(interval, docker_root):
 if __name__ == "__main__":
     try:
         collect(max(5, int(sys.argv[1]) if len(sys.argv) > 1 else 5),
-                sys.argv[2] if len(sys.argv) > 2 else "/var/lib/docker")
+                sys.argv[2] if len(sys.argv) > 2 else "/var/lib/docker",
+                sys.argv[3] if len(sys.argv) > 3 else "windows")
     except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
         frame = traceback.extract_tb(error.__traceback__)[-1]
         sys.exit(f"collector unavailable: {type(error).__name__} in {frame.name} at line {frame.lineno}")

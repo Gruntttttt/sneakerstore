@@ -34,7 +34,7 @@ export const options = {
       preAllocatedVUs: vus, maxVUs: vus, gracefulStop: "2s",
     },
   },
-  summaryTrendStats: ["avg", "p(95)", "p(99)"],
+  summaryTrendStats: ["avg", "p(50)", "p(95)", "p(99)"],
   systemTags: ["status", "method", "name", "scenario", "expected_response", "error_code"],
   thresholds: {
     http_req_failed: [{ threshold: "rate==0", abortOnFail: true }],
@@ -72,7 +72,7 @@ export function handleSummary(data) {
   const summary = {
     http_requests: entry("http_reqs").count || 0,
     http_requests_per_second: entry("http_reqs").rate || 0,
-    http_duration_ms: { avg: duration.avg, p95: duration["p(95)"], p99: duration["p(99)"] },
+    http_duration_ms: { avg: duration.avg, p50: duration["p(50)"], p95: duration["p(95)"], p99: duration["p(99)"] },
     http_status: counts("production_", Object.keys(statuses)),
     http_429: entry("production_429").count || 0,
     error_rate: entry("http_req_failed").rate || 0,

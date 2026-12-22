@@ -1,5 +1,7 @@
 # Kiến trúc Hệ thống Cloud VPS & Kịch bản Demo Bật/Tắt (SneakerStore)
 
+> Buổi bảo vệ đồ án mặc định dùng kịch bản 6 phút 30 giây dựa trên dashboard và artifact đã có. Các thao tác bật/tắt và triển khai trong tài liệu này thuộc quy trình lịch sử. [Kịch bản bảo vệ Phần 5/7](reports/FINAL_REPORT_P5_P7.md#kịch-bản-bảo-vệ-đồ-án--6-phút-30-giây)
+
 Tài liệu này tổng hợp đầy đủ kiến trúc tách biệt **Frontend / Backend**, hướng dẫn triển khai lên **VPS Linux (1 vCPU, 2 GB RAM, 20 GB SSD)** kèm **Cloudflare + SSL + Security + CI/CD + Backup + k6**, và **bộ câu lệnh demo bật/tắt** để trả lời giảng viên một cách tự tin, không bị lỗi.
 
 ---

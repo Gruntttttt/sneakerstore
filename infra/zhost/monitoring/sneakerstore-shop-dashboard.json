@@ -19,7 +19,7 @@
   "tags": [
     "sneakerstore"
   ],
-  "version": 2,
+  "version": 3,
   "refresh": "30s",
   "templating": {
     "list": [
@@ -40,8 +40,8 @@
         "includeAll": false,
         "definition": "label_values(node_textfile_scrape_error, job)",
         "current": {
-          "text": "linux-server",
-          "value": "linux-server",
+          "text": "linux-vps",
+          "value": "linux-vps",
           "selected": true
         }
       },
@@ -62,8 +62,8 @@
         "includeAll": false,
         "definition": "label_values(node_textfile_scrape_error{job=\"$job\"}, instance)",
         "current": {
-          "text": "127.0.0.1:9100",
-          "value": "127.0.0.1:9100",
+          "text": "node-exporter.example.invalid:9100",
+          "value": "node-exporter.example.invalid:9100",
           "selected": true
         }
       }
