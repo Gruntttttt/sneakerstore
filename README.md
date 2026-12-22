@@ -10,6 +10,8 @@
 
 > Hướng dẫn Phần 5 và Phần 7: [Monitoring và Performance Testing](docs/MONITORING_PERFORMANCE_GUIDE.md).
 
+> Kết quả Phần 7 ngày 22/12/2026 gồm [ma trận sáu yêu cầu](artifacts/performance/part7-acceptance-matrix.md), [CSV tổng hợp](artifacts/performance/part7-performance-results.csv) và [CSV VPS cùng phân tích](artifacts/performance/part7-vps-performance-summary.md).
+
 ## 1. Cấu trúc Workspace
 
 - [`backend/`](backend/) — **Express.js + TypeScript + Prisma ORM + PostgreSQL 17** (port `4000`): Toàn bộ REST API (`/api/*`), xác thực Session DB + Argon2id, chống Race Condition tồn kho bằng Prisma Transaction, upload ảnh, Health Checks (`/api/health/live`, `/api/health`) và Vitest unit/integration tests.
@@ -92,7 +94,7 @@ Nhánh bàn giao `feature/p5-p7-monitoring-performance` tích hợp kết quả 
 | Host monitoring | Nhóm xác nhận CPU/RAM/Disk/Network, bốn rule CPU/RAM/Disk/Node Exporter Down và Grafana Telegram Firing/Resolved. Đọc trực tiếp exporter thấy phiên bản 1.7.0 và scrape error bằng 0. |
 | Uptime Kuma | Nhóm xác nhận hai monitor HTTP 200 và Telegram Test. Diễn tập DOWN/UP thật nằm ngoài phạm vi nghiệm thu đợt này. |
 | Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Dashboard và tám rule chuyên biệt qua Windows Stage/Enable/Verify. Hai rule Nginx 5xx và P95 còn thiếu quan sát để thử vòng đời cảnh báo thật. |
-| Audit và P7 | SSH đã xác thực. Liveness trả 200. Backend báo limiter bật và frontend/backend cùng chạy `9a02cd7`. Log nghiệm thu buổi sáng được ghi trên `a26f7cb`. Audit sudo tương tác đã đọc được Docker 29.10.2, Nginx 1.30.6 và PostgreSQL 17.12. Preflight tích hợp từ WSL đạt lúc 19:26 ngày 22/12 (UTC+7), bốn probe Windows và hai mẫu telemetry đều đạt. DEMO_SAFE Origin ngày 22/12 abort tại telemetry sau 8/15 GET. Cả 8 trả 2xx và cooldown đạt. Workload **ABORTED / PARTIAL_RUNTIME**, cooldown **VERIFIED**. Runner đã sửa và được kiểm thử **PASS_LOCAL**. DEMO_SAFE retry, Smoke Origin, Smoke E2E và production Stress **NOT_RUN**. Phạm vi tải production của đồ án đã đóng. |
+| Audit và P7 | Preflight tích hợp từ WSL đạt trên 9a02cd7. Lượt 19:57 **ABORTED / PARTIAL** sau 8/15 GET do telemetry, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Mốc đã kiểm chứng trên release hiện hành là 1 req/s trong 15 giây cho danh mục qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. |
 
 Gói Windows hỗ trợ cài lại qua stage paused, kiểm PromQL qua datasource Grafana rồi mới enable. Lần nghiệm thu 22/12 đã xong, chỉ dùng quy trình import khi cần khôi phục lại. Cách vận hành và rollback theo [bàn giao tích hợp Windows](docs/MONITORING_PERFORMANCE_GUIDE.md#9-bàn-giao-tích-hợp-windows-cuối-đợt).
 

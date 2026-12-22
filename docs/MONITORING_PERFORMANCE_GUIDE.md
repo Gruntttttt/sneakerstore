@@ -386,7 +386,7 @@ VPS có bằng chứng origin health và monitoring chỉ đọc. Chrome đượ
 | Uptime Kuma | Nhóm xác nhận Website Public và Backend Health HTTP 200, Telegram Test thành công. DOWN/UP đợt mới **NOT_TESTED**, Kuma **PARTIAL**. |
 | Exporter và SSH | SSH đã xác thực; 9100 trả exporter 1.7.0, scrape error 0 và hai textfile hệ thống. Audit sudo ngày 22/12 đã hoàn thành. WSL đã nghiệm thu preflight bằng sudo tương tác. |
 | Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Windows Stage/Enable/Verify PASS và scheduler của tám rule mới đều ok. Xem phạm vi bằng chứng ở mục 9. |
-| P7 production | Preflight chỉ đọc tích hợp đạt hai mẫu trên release `9a02cd7`. DEMO_SAFE **ABORTED / PARTIAL_RUNTIME**, cooldown **VERIFIED**. Retry và hai lượt Smoke **NOT_RUN**, phạm vi đã đóng. |
+| P7 production | Lượt 19:57 trên 9a02cd7 giữ **ABORTED / PARTIAL**, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Mốc đã kiểm chứng trên release hiện hành là 1 req/s trong 15 giây cho danh mục qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. |
 
 ### Kiểm thử khi review nhánh recovery
 
@@ -449,7 +449,7 @@ Bảng này giữ phạm vi lịch sử. Kết quả sau reset và trạng thái
 | GRAFANA_NGINX_PANELS | **PASS** · Cả 18 truy vấn trong 12 panel trả series ở cửa sổ có probe. Cửa sổ yên tĩnh trả RPS bằng 0 và để trống tỷ lệ, percentile khi thiếu quan sát. |
 | NGINX_ALERTING | **PASS** · Ba rule Nginx được đánh giá thành công và có routing trực tiếp tới SneakerStore Telegram. Fixture Prometheus kiểm chứng Firing, Resolved và cổng lưu lượng thấp. Rate Limit Anomaly chờ thêm dữ liệu nền. |
 | MONITORING_OVERHEAD | **PASS** · Nginx collector publish 34 lần trong 17 phút 02 giây, CPU trung bình 1,72% của một vCPU, RSS đỉnh 23,50 MiB, journal không ghi lỗi. |
-| VPS_PRODUCTION_SMOKE | **Báo cáo cũ ghi PASS** · Source cũ ghi nhận DEMO_SAFE 15/15 và Smoke 30/30 GET trả 200 ở 1 req/s trên release `9399888` trước reset. Số liệu được chép từ ghi chú bàn giao nguồn cũ, chưa tái lập trên VPS mới. |
+| VPS_PRODUCTION_SMOKE | **Báo cáo cũ ghi PASS** · Source cũ ghi nhận DEMO_SAFE 15/15 và Smoke 30/30 GET trả 200 ở 1 req/s trên release `9399888` trước reset. Số liệu được chép từ ghi chú bàn giao nguồn cũ. Sau reset có DEMO_SAFE PASS ở release 9a02cd7. Smoke 30 giây ở release đó chưa chạy. |
 | VPS_CONTROLLED_LOAD | **CHƯA CHẠY** tại đợt lịch sử. |
 | CLOUDFLARE_E2E | **CHƯA CHẠY** · Chưa có phép đo k6 qua Cloudflare trong đợt này. |
 | SAFETY_CONTROLLER | **PASS cho fixture và preflight** · Preflight SSH chỉ đọc đạt sau khi CPU hạ. Mock DEMO_SAFE hoàn thành đúng 15 GET và dừng sau request đầu tiên khi gặp 429. Runner từ chối bắt đầu nếu terminal không xác nhận Run ID. |
@@ -574,8 +574,12 @@ Run `demo-origin-20261222T125627Z` dùng runner `2d750c8` trên release `9a02cd7
 
 Ngưỡng production giữ nguyên. Archive nguyên gốc được giữ trong `artifacts/performance/runs/demo-safe-origin-result.tar.gz`, có SHA-256 và timeline đã lọc trong [artifact nghiệm thu](../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json). Archive thô nằm trong thư mục Git ignore.
 
+### Lượt DEMO_SAFE Origin 22/12/2026 lúc 22:45 · PASS_RUNTIME
+
+Run p7-20261222-2245-demo-safe-origin bắt đầu 22:45:37 UTC+7. WSL chạy một VU với đúng 15 GET danh mục ở khoảng 1 req/s trên release 9a02cd7. Avg/P95/P99 lần lượt 83,30/122,26/153,34 ms. Bốn mẫu trong tải ghi CPU host trung bình 13,17%, đỉnh mẫu 14,75% và MemAvailable thấp nhất 1.261,75 MiB. Hai mẫu preflight và hai mẫu cooldown khỏe, delta OOM/restart 0. Lượt PASS cung cấp mốc đọc trong 15 giây. [CSV và phân tích](../artifacts/performance/part7-vps-performance-summary.md) · [Nguồn và checksum](../artifacts/performance/evidence/p7-demo-safe-origin-2245.md)
+
 ### Đóng phạm vi production
 
-Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã hết, phê duyệt đã dùng trong lượt ABORTED. Giữ ledger, manifest, script và archive gốc làm bằng chứng. Không tái sử dụng phê duyệt hoặc bundle cũ. DEMO_SAFE retry, Smoke Origin, Smoke E2E và production Stress **NOT_RUN**. Người vận hành đã đóng các đề xuất và xác nhận chúng không phải điều kiện chuyển bước của đồ án. Bản sửa runtime chỉ **PASS_LOCAL**. [Sổ kế hoạch production đã đóng](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
+Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã dùng cho lượt ABORTED và hết hạn. Slot 22:30–22:35 đã hủy. Slot 22:45–23:00 đã dùng cho lượt DEMO_SAFE PASS. Giữ ledger, manifest, script và archive gốc theo từng phiên. Smoke Origin 30 giây trên release hiện hành, Smoke E2E và production Stress vẫn NOT_RUN. [Sổ kế hoạch lịch sử](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
 
 Việc tích hợp qua PR sau này cần review lại diff với `origin/main`, CI và điều kiện triển khai trước khi đề nghị merge. Workflow có thể deploy khi chạy trên `main` với sự kiện được phép và `DEPLOY_ENABLED=true`. [Roadmap tích hợp](BAN_GIAO_SNEAKERSTORE.md#5-bàn-giao-phần-5-và-phần-7)

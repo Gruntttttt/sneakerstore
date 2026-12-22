@@ -1,0 +1,48 @@
+{
+    "environment": "Loopback fixture",
+    "fixture_status": "PASS_LOCAL",
+    "planned_vus": 1,
+    "planned_rate_req_s": 1,
+    "planned_duration_s": 5,
+    "http_requests": 5,
+    "read_path": "/api/products?q=Nike&limit=12",
+    "http_requests_per_second": 0.9997070858238537,
+    "http_duration_ms": {
+        "avg": 1.2802,
+        "p50": 1.239,
+        "p90": 1.5462,
+        "p95": 1.5726,
+        "p99": 1.59372,
+        "max": 1.599
+    },
+    "http_status": {
+        "2xx": 5,
+        "3xx": 0,
+        "4xx": 0,
+        "5xx": 0,
+        "network": 0,
+        "other": 0
+    },
+    "http_429": 0,
+    "http_timeout": 0,
+    "error_rate": 0,
+    "dropped_iterations": 0,
+    "cache_outcomes": {
+        "HIT": 0,
+        "MISS": 0,
+        "BYPASS": 0,
+        "EXPIRED": 0,
+        "STALE": 0,
+        "UPDATING": 0,
+        "REVALIDATED": 0,
+        "other": 5
+    },
+    "edge_cache_outcomes": {
+        "HIT": 0,
+        "MISS": 0,
+        "BYPASS": 0,
+        "DYNAMIC": 0,
+        "other": 5
+    },
+    "execution_duration_ms": 5001.465
+}

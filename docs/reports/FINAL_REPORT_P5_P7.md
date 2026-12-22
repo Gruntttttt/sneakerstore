@@ -125,7 +125,8 @@ Commit `f273366` tắt echo sau sudo, đóng stdin phía collector và bỏ qua 
 | DEMO_SAFE Origin | ABORTED / PARTIAL_RUNTIME | Gate dừng khi telemetry lỗi đã được quan sát, workload còn thiếu 7 GET so với ngân sách. |
 | Cooldown DEMO_SAFE | VERIFIED | Hai mẫu OK liên tiếp cuối cùng. |
 | Sửa PTY, polling và biên giờ | PASS_LOCAL | Fixture kiểm lỗi đọc, ngưỡng fail-closed và cooldown. Kiểm trên production **NOT_TESTED**. |
-| DEMO_SAFE retry, Smoke Origin, Smoke E2E | NOT_RUN | Người vận hành đã đóng các đề xuất. Hai cửa sổ lịch sử đã hủy hoặc hết hạn. Không tái sử dụng manifest, script hay bundle lịch sử để chạy production. |
+| DEMO_SAFE Origin 22:45 | PASS_RUNTIME | Đúng 15/15 HTTP 2xx, cooldown VERIFIED trên 9a02cd7. |
+| Smoke Origin 30 giây trên 9a02cd7, Smoke E2E | NOT_RUN | Giữ riêng phép đo Smoke trên release trước reset. |
 | Production Load/Stress/Soak | NOT_RUN | Ngoài phạm vi. Kết quả local 50 VU không xác lập khả năng chịu tải VPS. |
 
 Đối chiếu AC-01…AC-06 của roadmap gốc. AC-01 có monitoring runtime, còn thiếu overhead toàn chuỗi. AC-02 ghi nhận config rotation và Telegram giả lập, còn thiếu vòng đời thật. AC-03 có fixture và baseline local, độ lặp từng mức và kịch bản coupon vẫn giới hạn. AC-04 có đối chứng và rollback local, tối ưu dưới tải VPS chưa đo. AC-05 có profile local và một lượt Origin dừng sớm, điểm gãy/production stress chưa đo. AC-06 có báo cáo và biểu đồ thật, bộ ảnh nghiệm thu riêng và dữ liệu scaling production vẫn thiếu. Giữ runner, workload, ledger và manifest lịch sử để truy vết hoặc cho phạm vi mới có phê duyệt riêng. [Sổ kế hoạch production đã đóng](../../artifacts/performance/evidence/windows-recovery-p7-plans.json)
@@ -190,14 +191,26 @@ Các ngưỡng CPU/RAM/đĩa ở đây dùng để bắt đầu điều tra theo
 
 | Mã | Yêu cầu chính thức | Staging và artifact | VPS và giới hạn |
 |---|---|---|---|
-| REQ-7.1 | Công cụ k6, phiên bản, env, manifest và Safety Controller chạy ngoài VPS | **PASS_LOCAL** · Manifest ghi k6, config hash, target, quota và release. Runner cùng gate đã có bằng chứng fixture. | **PARTIAL_RUNTIME** · Runner ngoài VPS đã thực hiện preflight và Origin lịch sử. Bản sửa fail-closed sau sự cố **NOT_TESTED** trên VPS. |
-| REQ-7.2 | Browse, Search, Login, Cart, Checkout, Smoke, Load, Stress, Spike và Soak với dữ liệu cô lập | **PASS_LOCAL** · Có đủ profile trên staging, thêm Cart/Checkout 2 VU. Login 2 VU lịch sử FAIL theo P95, phép đo riêng giữ nguyên. | **PARTIAL_RUNTIME** · Có đọc danh mục Origin ở khoảng 1 req/s. Auth, checkout và các profile tải production **NOT_TESTED**. |
-| REQ-7.3 | Latency trung bình và P50/P95/P99, throughput, lỗi, business, CPU/RAM/swap/đĩa/mạng, OOM/restart và recovery đồng bộ | **PASS_LOCAL** · Summary k6, mốc thời gian, Docker stats/cgroup và recovery theo run. Trần swap container bằng trần RAM; các lượt ngắn có ít mẫu. | **PARTIAL_RUNTIME** · Có bảng HTTP và tài nguyên qua từng cửa sổ. DEMO_SAFE sau reset chỉ có một mẫu trong tải, thiếu chuỗi đồng bộ cho swap, I/O và mạng. |
+| REQ-7.1 | Công cụ k6, phiên bản, env, manifest và Safety Controller chạy ngoài VPS | **PASS_LOCAL** · Manifest ghi k6, config hash, target, quota và release. Runner cùng gate đã có bằng chứng fixture. | **PARTIAL_RUNTIME** · Runner ngoài VPS đã thực hiện preflight và Origin lịch sử. Lượt 22:45 hoàn thành qua runner đã sửa, cooldown VERIFIED. |
+| REQ-7.2 | Browse, Search, Login, Cart, Checkout, Smoke, Load, Stress, Spike và Soak với dữ liệu cô lập | **PASS_LOCAL** · Có đủ profile trên staging, thêm Cart/Checkout 2 VU. Login 2 VU lịch sử FAIL theo P95, phép đo riêng giữ nguyên. | **PARTIAL_RUNTIME** · Đọc danh mục Origin 15/15 thành công tại 1 req/s trên 9a02cd7. Auth, checkout và các profile tải production **NOT_TESTED**. |
+| REQ-7.3 | Latency trung bình và P50/P95/P99, throughput, lỗi, business, CPU/RAM/swap/đĩa/mạng, OOM/restart và recovery đồng bộ | **PASS_LOCAL** · Summary k6, mốc thời gian, Docker stats/cgroup và recovery theo run. Trần swap container bằng trần RAM; các lượt ngắn có ít mẫu. | **PARTIAL_RUNTIME** · Có bảng HTTP và tài nguyên qua từng cửa sổ. Lượt 19:57 có một mẫu trong tải. Lượt PASS lúc 22:45 có bốn mẫu CPU/RAM trong tải. Phạm vi I/O và mạng còn giới hạn bởi cửa sổ ngắn. |
 | REQ-7.4 | Phân biệt HTTP 429 theo Nginx/Express/Cloudflare với 5xx, timeout và lỗi kết nối | **PASS_LOCAL** · 280 phản hồi Nginx và 120 Express trả 429 theo chủ đích, 0 HTTP 5xx. Fixture xác nhận runner dừng khi gặp 429. | **NOT_TESTED** · Chưa đo ngưỡng 429 production ở các tầng hoặc 429 từ Cloudflare. Origin lịch sử không quan sát 429 ở pacing được duyệt. |
 | REQ-7.5 | Đối chứng tối ưu trước/sau với release, dataset, workload, quota, cache và thời lượng phù hợp | **PASS_LOCAL** · Trial đổi quota có cấu hình, mẫu Login/SSR và quyết định rollback. Browse 5 VU là lặp cùng cấu hình. | **PARTIAL_RUNTIME** · A/B ảnh lịch sử với năm lượt trang chủ mobile4g ghi LCP 9.204 → 3.552 ms. k6 A/B cùng điều kiện sau reset **NOT_TESTED**. |
-| REQ-7.6 | Mức tải cao nhất đã kiểm chứng, điểm nghẽn quan sát được và đề xuất mở rộng | **PASS_LOCAL** · Mốc đọc 50 VU/18,60 req/s, soak 10,37 req/s và đối chứng Login/SSR làm cơ sở ước lượng. | **PARTIAL_RUNTIME** · Mức quan sát khoảng 1 req/s đọc Origin. Bão hòa, tải dài hạn và xác nhận kích thước nâng cấp **NOT_TESTED**. |
+| REQ-7.6 | Mức tải cao nhất đã kiểm chứng, điểm nghẽn quan sát được và đề xuất mở rộng | **PASS_LOCAL** · Mốc đọc 50 VU/18,60 req/s, soak 10,37 req/s và đối chứng Login/SSR làm cơ sở ước lượng. | **PARTIAL_RUNTIME** · Mức đã hoàn thành trên 9a02cd7 là 1 req/s đọc Origin trong 15 giây. Bão hòa, tải dài hạn và xác nhận kích thước nâng cấp **NOT_TESTED**. |
 
 [Bằng chứng 429](../../artifacts/performance/local/evidence/gateway-429.json) · [A/B ảnh lịch sử](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#56-kết-quả-production-trước-và-sau-window-b) · [CSV và số đo theo route](../../artifacts/performance/part7-performance-results.csv)
+
+## Phần 7 · Kết quả VPS lúc 22:45
+
+| Thuộc tính | Số đo |
+|---|---|
+| Run ID / release | p7-20261222-2245-demo-safe-origin / 9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73 |
+| Workload / cooldown | **PASS_RUNTIME**, 1 VU, 15/15 HTTP 2xx trong 15,001 giây k6, 1 req/s, 0% lỗi HTTP. Cooldown **VERIFIED**. |
+| Avg / P95 / P99 | 83,30 / 122,26 / 153,34 ms. |
+| CPU và RAM host | Trung bình CPU 13,17%, đỉnh mẫu 14,75%. RAM dùng trung bình 699,03 MiB, đỉnh 706,41 MiB, MemAvailable thấp nhất 1.261,75 MiB. |
+| Cache, health, OOM và restart | 13 HIT, 1 MISS, một phản hồi ngoài hai nhóm. Health đạt ở cả tám snapshot, delta OOM và restart bằng 0. |
+
+Lượt 19:57 giữ **ABORTED / PARTIAL** và cooldown VERIFIED. Lượt 22:45 hoàn thành trên cùng release, với hai mẫu preflight, bốn mẫu trong tải và hai mẫu cooldown. Tổng hợp giữ bốn lượt Origin và 98 dòng telemetry. Mốc đã kiểm chứng trên release hiện hành là 1 req/s trong 15 giây cho danh mục qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. Điểm bão hòa VPS chưa được đo. [Ma trận đầy đủ](../../artifacts/performance/part7-acceptance-matrix.md) · [Báo cáo VPS](../../artifacts/performance/part7-vps-performance-summary.md) · [Biểu đồ VPS](../../artifacts/performance/part7-vps-runtime.svg)
 
 ## Kịch bản bảo vệ đồ án · 6 phút 30 giây
 
@@ -208,7 +221,7 @@ Các ngưỡng CPU/RAM/đĩa ở đây dùng để bắt đầu điều tra theo
 | 1:30–2:30 | Mở Host Monitoring, chỉ CPU/RAM/Disk/Network, rồi mở Shop Telemetry để chỉ container health, freshness và số liệu Nginx. |
 | 2:30–3:25 | Mở Prometheus Targets, kiểm job `linux-vps` và thời điểm scrape trên dashboard sẵn. Mở Kuma, chỉ Website Public và Backend Health. |
 | 3:25–4:15 | Mở Alert Rules, chỉ bốn rule host và tám rule bổ sung. Dùng bằng chứng Telegram giả lập đã có nếu được phép hiển thị. Giải thích hai rule Nginx thiếu mẫu thật và Kuma chưa diễn tập DOWN/UP. |
-| 4:15–5:35 | Mở CSV/biểu đồ k6, trình bày 23 lượt local, 50 VU và soak 30 phút. Mở summary DEMO_SAFE, phân biệt 8 phản hồi 2xx với trạng thái ABORTED. |
+| 4:15–5:35 | Mở CSV/biểu đồ k6, trình bày 23 lượt local, 50 VU và soak 30 phút. Mở hai lượt DEMO_SAFE sau reset. Đối chiếu 8 HTTP 2xx trong lượt ABORTED và 15/15 trong lượt PASS_RUNTIME. |
 | 5:35–6:30 | Giải thích fail-closed và hai mẫu cooldown khỏe. Chốt giới hạn và mở tài liệu bàn giao Phần 5/7. |
 
 Chuẩn bị các tab ở chế độ xem, chuẩn bị CSV/SVG và timeline đã lọc trên máy trình chiếu. Buổi demo mặc định dùng dữ liệu sẵn có và không phát tải hay kích hoạt lỗi, notification hoặc restart.
