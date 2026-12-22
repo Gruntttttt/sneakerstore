@@ -1,0 +1,111 @@
+{
+  "run_id": "p7-checkout-02-20261222",
+  "http_duration_ms": {
+    "avg": 78.47184210526316,
+    "p50": 13.437,
+    "p90": 161.29180000000022,
+    "p95": 591.525,
+    "p99": 596.8962
+  },
+  "metrics": {
+    "requests": {
+      "count": 19,
+      "rate": 3.2877091588655674
+    },
+    "native_http_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 19
+    },
+    "http_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 19
+    },
+    "http_429": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 19
+    },
+    "http_4xx_other": {
+      "fails": 19,
+      "rate": 0,
+      "passes": 0
+    },
+    "http_5xx": {
+      "fails": 19,
+      "rate": 0,
+      "passes": 0
+    },
+    "timeouts": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 19
+    },
+    "connection_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 19
+    },
+    "business_success": {
+      "passes": 10,
+      "fails": 0,
+      "rate": 1
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:order_cleanup}": {
+      "passes": 2,
+      "fails": 0,
+      "rate": 1
+    },
+    "shop_business_success{transaction:checkout}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    },
+    "shop_business_success{transaction:login}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    },
+    "shop_business_success{transaction:cart}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    },
+    "shop_business_success{transaction:cart_cleanup}": {
+      "passes": 2,
+      "fails": 0,
+      "rate": 1
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/cart}": {
+      "p(95)": 18.074099999999998,
+      "p(99)": 20.07162,
+      "max": 20.571,
+      "avg": 11.626375000000001,
+      "med": 11.477,
+      "p(90)": 15.577200000000001
+    },
+    "shop_route_latency{name:/api/orders}": {
+      "med": 51.682500000000005,
+      "p(90)": 53.472500000000004,
+      "p(95)": 53.69625,
+      "p(99)": 53.87525,
+      "max": 53.92,
+      "avg": 51.682500000000005
+    },
+    "shop_route_latency{name:/api/auth/login}": {
+      "p(99)": 598.1644,
+      "max": 598.239,
+      "avg": 594.509,
+      "med": 594.509,
+      "p(90)": 597.493,
+      "p(95)": 597.866
+    }
+  },
+  "elapsed_ms": 5779.1
+}

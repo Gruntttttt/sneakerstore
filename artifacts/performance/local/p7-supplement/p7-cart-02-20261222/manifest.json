@@ -1,0 +1,228 @@
+{
+  "scope": "LOCAL_RESOURCE_CONSTRAINED_BENCHMARK",
+  "origin": "http://127.0.0.1:18188",
+  "release": "local-perf",
+  "profile": "cart",
+  "vus": 2,
+  "rps": 4,
+  "duration_s": 30,
+  "dataset": "local-perf-v1",
+  "cache_state": "warm-steady",
+  "commit": "60b04baf0552bc9bb3b7e4489402b8b591093ab3",
+  "docker": "28.0.1",
+  "k6": "k6 v2.4.0 (commit/devel, go1.27.4, darwin/arm64)",
+  "containers": {
+    "backend": {
+      "image": "sha256:b6f09b104a37616aeeceb63d7146808f812208c542d05ec8421fe0341aa637ba",
+      "architecture": "arm64",
+      "nano_cpus": 300000000,
+      "memory_bytes": 234881024
+    },
+    "gateway": {
+      "image": "sha256:cdccc05ccd31521e39450b201be8f452d5688a98cd5527c4a01d710052f11c69",
+      "architecture": "arm64",
+      "nano_cpus": 120000000,
+      "memory_bytes": 33554432
+    },
+    "frontend": {
+      "image": "sha256:b8cfd6f3b4bf6c2fd44a83e645c00c640976e90e9c901b2efb99c0f153180dca",
+      "architecture": "arm64",
+      "nano_cpus": 380000000,
+      "memory_bytes": 167772160
+    },
+    "postgres": {
+      "image": "sha256:3ad001d39dd71a345308556d144cc818fd2c208cc734de66563d3853069616a2",
+      "architecture": "arm64",
+      "nano_cpus": 200000000,
+      "memory_bytes": 150994944
+    }
+  },
+  "config_hashes": {
+    "docker-compose.perf-local.yml": "c6470504193c9455a352c92389d4b9e0cf36b509b6f8c7d1e31d1aabc71dfc4e",
+    "infra/perf-local/proxy.conf": "0a60fb5b9c58a5b6903f34b04ea3a7bf52455e5be97604692bc25b1099c747e7",
+    "infra/perf-local/servers.conf": "341015ecd65c55b8354fbeb835207998db64a02113e279b746570187f146a8f5",
+    "infra/nginx/shop/cache-api.conf": "931250c729384537bdb6a933736cc21c4d0ece14d23918a1d91dabd723c49f63",
+    "infra/nginx/shop/cache-html.conf": "e35aaf75e689fcf6b0bc2e6b72cd46272cbe12be75414c406533e9391d60903d",
+    "infra/nginx/shop/limits.conf": "88cc4c5ad46af3853cbdaad4ea4904ea39ccf57c93b232e8277f24a87ce0086d",
+    "infra/nginx/shop/locations.conf": "5040aa8e26ae51270c13e9efddcdf9b3518871d68fd45056826b30a8369717a0",
+    "infra/nginx/shop/maps.conf": "1a98a7c68d1557b34b0a77754340ab082c01225bf9afb7e0d9c2aff9cad9bf64",
+    "infra/nginx/shop/proxy.conf": "bf08ba110a7257b76195f269f40558a9d1c91baaf499d7117110bb5346757892",
+    "infra/nginx/shop/servers.conf": "cbdb3e8c76ccee048ac2e64f8f88a33c18c00e9c5053a60c8bbce7d478abcc71",
+    "infra/nginx/nginx.conf": "c06e5574da1083871a48d0726073931fb4c0d8b23471a99877462bf342307c80",
+    "loadtest/auth-and-checkout.js": "00b72329b42968ced1150c9824289a96d481a827563ee5520f6496214dd7ac90",
+    "loadtest/lib/catalog.js": "d76e5ee1788f3f7d5193cde66815eb98f0c9ffef5b7295aad8a91ad4cbfe3970",
+    "loadtest/lib/config.js": "e6968ad1f84849de3e4828dc496c543cc2334133c8ecbafad058ff091fea0481",
+    "loadtest/lib/metrics.js": "8f1337103a8c583d428eea44fde56311e8b2bf73ca4af37a4e0b9c6f77770e2f",
+    "loadtest/lib/summary.js": "52d864514b2d6bd1062db80e3752d20cd3cf52b25a0a352816cf91f6a939b801"
+  },
+  "cgroups_before": {
+    "backend": {
+      "cpu.stat": {
+        "usage_usec": 1015121,
+        "user_usec": 701749,
+        "system_usec": 313372,
+        "nr_periods": 51,
+        "nr_throttled": 27,
+        "throttled_usec": 3719008,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "gateway": {
+      "cpu.stat": {
+        "usage_usec": 142655,
+        "user_usec": 54544,
+        "system_usec": 88110,
+        "nr_periods": 28,
+        "nr_throttled": 7,
+        "throttled_usec": 612511,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "frontend": {
+      "cpu.stat": {
+        "usage_usec": 1134204,
+        "user_usec": 847115,
+        "system_usec": 287089,
+        "nr_periods": 42,
+        "nr_throttled": 26,
+        "throttled_usec": 2950782,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "postgres": {
+      "cpu.stat": {
+        "usage_usec": 393880,
+        "user_usec": 162007,
+        "system_usec": 231873,
+        "nr_periods": 51,
+        "nr_throttled": 11,
+        "throttled_usec": 831036,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    }
+  },
+  "started_at": "2026-12-22T14:45:31.044704+00:00",
+  "finished_at": "2026-12-22T14:45:38.035966+00:00",
+  "exit_code": 0,
+  "stop_reason": null,
+  "first_healthy_probe_seconds": 2.73,
+  "cgroups_after": {
+    "backend": {
+      "cpu.stat": {
+        "usage_usec": 1622373,
+        "user_usec": 1187521,
+        "system_usec": 434851,
+        "nr_periods": 104,
+        "nr_throttled": 38,
+        "throttled_usec": 4616013,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "gateway": {
+      "cpu.stat": {
+        "usage_usec": 197081,
+        "user_usec": 80332,
+        "system_usec": 116749,
+        "nr_periods": 64,
+        "nr_throttled": 7,
+        "throttled_usec": 612511,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "frontend": {
+      "cpu.stat": {
+        "usage_usec": 1259349,
+        "user_usec": 961296,
+        "system_usec": 298052,
+        "nr_periods": 63,
+        "nr_throttled": 26,
+        "throttled_usec": 2950782,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    },
+    "postgres": {
+      "cpu.stat": {
+        "usage_usec": 628780,
+        "user_usec": 285987,
+        "system_usec": 342793,
+        "nr_periods": 99,
+        "nr_throttled": 16,
+        "throttled_usec": 1289521,
+        "nr_bursts": 0,
+        "burst_usec": 0
+      },
+      "memory.events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      }
+    }
+  },
+  "status": "PASS"
+}

@@ -1,0 +1,8 @@
+Docker Local Staging | 127.0.0.1:18188 | local-perf-v1 | 22/12/2026 UTC+7
+Cart run: p7-cart-02-20261222
+Checkout run: p7-checkout-02-20261222
+
+Sau hai lượt, truy vấn PostgreSQL fixture trả stock=25, cart_items=0, orders=2.
+Hai đơn đều CANCELLED, UNPAID và COD.
+Chạy fixture.mjs cleanup p7-checkout-02-20261222: { orders: 2, cartItems: 0 }.
+Truy vấn xác nhận cuối trả stock=25, cart_items=0, orders=0.

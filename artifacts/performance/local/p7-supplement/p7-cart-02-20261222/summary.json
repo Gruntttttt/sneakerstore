@@ -1,0 +1,93 @@
+{
+  "run_id": "p7-cart-02-20261222",
+  "http_duration_ms": {
+    "avg": 127.73476470588233,
+    "p50": 32.727,
+    "p90": 372.3714,
+    "p95": 465.1187999999997,
+    "p99": 761.2749599999999
+  },
+  "metrics": {
+    "requests": {
+      "count": 17,
+      "rate": 2.676906937960162
+    },
+    "native_http_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 17
+    },
+    "http_errors": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 17
+    },
+    "http_429": {
+      "passes": 0,
+      "fails": 17,
+      "rate": 0
+    },
+    "http_4xx_other": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 17
+    },
+    "http_5xx": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 17
+    },
+    "timeouts": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 17
+    },
+    "connection_errors": {
+      "passes": 0,
+      "fails": 17,
+      "rate": 0
+    },
+    "business_success": {
+      "rate": 1,
+      "passes": 6,
+      "fails": 0
+    },
+    "dropped_iterations": null
+  },
+  "transaction_metrics": {
+    "shop_business_success{transaction:cart_cleanup}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    },
+    "shop_business_success{transaction:cart}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    },
+    "shop_business_success{transaction:login}": {
+      "rate": 1,
+      "passes": 2,
+      "fails": 0
+    }
+  },
+  "route_metrics_ms": {
+    "shop_route_latency{name:/api/cart}": {
+      "max": 36.776,
+      "avg": 30.377124999999996,
+      "med": 31.595999999999997,
+      "p(90)": 35.9171,
+      "p(95)": 36.34655,
+      "p(99)": 36.690110000000004
+    },
+    "shop_route_latency{name:/api/auth/login}": {
+      "avg": 372.4045,
+      "med": 372.4045,
+      "p(90)": 372.5369,
+      "p(95)": 372.55345,
+      "p(99)": 372.56669,
+      "max": 372.57
+    }
+  },
+  "elapsed_ms": 6350.613
+}
