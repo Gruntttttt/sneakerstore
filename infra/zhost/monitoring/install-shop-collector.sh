@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# First install and rollback of the dedicated collector. Run on the VPS as root.
+# First install, runtime collector update and rollback. Run on the VPS as root.
 set -euo pipefail
 umask 077
 
@@ -28,7 +28,7 @@ rollback() {
   printf 'Collector removed; archived at %s\n' "$backup"
 }
 
-if [[ ${1:-} == apply || ${1:-} == rollback ]]; then
+if [[ ${1:-} == apply || ${1:-} == rollback || ${1:-} == update-runtime ]]; then
   exec 9>/run/lock/sneakerstore-shop-collector.install.lock
   flock -n 9 || { echo "Another collector install or rollback is running." >&2; exit 1; }
 fi
@@ -69,10 +69,32 @@ case "${1:-}" in
     trap - ERR
     printf 'Collector enabled; pre-change snapshot at %s\n' "$before"
     ;;
+  update-runtime)
+    # This command replaces only the file read when a new Safety Controller session starts.
+    [[ $# == 2 && $2 =~ ^[a-f0-9]{64}$ ]]
+    target="$code/collect.py"
+    [[ -d "$code" && ! -L "$code" && $(stat -c %u:%a "$code") == 0:755 ]]
+    [[ -f "$target" && ! -L "$target" && $(stat -c %u:%a "$target") == 0:644 ]]
+    printf '%s  %s\n' "$2" "$target" | sha256sum --check --status ||
+      { echo 'Installed collector SHA-256 differs from the expected version.' >&2; exit 1; }
+    if cmp -s "$src/collect.py" "$target"; then
+      echo 'Runtime collector already matches the checkout.'
+      exit 0
+    fi
+    backup=$(mktemp /var/backups/sneakerstore-runtime-collector.XXXXXXXX.py)
+    temporary=$(mktemp "$code/.collect.py.XXXXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    cat "$target" > "$backup"
+    install -m 0644 "$src/collect.py" "$temporary"
+    /usr/bin/python3 -B -c 'from pathlib import Path; import sys; p = Path(sys.argv[1]); compile(p.read_bytes(), str(p), "exec")' "$temporary"
+    mv -T -- "$temporary" "$target"
+    printf 'Runtime collector updated. Previous file: %s\n' "$backup"
+    sha256sum "$target"
+    ;;
   rollback)
     [[ -f "$config" && -f "$code/publish_shop.py" && -f "$units/$timer" ]]
     grep -Fxq "TEXTFILE_DIRECTORY=$textfile" "$config"
     rollback
     ;;
-  *) printf 'Usage: %s apply|rollback\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s apply|rollback|update-runtime EXPECTED_INSTALLED_SHA256\n' "$0" >&2; exit 2 ;;
 esac

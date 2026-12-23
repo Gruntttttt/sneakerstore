@@ -78,6 +78,14 @@ Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Audit sa
 - Bản lưu Mac có ledger và evidence các lượt cũ, chưa tìm thấy ledger 15:20 hoặc trace gốc để quy tầng cho 4 phản hồi 429 lịch sử. Trên mã nguồn release, Nginx đặt zone web 30 req/s, API 20 req/s và auth 30 req/phút/IP. Express dùng mặc định 240 request/phút, có thể điều chỉnh bằng ENV. Cần sudo để xác nhận cấu hình hiệu lực. Dashboard Cloudflare hiện yêu cầu đăng nhập, nên cấu hình rule edge vẫn chưa được xác minh. [Zone Nginx](../../infra/nginx/shop/limits.conf) · [Limiter Express](../../backend/src/app.ts)
 - Đã chuẩn bị phạm vi Origin tối đa **100 GET Detail/Search + 225 GET cho bậc 5 req/s**. Luồng ghi và thử 429 chỉ đủ điều kiện sau audit replica riêng. Lượt audit không phát tải hoặc ghi dữ liệu ứng dụng. Bốn CSV và hai biểu đồ lịch sử giữ nguyên khi chưa có lượt đo mới. [Phạm vi bổ sung](../PART7_PRODUCTION_TEST_PLAN.md#phạm-vi-bổ-sung-đề-xuất--chờ-phê-duyệt) · [Demo Phần 7](../MONITORING_PERFORMANCE_GUIDE.md#demo-phần-7)
 
+### Đối chiếu CPU Safety Controller
+
+Chẩn đoán do người vận hành cung cấp trên VPS **1 vCPU** ghi Prometheus CPU busy trung bình 5 phút **14,33%**, `top` **31,8%** và Safety Controller **85,42% / 100%**. Vòng thu thập thứ hai dùng **0,182369 giây CPU** trong **0,197421 giây elapsed**. Chi phí đó tương đương khoảng **3,65 điểm phần trăm** trên một cửa sổ 5 giây của 1 vCPU. Thiếu raw tick và thời lượng từng cửa sổ của lượt cũ nên chưa quy cả hai đỉnh cho riêng collector.
+
+Bản collector đang cài trên VPS khớp SHA-256 với mã cũ. Mẫu đầu đọc bộ đếm lần hai chỉ sau giấc chờ 0,25 giây và truy vấn Docker. Các mẫu sau đọc bộ đếm sau Docker nên độ trễ khác nhau giữa hai vòng làm dịch ranh giới. Bản sửa đo từng cửa sổ ít nhất 5 giây bằng monotonic, hạch toán CPU toàn host và báo delta tick idle/tổng. Cách tính non-idle thống nhất với Prometheus, gồm iowait và steal. Safety Controller giữ ngưỡng cũ và từ chối mẫu CPU thiếu cửa sổ hợp lệ.
+
+Ngày 23/12/2026 từ **21:18:00 đến 21:18:30 UTC+7**, chạy mã ứng viên qua stdin trên VPS bằng quyền SSH thường. Sáu cửa sổ khoảng 5 giây lần lượt ghi **9,68%, 6,25%, 11,65%, 37,47%, 0,61%, 18,31%**. Trong cửa sổ **30,005 giây**, `/proc/stat` và hai snapshot CPU của Node Exporter cùng cho **14,02%** với **29,81 giây** CPU được hạch toán. Tại mốc cuối, Prometheus ghi **14,82% cho 5 phút**. Hai timer Guard/Watchdog active và Origin readiness đúng release với database up, limiter bật. Đây là chẩn đoán chỉ đọc. Preflight tích hợp còn chờ quản trị cập nhật collector root-owned và xác thực sudo từ WSL. [Lệnh chẩn đoán và preflight](../MONITORING_PERFORMANCE_GUIDE.md#kiểm-cpu-collector-trước-chiến-dịch-phần-7)
+
 ## Rate Limiting và trước/sau tối ưu
 
 | Bằng chứng | Kết quả | Phạm vi |

@@ -238,6 +238,31 @@ python3 -B loadtest/vps/part7-demo.py --live "$P7_DEMO_APPROVAL" --run-id "$P7_D
 
 Mặc định script đọc CSV lịch sử. Chế độ monitoring kiểm bốn endpoint Windows. Chế độ live gửi tối đa 15 GET danh mục qua Origin bằng Safety Controller, giữ preflight, ledger và cooldown. Mở [Grafana](http://127.0.0.1:3000/) với dashboard **Host Monitoring** và **Shop Telemetry**. Chọn khoảng thời gian bắt đầu từ trước preflight. Quan sát CPU busy, MemAvailable, container restart, OOM và cache. Trong [Prometheus Targets](http://127.0.0.1:9090/targets), đối chiếu `up` cho đúng instance của `linux-vps`. Xem monitor trên [Kuma](http://127.0.0.1:13001/dashboard). Đọc HTTP 2xx/tổng, req/s, P95/P99 và cooldown từ phần tóm tắt k6.
 
+### Kiểm CPU collector trước chiến dịch Phần 7
+
+Từ WSL với SSH target và khóa đã cấp, chạy chẩn đoán ba cửa sổ CPU 5 giây. Lệnh chuyển mã từ checkout vào stdin của Python trên VPS, chỉ đọc `/proc/stat` và in số tick, độ dài cửa sổ, CPU non-idle. Lệnh chạy được bằng quyền SSH thường.
+
+```bash
+bash loadtest/vps/preflight-wsl.sh --cpu-only
+```
+
+Collector lấy mốc bằng đồng hồ monotonic và chốt `/proc/stat` trước truy vấn Docker/HTTP. CPU do collector dùng vẫn đi vào cửa sổ host kế tiếp. Số `collector_cpu_seconds` và `collector_wall_seconds` đo riêng công việc thu thập của vòng hiện tại. Công thức non-idle dùng tám trường đầu, giữ cả iowait và steal, tránh cộng lại guest time. Phép đo 5 giây và biểu đồ Prometheus 5 phút phản ánh hai cửa sổ khác nhau.
+
+Sau khi quản trị VPS duyệt cập nhật tệp collector, chạy lệnh sau **trên VPS** từ checkout đã review. SHA dưới đây là bản cũ đã xác minh trên VPS ngày 23/12/2026. Nếu SHA cài thực tế khác, đối chiếu bản hiện hành trước khi thực hiện. Tiện ích thay đúng một tệp root-owned theo kiểu atomic, in đường dẫn bản sao lưu và giữ cấu hình, quyền Docker, timer và ứng dụng production.
+
+```bash
+sudo bash infra/zhost/monitoring/install-shop-collector.sh update-runtime \
+  876f678fcd6b37750e879b5c2d8bbebc67452e445efbc1e59681c4c1af52758e
+```
+
+Trở lại WSL với cùng commit. Preflight đầy đủ kiểm SHA tệp root-owned trên VPS, release, collector, Kuma/Grafana/Prometheus và hai mẫu host, sau đó thoát. Nhập sudo tương tác.
+
+```bash
+bash loadtest/vps/preflight-wsl.sh 9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73
+```
+
+Mẫu ngắn hơn 5 giây, mẫu từ 10 giây trở lên và CPU vượt điều kiện hiện hành đều chặn chạy thật. Chỉ tiếp tục nếu có `telemetry_check_pass` và phạm vi workload đã được duyệt. [Kết quả đối chiếu CPU trên VPS](reports/PART7_PERFORMANCE_REPORT.md#đối-chiếu-cpu-safety-controller)
+
 ### Kiểm fixture và log 429 chỉ đọc
 
 Từ máy đã được cấp quyền, chạy truy vấn fixture bằng role PostgreSQL chỉ đọc. Nhập mã tài khoản, SKU và tag đã duyệt qua biến. Kết quả chỉ có boolean và số đếm cho bản chụp trước/sau.

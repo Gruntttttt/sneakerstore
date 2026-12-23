@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MON = ROOT / "infra/zhost/monitoring"
 sys.path.insert(0, str(MON))
 from alerts import Alerts
+import collect
 from collect import disk_counters, interface_counters
 from nginx_stats import aggregate
 from prometheus_text import render
@@ -201,6 +202,7 @@ class ProductionApprovalTests(unittest.TestCase):
 def sample(ts=None):
     return {
         "timestamp": time.time() if ts is None else ts,
+        "host_cpu_window_seconds": 5,
         "host_cpu_pct": 21, "host_ram_used_mib": 900, "load": [0.1, 0.2, 0.3], "swap_used_mib": 100,
         "cpu_psi": {"some": 2}, "memory_psi": {"full": 0}, "mem_available_mib": 800,
         "disk_free_mib": {"root": 6000, "docker": 6000}, "oom_kill": 0, "guard_latched": False,
@@ -231,6 +233,15 @@ class ReportExportTests(unittest.TestCase):
 
 
 class AlertsTests(unittest.TestCase):
+    def test_rejects_unverified_cpu_windows_and_still_warns_for_real_load(self):
+        alerts = Alerts(THRESHOLDS, PROBES)
+        for window in (None, 0.25, 4.99, 10, float("nan")):
+            with self.subTest(window=window), self.assertRaisesRegex(ValueError, "telemetry_cpu_window"):
+                alerts.evaluate({**sample(100), "host_cpu_window_seconds": window}, 100)
+        warnings, stops = alerts.evaluate({**sample(100), "host_cpu_pct": 100}, 100)
+        self.assertIn("cpu_saturation", warnings)
+        self.assertEqual(stops, [])
+
     def test_resource_and_data_gates(self):
         now = 1000
         readings = [
@@ -324,6 +335,28 @@ class BaselineApprovalTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
+    def test_cpu_snapshot_uses_only_aggregate_non_guest_ticks(self):
+        proc = io.StringIO("cpu 10 20 30 40 5 6 7 8 900 100\ncpu0 ignored\n")
+        with (patch.object(collect.Path, "open", return_value=proc),
+              patch.object(collect.time, "monotonic_ns", return_value=5_000_000_000),
+              patch.object(collect.time, "time", return_value=105)):
+            snapshot = collect.cpu_snapshot()
+        self.assertEqual(snapshot, collect.CpuSnapshot(5_000_000_000, 105, 126, 40))
+
+    def test_cpu_window_waits_full_interval_and_keeps_all_non_idle_ticks(self):
+        baseline = collect.CpuSnapshot(1_000_000_000, 100, 1000, 700)
+        later = collect.CpuSnapshot(6_000_000_000, 105, 1500, 1125)
+        with (patch.object(collect.time, "monotonic_ns", side_effect=[1_000_000_000, 1_250_000_000, 6_000_000_000]),
+              patch.object(collect.time, "sleep") as sleep,
+              patch.object(collect, "cpu_snapshot", return_value=later)):
+            current, data = collect.cpu_window(baseline, 5)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 4.75])
+        self.assertEqual(current, later)
+        self.assertEqual(data["host_cpu_window_seconds"], 5)
+        self.assertEqual(data["host_cpu_delta_total_ticks"], 500)
+        self.assertEqual(data["host_cpu_delta_idle_ticks"], 425)
+        self.assertEqual(data["host_cpu_pct"], 15)
+
     def test_poll_retries_an_empty_wakeup_within_the_same_deadline(self):
         read_fd, write_fd = os.pipe()
         with os.fdopen(read_fd, "rb", buffering=0) as stream, os.fdopen(write_fd, "wb", buffering=0) as feed:
@@ -460,6 +493,8 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn("-L", cmd)
         self.assertIn("ClearAllForwardings=yes", cmd)
         self.assertIn("/api/health", cmd[-1])
+        self.assertIn("sha256sum --check --status", cmd[-1])
+        self.assertIn(controller.hashlib.sha256((MON / "collect.py").read_bytes()).hexdigest(), cmd[-1])
         self.assertIn("sudo -p 'P7_SUDO_PASSWORD:' /bin/sh -c", cmd[-1])
         self.assertIn("exec /usr/bin/python3 -B -u /opt/sneakerstore-monitoring/collect.py", cmd[-1])
         self.assertIn("stty -echo -echonl", cmd[-1])

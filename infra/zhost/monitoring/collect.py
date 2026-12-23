@@ -2,6 +2,7 @@
 """Read-only Linux telemetry. Run on the VPS from stdin or on a Linux fixture."""
 
 import concurrent.futures
+from dataclasses import dataclass
 import http.client
 import json
 import os
@@ -70,9 +71,42 @@ def pressure(name):
     return pressure_rows
 
 
-def cpu_ticks():
-    values = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
-    return sum(values), values[3] + values[4]
+@dataclass(frozen=True)
+class CpuSnapshot:
+    monotonic_ns: int
+    timestamp: float
+    total_ticks: int
+    idle_ticks: int
+
+
+def cpu_snapshot():
+    with Path("/proc/stat").open() as stat:
+        label, *fields = stat.readline().split()
+    monotonic, timestamp = time.monotonic_ns(), time.time()
+    if label != "cpu" or len(fields) < 8:
+        raise ValueError("missing aggregate CPU counters")
+    # Linux already includes guest time in user/nice. Match the dashboard's
+    # non-idle definition: iowait and steal remain in the safety signal.
+    values = list(map(int, fields[:8]))
+    return CpuSnapshot(monotonic, timestamp, sum(values), values[3])
+
+
+def cpu_window(previous, interval):
+    deadline = previous.monotonic_ns + interval * 1_000_000_000
+    while (remaining := deadline - time.monotonic_ns()) > 0:
+        time.sleep(remaining / 1_000_000_000)
+    current = cpu_snapshot()
+    ticks = current.total_ticks - previous.total_ticks
+    idle = current.idle_ticks - previous.idle_ticks
+    if ticks <= 0 or not 0 <= idle <= ticks:
+        raise ValueError("invalid CPU counter delta")
+    return current, {
+        "timestamp": current.timestamp,
+        "host_cpu_window_seconds": (current.monotonic_ns - previous.monotonic_ns) / 1_000_000_000,
+        "host_cpu_delta_total_ticks": ticks,
+        "host_cpu_delta_idle_ticks": idle,
+        "host_cpu_pct": (ticks - idle) * 100 / ticks,
+    }
 
 
 def filesystem(path):
@@ -157,13 +191,8 @@ def container_inventory(restarts, cursor):
     return containers, until
 
 
-def sample(previous_cpu, docker_root, inventory, probe_pool, probes=PROBES):
+def sample(docker_root, inventory, probe_pool, probes=PROBES):
     mem = counters(Path("/proc/meminfo"))
-    current_cpu = cpu_ticks()
-    ticks = current_cpu[0] - previous_cpu[0]
-    idle = current_cpu[1] - previous_cpu[1]
-    if ticks <= 0 or idle < 0 or idle > ticks:
-        raise ValueError("invalid CPU counter delta")
 
     try:
         LATCH.stat()
@@ -187,8 +216,6 @@ def sample(previous_cpu, docker_root, inventory, probe_pool, probes=PROBES):
     socket_parts = socket_line.split()[1:]
     tcp = dict(zip(socket_parts[::2], map(int, socket_parts[1::2])))
     return {
-        "timestamp": time.time(),
-        "host_cpu_pct": (ticks - idle) * 100 / ticks,
         "mem_available_mib": mem["MemAvailable"] / 1024,
         "host_ram_used_mib": (mem["MemTotal"] - mem["MemAvailable"]) / 1024,
         "swap_used_mib": (mem["SwapTotal"] - mem["SwapFree"]) / 1024,
@@ -205,7 +232,7 @@ def sample(previous_cpu, docker_root, inventory, probe_pool, probes=PROBES):
         "guard_latched": latched,
         "health": healthy,
         "containers": services,
-    }, current_cpu
+    }
 
 
 def collect(interval, docker_root, monitoring_layout="legacy-vps"):
@@ -216,31 +243,45 @@ def collect(interval, docker_root, monitoring_layout="legacy-vps"):
     }
     if not docker_root.startswith("/"):
         raise ValueError("missing absolute Docker root")
-    previous_cpu = cpu_ticks()
     cursor = time.time_ns() - 500_000_000
     restarts = {}
-    last_process_cpu = 0
-    time.sleep(0.25)
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(PROBES)) as pool:
+        previous_cpu = cpu_snapshot()
         while True:
+            # Take each snapshot at the same phase, before Docker/HTTP work.
+            # That work remains in the next full host CPU window.
+            previous_cpu, host_cpu = cpu_window(previous_cpu, interval)
             started = time.monotonic()
+            started_cpu = time.process_time()
             inventory, cursor = container_inventory(restarts, cursor)
-            data, previous_cpu = sample(previous_cpu, docker_root, inventory, pool, probes)
+            data = sample(docker_root, inventory, pool, probes)
+            data.update(host_cpu)
             own_usage = resource.getrusage(resource.RUSAGE_SELF)
-            process_cpu = time.process_time()
-            data["collector_cpu_seconds"] = process_cpu - last_process_cpu
+            data["collector_cpu_seconds"] = time.process_time() - started_cpu
             data["collector_peak_rss_kib"] = own_usage.ru_maxrss
             data["collector_wall_seconds"] = time.monotonic() - started
-            last_process_cpu = process_cpu
             print(json.dumps(data, allow_nan=False), flush=True)
-            time.sleep(max(0, interval - (time.monotonic() - started)))
+
+
+def diagnose_cpu(interval, windows):
+    if not 5 <= interval <= 30 or not 1 <= windows <= 12:
+        raise ValueError("CPU diagnostic requires 1–12 windows of 5–30 seconds")
+    previous = cpu_snapshot()
+    for _ in range(windows):
+        previous, data = cpu_window(previous, interval)
+        print(json.dumps(data, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":
     try:
-        collect(max(5, int(sys.argv[1]) if len(sys.argv) > 1 else 5),
-                sys.argv[2] if len(sys.argv) > 2 else "/var/lib/docker",
-                sys.argv[3] if len(sys.argv) > 3 else "windows")
+        if sys.argv[1:2] == ["--cpu-only"]:
+            if len(sys.argv) != 4:
+                raise ValueError("usage: collect.py --cpu-only INTERVAL WINDOWS")
+            diagnose_cpu(int(sys.argv[2]), int(sys.argv[3]))
+        else:
+            collect(max(5, int(sys.argv[1]) if len(sys.argv) > 1 else 5),
+                    sys.argv[2] if len(sys.argv) > 2 else "/var/lib/docker",
+                    sys.argv[3] if len(sys.argv) > 3 else "windows")
     except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
         frame = traceback.extract_tb(error.__traceback__)[-1]
         sys.exit(f"collector unavailable: {type(error).__name__} in {frame.name} at line {frame.lineno}")

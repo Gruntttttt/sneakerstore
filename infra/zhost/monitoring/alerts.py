@@ -21,6 +21,10 @@ class Alerts:
         t = self.thresholds
         stamp = sample["timestamp"]
         host_cpu = sample["host_cpu_pct"]
+        cpu_window = sample.get("host_cpu_window_seconds")
+        if (type(cpu_window) not in (int, float)
+                or not t["sample_interval_s"] <= cpu_window < t["max_sample_age_s"]):
+            raise InvalidTelemetrySample("telemetry_cpu_window")
         cpu_psi = sample["cpu_psi"]["some"]
         memory_psi = sample["memory_psi"]["full"]
         available = sample["mem_available_mib"]
@@ -28,8 +32,9 @@ class Alerts:
         disk = sample["disk_free_mib"]
         available_disk = min(disk["root"], disk["docker"])
         oom = sample["oom_kill"]
-        if any(type(n) not in (int, float) or not math.isfinite(n) or n < 0 for n in
-               (stamp, host_cpu, cpu_psi, memory_psi, available, slice_used, disk["root"], disk["docker"], oom)):
+        if (any(type(n) not in (int, float) or not math.isfinite(n) or n < 0 for n in
+                (stamp, host_cpu, cpu_psi, memory_psi, available, slice_used, disk["root"], disk["docker"], oom))
+                or host_cpu > 100):
             raise ValueError("non-finite or invalid telemetry")
         if not -t["max_clock_lead_s"] <= now - stamp < t["max_sample_age_s"]:
             raise InvalidTelemetrySample("telemetry_clock_lead" if stamp > now else "telemetry_stale_sample")

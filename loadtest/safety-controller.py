@@ -367,12 +367,15 @@ def collector_command(args, thresholds, docker_root, forward_production=False, p
     parameters = f'{thresholds["sample_interval_s"]} {docker_root} {monitoring_layout}'
     if interactive:
         # Run the installed root-owned collector. The wrapper only emits the framing marker.
+        collector_digest = hashlib.sha256((MONITORING / "collect.py").read_bytes()).hexdigest()
         wrapper = (f"/usr/bin/stty -echo -echonl && printf '\\n{SUDO_READY.decode()}\\n'"
                    f' && exec /usr/bin/python3 -B -u {INSTALLED_COLLECTOR} "$@" </dev/null')
         command = (
             f"{timer_check} && test ! -L {INSTALLED_COLLECTOR}"
             f' && test "$(stat -c %u:%a {INSTALLED_COLLECTOR})" = 0:644'
             f' && test "$(stat -c %u:%a {Path(INSTALLED_COLLECTOR).parent})" = 0:755'
+            f" && (printf '%s  %s\\n' '{collector_digest}' '{INSTALLED_COLLECTOR}'"
+            " | sha256sum --check --status || { echo 'VPS collector differs from the WSL checkout.' >&2; exit 1; })"
             f" && exec sudo -p '{SUDO_PROMPT.decode()}' /bin/sh -c {shlex.quote(wrapper)} p7-telemetry {parameters}"
         )
     else:

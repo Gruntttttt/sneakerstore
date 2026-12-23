@@ -4,13 +4,22 @@ set -euo pipefail
 umask 077
 
 repo=$(git rev-parse --show-toplevel)
-expected=$1
-[[ $expected =~ ^[a-f0-9]{40}$ ]]
 : "${P7_VPS_SSH_TARGET:?Set the existing VPS SSH destination}"
-: "${P5_NODE_EXPORTER_INSTANCE:?Set the existing Prometheus instance label}"
 : "${P7_SSH_IDENTITY:?Set the existing WSL SSH private-key path}"
 test -r "$P7_SSH_IDENTITY"
 grep -qi microsoft /proc/sys/kernel/osrelease
+
+if [[ $# == 1 && $1 == --cpu-only ]]; then
+    # Independent diagnostic. Stream the candidate without sudo or a VPS file change.
+    exec ssh -T -x -a -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+        -o ConnectTimeout=5 -o ClearAllForwardings=yes -i "$P7_SSH_IDENTITY" -p 8686 \
+        -- "$P7_VPS_SSH_TARGET" 'python3 -B -u - --cpu-only 5 3' \
+        < "$repo/infra/zhost/monitoring/collect.py"
+fi
+
+expected=${1:?Provide a full release SHA or --cpu-only}
+[[ $# == 1 && $expected =~ ^[a-f0-9]{40}$ ]]
+: "${P5_NODE_EXPORTER_INSTANCE:?Set the existing Prometheus instance label}"
 out="$HOME/.local/state/sneakerstore/p7-preflight"
 mkdir -p "$out"
 id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
