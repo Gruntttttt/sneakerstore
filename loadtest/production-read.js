@@ -8,8 +8,16 @@ const rate = Number(__ENV.TEST_RPS);
 const seconds = Number(__ENV.TEST_DURATION_S);
 const vus = Number(__ENV.TEST_VUS);
 const cap = Number(__ENV.PROD_REQUEST_CAP);
+const catalogPath = "/api/products?limit=12";
+const searchPath = "/api/products?q=Nike&limit=12";
+const path = __ENV.PROD_READ_PATH || catalogPath;
+const cases = JSON.parse(open("./production-cases.json"));
+const productCase = Object.hasOwn(cases, path) ? cases[path] : null;
 
 if (!allowed.includes(target) || target !== __ENV.BASE_URL ||
+    (![catalogPath, searchPath].includes(path) && !productCase) ||
+    (productCase && (target !== allowed[0] || vus !== 1 || rate !== 1 || seconds !== 5 || cap !== 5)) ||
+    (path === searchPath && (target !== allowed[0] || vus !== 1 || rate !== 1 || cap > 15)) ||
     ![rate, seconds, vus, cap].every(Number.isSafeInteger) ||
     rate < 1 || rate > 5 || seconds < 5 || seconds > 60 ||
     vus < 1 || vus > 5 || cap !== rate * seconds || !__ENV.SUMMARY_PATH) {
@@ -23,6 +31,8 @@ const cache = Object.fromEntries(["HIT", "MISS", "BYPASS", "EXPIRED", "STALE", "
 const cfCache = Object.fromEntries(["HIT", "MISS", "BYPASS", "DYNAMIC", "other"]
   .map((key) => [key, new Counter("production_edge_cache_" + key.toLowerCase())]));
 const received429 = new Counter("production_429");
+const timeouts = new Counter("production_timeout");
+const business = new Counter("production_business_success");
 
 export const options = {
   discardResponseBodies: true,
@@ -34,7 +44,7 @@ export const options = {
       preAllocatedVUs: vus, maxVUs: vus, gracefulStop: "2s",
     },
   },
-  summaryTrendStats: ["avg", "p(50)", "p(95)", "p(99)"],
+  summaryTrendStats: ["avg", "p(50)", "p(90)", "p(95)", "p(99)", "max"],
   systemTags: ["status", "method", "name", "scenario", "expected_response", "error_code"],
   thresholds: {
     http_req_failed: [{ threshold: "rate==0", abortOnFail: true }],
@@ -46,11 +56,14 @@ export default function () {
   // k6 can start a final iteration at the duration boundary. Keep the
   // request cap without failing a stage that already completed its budget.
   if (exec.scenario.iterationInTest >= cap) return;
-  const response = http.get(target + "/api/products?limit=12", {
-    redirects: 0, timeout: "2s", tags: { name: "/api/products" },
+  const response = http.get(target + path, {
+    redirects: 0, timeout: "2s", tags: { name: productCase?.name === "product-detail" ? "/api/storefront/products/:slug" : "/api/products" },
+    responseType: path === searchPath || productCase ? "text" : "none",
   });
   const statusClass = response.status ? Math.floor(response.status / 100) + "xx" : "network";
-  (statuses[statusClass] || statuses.other).add(1);
+  const timeout = response.status === 0 && [1050, 1211].includes(response.error_code);
+  (statuses[statusClass] || statuses.other).add(timeout ? 0 : 1);
+  timeouts.add(timeout ? 1 : 0);
   received429.add(response.status === 429 ? 1 : 0);
   (cache[response.headers["X-Cache"]] || cache.other).add(1);
   (cfCache[response.headers["Cf-Cache-Status"]] || cfCache.other).add(1);
@@ -61,6 +74,46 @@ export default function () {
   if (!String(response.headers["Content-Type"]).toLowerCase().includes("application/json")) {
     exec.test.abort("Unexpected response content type");
   }
+  if (productCase) {
+    let payload;
+    try {
+      payload = response.json();
+    } catch {
+      exec.test.abort("Malformed product evidence");
+    }
+    if (!matchesProductCase(productCase, payload)) {
+      exec.test.abort("Product case did not return the approved evidence");
+    }
+    business.add(1);
+  }
+  if (path === searchPath) {
+    let products;
+    try {
+      products = response.json("products");
+    } catch {
+      exec.test.abort("Malformed search response");
+    }
+    if (!Array.isArray(products)) exec.test.abort("Search response has no products array");
+  }
+}
+
+function matchesProductCase(expected, payload) {
+  if (expected.name === "product-detail") {
+    const product = payload?.product;
+    return product?.id === expected.product_id && product.slug === expected.slug &&
+      typeof product.name === "string" && product.name.trim() !== "" &&
+      Number.isInteger(product.basePrice) && product.basePrice >= 0 &&
+      Array.isArray(product.variants) && product.variants.length > 0 &&
+      product.variants.every((variant) => typeof variant?.size === "string" &&
+        Number.isInteger(variant.stock) && variant.stock >= 0);
+  }
+  const products = payload?.products;
+  if (!Array.isArray(products)) return false;
+  if (expected.name === "search-name") return products.some((product) => product?.id === expected.product_id);
+  if (expected.name === "search-brand") {
+    return products.length > 0 && products.every((product) => product?.brand?.slug === expected.brand);
+  }
+  return expected.name === "search-empty" && products.length === 0 && payload?.pagination?.total === 0;
 }
 
 export function handleSummary(data) {
@@ -71,10 +124,14 @@ export function handleSummary(data) {
   ));
   const summary = {
     http_requests: entry("http_reqs").count || 0,
+    read_path: path,
+    business_success_count: productCase ? entry("production_business_success").count || 0 : undefined,
     http_requests_per_second: entry("http_reqs").rate || 0,
-    http_duration_ms: { avg: duration.avg, p50: duration["p(50)"], p95: duration["p(95)"], p99: duration["p(99)"] },
+    http_duration_ms: { avg: duration.avg, p50: duration["p(50)"], p90: duration["p(90)"],
+      p95: duration["p(95)"], p99: duration["p(99)"], max: duration.max },
     http_status: counts("production_", Object.keys(statuses)),
     http_429: entry("production_429").count || 0,
+    http_timeout: entry("production_timeout").count || 0,
     error_rate: entry("http_req_failed").rate || 0,
     dropped_iterations: entry("dropped_iterations").count || 0,
     cache_outcomes: counts("production_cache_", Object.keys(cache)),

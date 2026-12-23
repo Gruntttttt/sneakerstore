@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="720" viewBox="0 0 1040 720">
+<rect width="1040" height="720" fill="#f5f8fb"/>
+<g font-family="sans-serif" fill="#173047" font-size="14">
+<text x="34" y="45" font-size="26" font-weight="bold">SneakerStore VPS · p7-20261223-1430</text>
+<text x="34" y="74">Origin · Chỉ vẽ giá trị thực đo · Cột cam là lượt FAIL hoặc ABORTED</text>
+<rect x="30" y="105" width="480" height="270" rx="10" fill="#fff"/>
+<text x="52" y="137" font-weight="bold">Thông lượng · req/s</text>
+<rect x="67" y="277.50" width="46" height="32.50" fill="#277683"/>
+<text x="90" y="270.50" text-anchor="middle">1.00</text>
+<text x="90" y="332" text-anchor="middle">smoke</text>
+<text x="90" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="177" y="245.00" width="46" height="65.00" fill="#277683"/>
+<text x="200" y="238.00" text-anchor="middle">2.00</text>
+<text x="200" y="332" text-anchor="middle">baseline</text>
+<text x="200" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="287" y="212.51" width="46" height="97.49" fill="#277683"/>
+<text x="310" y="205.51" text-anchor="middle">3.00</text>
+<text x="310" y="332" text-anchor="middle">low</text>
+<text x="310" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="397" y="180.00" width="46" height="130.00" fill="#277683"/>
+<text x="420" y="173.00" text-anchor="middle">4.00</text>
+<text x="420" y="332" text-anchor="middle">controlled</text>
+<text x="420" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="540" y="105" width="480" height="270" rx="10" fill="#fff"/>
+<text x="562" y="137" font-weight="bold">P95 · ms</text>
+<rect x="577" y="195.92" width="46" height="114.08" fill="#277683"/>
+<text x="600" y="188.92" text-anchor="middle">63.79</text>
+<text x="600" y="332" text-anchor="middle">smoke</text>
+<text x="600" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="687" y="180.00" width="46" height="130.00" fill="#277683"/>
+<text x="710" y="173.00" text-anchor="middle">72.69</text>
+<text x="710" y="332" text-anchor="middle">baseline</text>
+<text x="710" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="797" y="198.70" width="46" height="111.30" fill="#277683"/>
+<text x="820" y="191.70" text-anchor="middle">62.23</text>
+<text x="820" y="332" text-anchor="middle">low</text>
+<text x="820" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="907" y="191.57" width="46" height="118.43" fill="#277683"/>
+<text x="930" y="184.57" text-anchor="middle">66.22</text>
+<text x="930" y="332" text-anchor="middle">controlled</text>
+<text x="930" y="353" text-anchor="middle" font-size="12">PASS</text>
+<rect x="30" y="400" width="480" height="270" rx="10" fill="#fff"/>
+<text x="52" y="432" font-weight="bold">CPU trung bình · %</text>
+<rect x="67" y="503.94" width="46" height="101.06" fill="#277683"/>
+<text x="90" y="496.94" text-anchor="middle">17.08</text>
+<text x="90" y="627" text-anchor="middle">smoke</text>
+<text x="90" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="177" y="487.07" width="46" height="117.93" fill="#277683"/>
+<text x="200" y="480.07" text-anchor="middle">19.93</text>
+<text x="200" y="627" text-anchor="middle">baseline</text>
+<text x="200" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="287" y="476.55" width="46" height="128.45" fill="#277683"/>
+<text x="310" y="469.55" text-anchor="middle">21.71</text>
+<text x="310" y="627" text-anchor="middle">low</text>
+<text x="310" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="397" y="475.00" width="46" height="130.00" fill="#277683"/>
+<text x="420" y="468.00" text-anchor="middle">21.97</text>
+<text x="420" y="627" text-anchor="middle">controlled</text>
+<text x="420" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="540" y="400" width="480" height="270" rx="10" fill="#fff"/>
+<text x="562" y="432" font-weight="bold">RAM khả dụng thấp nhất · MiB</text>
+<rect x="577" y="475.67" width="46" height="129.33" fill="#277683"/>
+<text x="600" y="468.67" text-anchor="middle">1217.48</text>
+<text x="600" y="627" text-anchor="middle">smoke</text>
+<text x="600" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="687" y="475.43" width="46" height="129.57" fill="#277683"/>
+<text x="710" y="468.43" text-anchor="middle">1219.73</text>
+<text x="710" y="627" text-anchor="middle">baseline</text>
+<text x="710" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="797" y="475.00" width="46" height="130.00" fill="#277683"/>
+<text x="820" y="468.00" text-anchor="middle">1223.81</text>
+<text x="820" y="627" text-anchor="middle">low</text>
+<text x="820" y="648" text-anchor="middle" font-size="12">PASS</text>
+<rect x="907" y="475.03" width="46" height="129.97" fill="#277683"/>
+<text x="930" y="468.03" text-anchor="middle">1223.48</text>
+<text x="930" y="627" text-anchor="middle">controlled</text>
+<text x="930" y="648" text-anchor="middle" font-size="12">PASS</text>
+</g></svg>

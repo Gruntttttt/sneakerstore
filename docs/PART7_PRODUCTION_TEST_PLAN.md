@@ -1,0 +1,39 @@
+# Phần 7 · Kế hoạch nghiệm thu phần còn thiếu
+
+**Chiến dịch danh mục đã hoàn thành.** Phiên 14:30–14:40 ngày 23/12/2026, UTC+7 ghi **435/435 HTTP 2xx** qua Origin trên `9a02cd7`. Smoke, Baseline, Low và Controlled đều **PASS_RUNTIME**, ledger mỗi stage có một reservation và cooldown VERIFIED. Mốc cao nhất đã đo là 4 req/s trong 45 giây. **Task tải danh mục đã đóng.** Không chạy lại bốn stage. [Báo cáo Phần 7](reports/PART7_PERFORMANCE_REPORT.md) · [Báo cáo Phần 5](reports/PART5_MONITORING_REPORT.md)
+
+## TASK-702 và TASK-705 · Kết quả và giới hạn
+
+- Chiến dịch 14:30 thay cho cửa sổ 14:00 đã hết hạn. Giữ nguyên ledger và dữ liệu lịch sử của cả hai phiên. Phiên 14:00 chỉ có Smoke.
+- Controller xác nhận Có/Không từng stage với Run ID do wrapper truyền. Manifest, ngân sách, ledger, preflight, cooldown và điều kiện dừng vẫn áp dụng.
+- Mốc 4 req/s là kết quả đọc ngắn hạn với cache HIT cao. Điểm bão hòa, tải hỗn hợp và đi qua Cloudflare E2E chưa được đo. Chỉ đề xuất thử nghiệm mới nếu để lấp một khoảng trống cụ thể và có phê duyệt riêng.
+
+## Sáu nhóm còn mở và điều kiện duyệt
+
+| Nhóm | Phần đã chuẩn bị | Cần đúng dữ liệu hoặc quyền này để thực thi |
+|---|---|---|
+| 1. Grafana/Kuma và vòng đời cảnh báo | Health đã PASS_RUNTIME. Đối chiếu lịch sử Firing → Resolved và receipt Telegram trước khi cân nhắc phép thử mới. | Người vận hành WSL có quyền đọc Grafana scheduler và lịch sử alert, quyền xem Kuma monitor history/TLS, cùng xác nhận Telegram đã lọc timestamp và trạng thái. Nếu lịch sử thiếu, duyệt một rule tổng hợp tạm trong folder thử với contact point riêng. Dọn đúng rule sau khi có Firing/Resolved. Không gây sự cố website. |
+| 2. Rotation, retention và cấu hình hiệu lực | Logrotate service success, journald active. Audit đã lọc báo driver/window, Nginx và PostgreSQL. | Một phiên WSL/VPS sudo tương tác được cấp quyền đọc Docker metadata/log, logrotate state, journald config; read-only PostgreSQL để đọc pool/WAL và thông số còn thiếu. Hai snapshot metadata segment có timestamp, đối chiếu một lần xoay tự nhiên. Không ép rotation, vacuum hoặc đổi retention. |
+| 3. Product Detail và Search | Profile GET đã có assertion local. Tách khỏi lượt tải danh mục đã đóng. | Chủ shop cung cấp slug, product ID công khai của mẫu có sẵn, một từ khóa hợp lệ và ID/slug kỳ vọng. Duyệt Origin đúng hai route và runner cho phép kiểm riêng. Mỗi route 1 VU, tối đa 1 req/s trong 5 giây, trần 5 GET mỗi route, tổng 10 GET. |
+| 4. Cart, Checkout và cleanup | Login production đơn lẻ đã PASS_RUNTIME, gồm kiểm đúng customer và thu hồi phiên. Đã kiểm query fixture chỉ đọc trên Docker local. Chuẩn bị một customer test và một SKU chuyên dụng, cart rỗng, không coupon, 1 sản phẩm/đơn tối đa. | Người giữ tài khoản cung cấp **mã tham chiếu customer**, role CUSTOMER, kho secret riêng và phương thức thu hồi phiên. Chủ shop cấp slug, SKU/variant ID và tồn đầu kỳ. Phải chứng minh SKU/đơn cách ly khỏi listing/checkout của khách, thanh toán, fulfillment và thông báo thật. Cần người phê duyệt thao tác ghi và cleanup. |
+| 5. Phân tầng HTTP 429 | 0/585 HTTP 429 trong phép đo Origin đã lưu. Collector lúc 14:43 cũng ghi 0. Bộ lọc log chỉ xuất số đếm Nginx REJECTED, upstream 429, unattributed và 5xx. | Quyền đọc log gateway/backend và Cloudflare Security Events của hostname Shop. Chỉ cần thời gian UTC, release, route template, status và quyết định tầng. Nếu chưa có 429 để đối chiếu, phép thử chủ động đòi fixture ingress/limiter cô lập với khách và duyệt riêng ngưỡng, thời gian, runner. Không phát thêm tải danh mục production để tìm 429. |
+| 6. A/B TTL catalog | Đã tạo bản vá 10 → 15 giây và cả hai nhánh qua `nginx -t` trong Docker local không mạng. | Chủ shop chấp nhận tối đa thêm 5 giây của TTL thông thường và duyệt phạm vi pathname `/api/products`, gồm mọi query string. Cần replica cùng release có cache riêng, quyền chụp snapshot và người phụ trách rollback. Duyệt chạy đối chứng trên replica trước. Runtime production cần phê duyệt độc lập nếu kết quả replica cho thấy lợi ích. |
+
+### Fixture và cleanup
+
+Release `9a02cd7` chỉ cho thêm SKU đang active vào giỏ. Truy vấn catalogue công khai cũng dùng `isActive`; đặt SKU inactive sẽ không làm được phép thử Cart/Checkout. Repo chưa chứng minh có cờ chỉ bán cho tài khoản test trên production. Vì vậy chưa tạo SKU active trên VPS. Ưu tiên môi trường cô lập chạy cùng release và dữ liệu synthetic. Để kiểm trên VPS thật, người vận hành phải cung cấp rào chắn độc lập đã kiểm chứng cho **cả hiển thị và đặt hàng**, kèm tài khoản và SKU đã cấp. Không dùng tên SKU test hoặc việc đặt `isFeatured=false` làm rào chắn.
+
+Truy vấn `fixture-audit.sql` chạy transaction READ ONLY, timeout 2 giây. Nhận tham số `fixture_user_id`, `fixture_sku`, `run_tag`. Chỉ xuất boolean và số đếm: role/khóa tài khoản, stock/sold count, cart test, SKU ở giỏ khác, đơn liên quan và đơn theo dấu vết run. Kết quả local với `local-perf-v1` xác nhận stock 25, sold count 0, giỏ 0, đơn 0. Chạy trước/sau trên fixture được duyệt bằng một role đọc, không xuất ID, contact hoặc session token. [Truy vấn audit fixture](../loadtest/vps/fixture-audit.sql)
+
+| Bước sau khi duyệt | Trần | Cleanup và chứng cứ |
+|---|---:|---|
+| Login / me / logout | **PASS_RUNTIME** · 3 request, 1 tài khoản, 1 vòng | Đã kiểm đúng customer thử và thu hồi phiên trong lượt 14:55. Chỉ cần đăng nhập lại khi đó là điều kiện của một luồng ghi đã được duyệt. |
+| Cart | 8 request, 1 vòng | Chụp giỏ rỗng, thêm đúng variant số lượng 1, đọc lại, xóa đúng item, xác nhận giỏ rỗng và logout. |
+| Checkout COD | 16 request, 1 vòng, tối đa 1 đơn | Chụp stock/sold/cart ban đầu. Đặt một đơn COD, dùng note và idempotency key riêng của run, không coupon. Đọc lại đơn, chỉ hủy nếu là đơn của customer thử, PENDING, UNPAID và đúng SKU. Xác nhận CANCELLED, tồn/sold count phục hồi, giỏ rỗng, logout và hệ fulfillment không nhận tác vụ. |
+
+Nếu POST timeout hoặc không xác minh được đơn, dừng và tra cứu bằng idempotency key/dấu vết run. Không gửi POST tạo đơn lần hai hoặc xóa SQL trực tiếp. Nếu trạng thái đã đổi khỏi PENDING, tách cho chủ shop đối soát trước mọi thao tác tiếp theo. Safety Controller dùng cho tải danh mục vẫn chỉ có phạm vi đọc đã duyệt. Login đơn lẻ dùng lệnh terminal riêng. Cart và Checkout cần phạm vi nghiệp vụ được duyệt trước khi chạy, giữ ràng buộc release, thời gian, ngân sách, step approval và audit.
+
+### Rate Limiting và A/B
+
+- Trên VPS có quyền đọc, chuyển **chỉ** access log JSON trong cửa sổ đã duyệt sang bộ lọc 429. Log format của release có `lr`, `us`, `s` và `rid`. Nginx REJECTED không upstream là bằng chứng chặn tại Nginx. Upstream 429 cần ghép timestamp/route với backend và log edge để gọi tên Express hoặc Cloudflare. Giữ `unattributed` khi log xung đột hoặc không đủ. Bộ lọc đã kiểm với mẫu synthetic, không xuất IP, URI hoặc request ID. Nếu cần chủ động quan sát ngưỡng, dùng ingress/limiter fixture độc lập cùng release và cấu hình hiệu lực, dừng ngay ở 429 đầu tiên, 5xx hoặc gate tài nguyên. Hoàn thành thông số ngân sách riêng sau khi chủ VPS xác nhận ingress và ngưỡng. [Bộ lọc log](../loadtest/vps/rate-log-audit.py) · [CSV 429 chính thức](../artifacts/performance/production/rate-limit-results.csv)
+- A/B ở replica: cùng release/dataset/giới hạn, route `GET /api/products?limit=12`, 2 VU, 2 req/s, 45 giây, 90 GET mỗi nhánh. Trần **180 GET**, mỗi nhánh hai mẫu preflight/cooldown, cùng điều kiện cache khởi đầu bằng hai cache riêng sạch. A giữ 10 giây. B chỉ đổi TTL thành 15 giây cho pathname catalog. Giữ cache key, limiter, session bypass và no-cache cookie. Chụp checksum/config/image, ghi P95/P99, req/s, HTTP lỗi, CPU, RAM, HIT/MISS và timestamp. Dừng nếu HTTP ngoài dự kiến, dữ liệu riêng tư xuất hiện, độ tươi vượt SLA hoặc health/tài nguyên trượt. Rollback B bằng cấu hình A đúng checksum và `nginx -t`. Không suy ra cải thiện bền vững từ một cặp. [TTL nguồn](../infra/nginx/shop/cache-api.conf) · [CSV A/B chính thức](../artifacts/performance/production/before-after.csv)

@@ -1,0 +1,226 @@
+{
+  "method": "SSH read-only and ordinary Origin HTTP service probes. Node Exporter sampled twice. No k6 workload.",
+  "http_probe_utc": "2026-12-23T02:59:23.369Z",
+  "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+  "source_sha256": {
+    "ssh_output": "3b26d9da4582e68fb1ea154ffea6329f6fa18eccfb2ba26c840e1efd5055c46e",
+    "exporter_output": "d6c48a9bc453fcd1cc3ccb8a598ea4b71d977005bafa386e30d45d6396a39631",
+    "ports_inventory": "ad12db49bc3ca127ed46f8f2bfbc89082ae39e3942c71f6200f36a97e3218402"
+  },
+  "health": {
+    "healthz": {
+      "http": 200
+    },
+    "frontend-health": {
+      "http": 200
+    },
+    "api/health/live": {
+      "http": 200,
+      "status": "ok",
+      "service": "sneakerstore-backend",
+      "uptimeSec": 70247,
+      "version": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "rateLimitEnabled": true,
+      "timestamp": "2026-12-23T02:59:23.369Z"
+    },
+    "api/health": {
+      "http": 200,
+      "status": "ok",
+      "service": "sneakerstore-backend",
+      "database": "up",
+      "latencyMs": 6,
+      "uptimeSec": 70247,
+      "version": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+      "rateLimitEnabled": true,
+      "timestamp": "2026-12-23T02:59:23.408Z"
+    }
+  },
+  "active_services": [
+    "containerd.service",
+    "cron.service",
+    "dbus.service",
+    "docker.service",
+    "fail2ban.service",
+    "fwupd.service",
+    "getty@tty1.service",
+    "ModemManager.service",
+    "multipathd.service",
+    "polkit.service",
+    "prometheus-node-exporter.service",
+    "qemu-guest-agent.service",
+    "rsyslog.service",
+    "serial-getty@ttyS0.service",
+    "ssh.service",
+    "systemd-journald.service",
+    "systemd-logind.service",
+    "systemd-networkd.service",
+    "systemd-resolved.service",
+    "systemd-timesyncd.service",
+    "systemd-udevd.service",
+    "tailscaled.service",
+    "udisks2.service",
+    "unattended-upgrades.service",
+    "user@0.service",
+    "user@1000.service",
+    "prometheus-node-exporter.service",
+    "docker.service"
+  ],
+  "timers": {
+    "sneakerstore-shop-collector.timer": "active/waiting",
+    "sneakerstore-nginx-collector.timer": "active/waiting",
+    "sneakerstore-guard.timer": "active/waiting",
+    "sneakerstore-watchdog.timer": "active/waiting",
+    "logrotate.timer": "active/waiting"
+  },
+  "journal": {
+    "displayed_usage_mib": 11.4,
+    "explicit_retention_directives_returned": false,
+    "logrotate_result": "success",
+    "logrotate_exit_status": 0,
+    "logrotate_last_exit_utc": "2026-12-23T00:00:14Z",
+    "logrotate_state_readable": false,
+    "shop_rule_readable_or_present": false
+  },
+  "http_headers": {
+    "catalog": {
+      "http": 200,
+      "encoding": "gzip",
+      "vary": [
+        "Accept-Encoding",
+        "Origin"
+      ],
+      "cache": "MISS"
+    },
+    "webp": {
+      "http": 200,
+      "content_type": "image/webp",
+      "cache_control": "public, max-age=31536000, immutable",
+      "cache": "MISS"
+    }
+  },
+  "node_exporter": {
+    "started_utc": "2026-12-23T02:59:55+00:00",
+    "ended_utc": "2026-12-23T03:00:27+00:00",
+    "host_elapsed_s": 32,
+    "textfile_scrape_error": 0.0,
+    "shop_age_s": [
+      11.828,
+      12.668
+    ],
+    "nginx_age_s": [
+      11.846,
+      12.718
+    ],
+    "host": {
+      "cpu_busy_pct_including_iowait": 11.544,
+      "mem_available_mib": [
+        1251.34,
+        1244.191
+      ],
+      "swap_total_mib": 0.0,
+      "oom_kill_delta": 0.0,
+      "disk_free_mib": {
+        "docker": 14405.0,
+        "root": 14405.0
+      },
+      "eth0_rx_delta_bytes": 118236.0,
+      "eth0_tx_delta_bytes": 151569.0,
+      "disk_read_delta_bytes": 8192.0,
+      "disk_written_delta_bytes": 933888.0
+    },
+    "shop": {
+      "probes": {
+        "backend": 1.0,
+        "backend_readiness": 1.0,
+        "database": 1.0,
+        "frontend": 1.0,
+        "gateway": 1.0
+      },
+      "running": {
+        "backend": 1.0,
+        "cloudflared": 1.0,
+        "frontend": 1.0,
+        "gateway": 1.0,
+        "postgres": 1.0
+      },
+      "container_states": {
+        "backend": "healthy",
+        "cloudflared": "no_healthcheck",
+        "frontend": "healthy",
+        "gateway": "healthy",
+        "postgres": "healthy"
+      },
+      "restart_counts": {
+        "backend": 0.0,
+        "cloudflared": 0.0,
+        "frontend": 0.0,
+        "gateway": 0.0,
+        "postgres": 0.0
+      },
+      "oom_kills": {
+        "cloudflared": 0.0,
+        "backend": 0.0,
+        "slice": 0.0,
+        "frontend": 0.0,
+        "postgres": 0.0,
+        "gateway": 0.0
+      },
+      "memory_mib": {
+        "backend": 57.473,
+        "cloudflared": 28.961,
+        "frontend": 84.996,
+        "gateway": 10.641,
+        "postgres": 48.0,
+        "slice": 275.41
+      },
+      "guard_latched": 0.0
+    },
+    "nginx": {
+      "elapsed_between_publications_s": 31.12761,
+      "request_delta": 1.0,
+      "request_rate_per_s": 0.032126,
+      "request_avg_ms": 160.0,
+      "status_delta": {
+        "1xx": 0.0,
+        "2xx": 1.0,
+        "3xx": 0.0,
+        "4xx": 0.0,
+        "5xx": 0.0
+      },
+      "cache_counts": {
+        "BYPASS": 116.0,
+        "EXPIRED": 0.0,
+        "HIT": 144.0,
+        "MISS": 21.0,
+        "REVALIDATED": 0.0,
+        "STALE": 732.0,
+        "UPDATING": 0.0
+      },
+      "gaps_total": 0.0,
+      "http_429_total": 0.0,
+      "parse_errors_total": 0.0,
+      "error_lines_total": 0.0
+    }
+  },
+  "ports_inventory": {
+    "sample_utc": "2026-12-23T06:15:06Z",
+    "listeners": [
+      "tcp 53",
+      "tcp 57030",
+      "tcp 6010",
+      "tcp 6011",
+      "tcp 62741",
+      "tcp 8188",
+      "tcp 8686",
+      "tcp 9100",
+      "udp 41641",
+      "udp 53"
+    ],
+    "lab_services": {
+      "haproxy.service": "inactive",
+      "apache2.service": "inactive",
+      "mysql.service": "inactive"
+    },
+    "bind_addresses_omitted": true
+  }
+}

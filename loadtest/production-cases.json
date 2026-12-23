@@ -1,0 +1,18 @@
+{
+  "/api/storefront/products/adidas-forum-low-cream": {
+    "name": "product-detail",
+    "product_id": "cmxxbcwwu00dfrqa6pmwlgysi",
+    "slug": "adidas-forum-low-cream"
+  },
+  "/api/products?q=Adidas%20Forum%20Low%20Cream&limit=12": {
+    "name": "search-name",
+    "product_id": "cmxxbcwwu00dfrqa6pmwlgysi"
+  },
+  "/api/products?brand=adidas&limit=12": {
+    "name": "search-brand",
+    "brand": "adidas"
+  },
+  "/api/products?q=zz-p57-no-match-20261223&limit=12": {
+    "name": "search-empty"
+  }
+}

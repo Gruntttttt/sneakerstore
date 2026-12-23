@@ -69,8 +69,10 @@ const http = {
 };
 
 async function load(script, settings) {
+  const publicCases = await fs.readFile(path.join(root, "production-cases.json"), "utf8");
   const context = vm.createContext({
     __ENV: { BASE_URL: "http://127.0.0.1:8080", RUN_ID: "unit-run-id", ...settings },
+    open: (file) => { assert.equal(file, "./production-cases.json"); return publicCases; },
     console: { info: (entry) => output.push(JSON.parse(entry)) },
   });
   const modules = new Map();
@@ -158,10 +160,11 @@ const demo = await load("production-read.js", {
 });
 const demoRequests = [];
 let demoStatus = 200;
+let demoErrorCode;
 let demoHeaders = { "Content-Type": "application/json" };
 http.get = (url) => {
   demoRequests.push(url);
-  return { status: demoStatus, headers: demoHeaders };
+  return { status: demoStatus, headers: demoHeaders, error_code: demoErrorCode };
 };
 executions.test = { abort: (reason) => { throw new Error(reason); } };
 executions.scenario.iterationInTest = 14;
@@ -181,12 +184,42 @@ for (const [status, reason] of [
   assert.throws(() => demo.default(), reason);
   assert.equal(demoRequests.length, before + 1);
 }
+demoErrorCode = 1050;
+assert.throws(() => demo.default(), /Unexpected HTTP outcome: 0/);
 demoStatus = 200;
 demoHeaders = { "Cf-Mitigated": "challenge", "Content-Type": "application/json" };
 assert.throws(() => demo.default(), /denied access or reported a challenge/);
 const productionSummary = JSON.parse(demo.handleSummary({ state: { testRunDurationMs: 15000 }, metrics: {
-  http_req_duration: { values: { avg: 4, "p(50)": 3, "p(95)": 8, "p(99)": 11 } },
+  http_req_duration: { values: { avg: 4, "p(50)": 3, "p(90)": 7, "p(95)": 8, "p(99)": 11, max: 12 } },
+  production_timeout: { values: { count: 1 } },
+  production_network: { values: { count: 1 } },
 } })["/tmp/demo-summary.json"]);
-assert.deepEqual(productionSummary.http_duration_ms, { avg: 4, p50: 3, p95: 8, p99: 11 });
+assert.deepEqual(productionSummary.http_duration_ms, { avg: 4, p50: 3, p90: 7, p95: 8, p99: 11, max: 12 });
+assert.equal(productionSummary.http_timeout, 1);
+assert.equal(productionSummary.http_status.network, 1);
 
 console.log("Workload, account isolation, write gates, cleanup, metric classification and p99 summary fixtures passed");
+
+const productCases = JSON.parse(await fs.readFile(path.join(root, "production-cases.json"), "utf8"));
+for (const [route, expected] of Object.entries(productCases)) {
+  const workload = await load("production-read.js", {
+    BASE_URL: demoTarget, SAFETY_APPROVED_ORIGIN: demoTarget, TEST_RPS: "1",
+    TEST_DURATION_S: "5", TEST_VUS: "1", PROD_REQUEST_CAP: "5", PROD_READ_PATH: route,
+    SUMMARY_PATH: "/tmp/product-summary.json",
+  });
+  const valid = {
+    "product-detail": { product: { id: expected.product_id, slug: expected.slug,
+      name: "Product", basePrice: 100, variants: [{ size: "42", stock: 1 }] } },
+    "search-name": { products: [{ id: expected.product_id }] },
+    "search-brand": { products: [{ brand: { slug: expected.brand } }] },
+    "search-empty": { products: [], pagination: { total: 0 } },
+  }[expected.name];
+  executions.scenario.iterationInTest = 0;
+  http.get = (url) => {
+    assert.equal(url, demoTarget + route);
+    return { status: 200, headers: { "Content-Type": "application/json" }, json: () => valid };
+  };
+  workload.default();
+  http.get = () => ({ status: 200, headers: { "Content-Type": "application/json" }, json: () => ({ products: [{}] }) });
+  assert.throws(() => workload.default(), /approved evidence/);
+}

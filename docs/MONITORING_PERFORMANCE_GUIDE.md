@@ -1,6 +1,6 @@
 # SneakerStore · Hướng dẫn Monitoring và Performance Testing
 
-**Bàn giao ngày 22/12/2026.** Phần 5 và Phần 7 đều **COMPLETED_WITH_LIMITATIONS** trong phạm vi đồ án. Mục 9 lưu kết quả nghiệm thu theo release. Dùng báo cáo để trình bày bằng chứng và demo, mặc định chỉ xem dữ liệu đã có. [Báo cáo tổng kết Phần 5/7](reports/FINAL_REPORT_P5_P7.md)
+**Hướng dẫn vận hành và bằng chứng theo release.** Xem trạng thái hiện hành trong từng báo cáo. [Phần 5](reports/PART5_MONITORING_REPORT.md) · [Phần 7](reports/PART7_PERFORMANCE_REPORT.md)
 
 ## Quick Start
 
@@ -133,7 +133,7 @@ python3 loadtest/safety-controller.py --check-telemetry \
 
 Preflight và workload production dừng từ lần đầu thấy cảnh báo. Resource Guard có ngưỡng riêng. [Ngưỡng Safety Controller](../infra/zhost/monitoring/thresholds.json) · [Resource Guard](../infra/zhost/guard.sh)
 
-Runner production và workload đọc được giữ để truy vết và cho phạm vi được duyệt riêng sau này. Các gate hiện có kiểm release, ngân sách, thời gian, limiter, telemetry và cooldown. Bất kỳ HTTP ngoài kỳ vọng như 403/challenge, 429, 5xx hoặc lỗi mạng đều dừng workload. Phê duyệt đã dùng thuộc lượt lịch sử, các stage production còn lại nằm ngoài phạm vi đồ án. [Workload đọc](../loadtest/production-read.js) · [Sổ kế hoạch đã đóng](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
+Runner production và workload đọc được giữ để truy vết và cho phạm vi được duyệt riêng sau này. Các gate hiện có kiểm release, ngân sách, thời gian, limiter, telemetry và cooldown. Bất kỳ HTTP ngoài kỳ vọng như 403/challenge, 429, 5xx hoặc lỗi mạng đều dừng workload. Phê duyệt đã dùng thuộc lượt lịch sử, các stage còn lại chờ phê duyệt trong kế hoạch Phần 7. [Workload đọc](../loadtest/production-read.js) · [Sổ kế hoạch đã đóng](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
 
 ## 3. Docker Local Staging
 
@@ -346,7 +346,7 @@ Từ workspace tái lập, sau khi đã khai báo các biến và hàm ở mục
 
 ## 6. Số liệu thực nghiệm đã đối chiếu
 
-Các số đo bên dưới là bằng chứng lịch sử của lab local hoặc VPS trước reset. Bảng 23 lượt, môi trường, pacing, percentile, thông lượng và mức tài nguyên được hợp nhất trong báo cáo tổng kết. [Bảng benchmark](reports/FINAL_REPORT_P5_P7.md#phần-7--phương-pháp-và-benchmark-local-lịch-sử)
+Các số đo bên dưới là bằng chứng lịch sử của lab local hoặc VPS trước reset. Bảng 23 lượt, môi trường, pacing, percentile, thông lượng và mức tài nguyên được hợp nhất trong báo cáo tổng kết. [Bảng benchmark](reports/PART7_PERFORMANCE_REPORT.md)
 
 | Hạng mục | Kết quả | Artifact gốc |
 |---|---|---|
@@ -367,7 +367,7 @@ VPS có bằng chứng origin health và monitoring chỉ đọc. Chrome đượ
 | Triệu chứng | Các bước kiểm tra |
 |---|---|
 | SSH không kết nối | Kiểm tra Tailscale/ACL, đích và cổng được cấp, SSH agent và fingerprint. Dùng `ssh -v` để phân biệt lỗi host key, timeout và authentication; rà log trước khi chia sẻ. Xác minh với quản trị viên nếu host key thay đổi. |
-| Grafana không có dữ liệu | Kiểm tra phiên SSH forward, địa chỉ loopback, time range, datasource Prometheus, instance và `up`. Shop trả rỗng có thể do series chưa được ingest. [Kết quả kiểm tra](../artifacts/performance/evidence/shop-telemetry-ingest-2026-12-17.json) |
+| Grafana không có dữ liệu | Kiểm tra phiên SSH forward, địa chỉ loopback, time range, datasource Prometheus, instance và `up`. Shop trả rỗng có thể do series chưa được ingest. [Kết quả kiểm tra](../artifacts/performance/monitoring/shop-telemetry-ingest-2026-12-17.json) |
 | Container unhealthy | Chạy `perf_compose ps`, `perf_compose logs --tail 80 backend postgres gateway` và probe readiness. Kiểm tra migration, volume/env đúng project, OOM, disk/RAM và binding 18188. |
 | k6 không chạy được | Kiểm tra `command -v k6`, `--k6`, context, 4/4 health, binding loopback và run ID 8–48 ký tự còn trống. Soát `k6.log` nếu runner đã tạo thư mục. |
 | Shop Dashboard thiếu dữ liệu | Kiểm tra đúng job/instance, trạng thái timer, journal, `node_textfile_scrape_error` và tuổi mẫu. Nếu Node Exporter còn up nhưng không có mtime, kiểm tra đường dẫn trong container và quyền đọc file. |
@@ -386,7 +386,7 @@ VPS có bằng chứng origin health và monitoring chỉ đọc. Chrome đượ
 | Uptime Kuma | Nhóm xác nhận Website Public và Backend Health HTTP 200, Telegram Test thành công. DOWN/UP đợt mới **NOT_TESTED**, Kuma **PARTIAL**. |
 | Exporter và SSH | SSH đã xác thực; 9100 trả exporter 1.7.0, scrape error 0 và hai textfile hệ thống. Audit sudo ngày 22/12 đã hoàn thành. WSL đã nghiệm thu preflight bằng sudo tương tác. |
 | Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Windows Stage/Enable/Verify PASS và scheduler của tám rule mới đều ok. Xem phạm vi bằng chứng ở mục 9. |
-| P7 production | Lượt 19:57 trên 9a02cd7 giữ **ABORTED / PARTIAL**, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Mốc đã kiểm chứng trên release hiện hành là 1 req/s trong 15 giây cho danh mục qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. |
+| P7 production | Lượt 19:57 trên 9a02cd7 giữ **ABORTED / PARTIAL**, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Phiên 14:30 ngày 23/12 hoàn thành Smoke, Baseline, Low và Controlled với 435/435 HTTP 2xx và cooldown VERIFIED. Mốc cao nhất là 4 req/s trong 45 giây qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. |
 
 ### Kiểm thử khi review nhánh recovery
 
@@ -422,7 +422,7 @@ docker compose -f infra/uptime-kuma/compose.yml --profile fixture config --quiet
 | EXISTING_SERVICE_REGRESSION | **PASS** · Sau khi bật rule, bốn probe Shop trả 200, target Prometheus và các unit Lab kiểm tra đều hoạt động. API Grafana xác nhận Host Dashboard, rule ngoài thư mục SneakerStore và notification policy chung giữ nguyên. |
 | DOCUMENTATION_UPDATE | **PASS** · Có hướng dẫn vận hành, rollback và kết nối Telegram. |
 
-Đo overhead Grafana theo hai pha ba phút. Pha đầu giữ scrape bình thường. Pha sau chạy một lượt dashboard và preview query/expression của 11 rule mỗi 30 giây. So với pha đầu, Prometheus tăng 17,10 MiB bộ nhớ cgroup đỉnh và Grafana tăng 0,01 MiB. MemAvailable thấp nhất 915,84 MiB trong pha preview. Grafana có lần chạm trần bộ nhớ cgroup đã cấu hình và bộ đếm OOM bằng 0. Các số đo này áp dụng cho truy vấn và chạy preview khi scheduler SneakerStore đang paused. [Overhead collector và baseline textfile](../artifacts/performance/evidence/collector-overhead-2026-12-20.json) · [Overhead query Grafana](../artifacts/performance/evidence/grafana-overhead-2026-12-20.json)
+Đo overhead Grafana theo hai pha ba phút. Pha đầu giữ scrape bình thường. Pha sau chạy một lượt dashboard và preview query/expression của 11 rule mỗi 30 giây. So với pha đầu, Prometheus tăng 17,10 MiB bộ nhớ cgroup đỉnh và Grafana tăng 0,01 MiB. MemAvailable thấp nhất 915,84 MiB trong pha preview. Grafana có lần chạm trần bộ nhớ cgroup đã cấu hình và bộ đếm OOM bằng 0. Các số đo này áp dụng cho truy vấn và chạy preview khi scheduler SneakerStore đang paused. [Overhead collector và baseline textfile](../artifacts/performance/monitoring/collector-overhead-2026-12-20.json) · [Overhead query Grafana](../artifacts/performance/monitoring/grafana-overhead-2026-12-20.json)
 
 Alert thử `SneakerStore TEST Telegram 165535` dùng biểu thức thời gian tự hết hạn trong một group riêng. Điều kiện thử độc lập với metric, sức tải và trạng thái production. Ngày 20/12/2026, giờ Việt Nam, scheduler ghi Firing lúc 23:57:10 và quay về Normal lúc 23:59:10. Contact Point ghi gửi thành công lúc 23:57:15 và 23:59:15. Chủ hệ thống xác nhận đã nhận cả hai tin trong Telegram. Group thử đã được dọn sau khi kiểm chứng.
 
@@ -436,7 +436,7 @@ Alert thử `SneakerStore TEST Telegram 165535` dùng biểu thức thời gian 
 
 Trong cửa sổ scheduler thật, MemAvailable thấp nhất là 899,37 MiB và CPU PSI some avg10 cao nhất là 11,03%. Ba container monitoring có 0 OOM và 0 OOM kill mới. Prometheus có bộ nhớ cgroup đỉnh tăng 45,65 MiB giữa hai cửa sổ. Chênh lệch phản ánh tổng hoạt động quan sát được của các tiến trình trong thời gian đo, gồm cả tải nền.
 
-**FULL_MONITORING_INTEGRATION_PASS** · Kiểm tra cuối lúc 00:03 ngày 21/12/2026 xác nhận 11 rule có lần đánh giá gần nhất thành công và đang Normal. Cả 16 truy vấn Shop trả dữ liệu, target scrape ở trạng thái up, textfile scrape error bằng 0 và timer active/enabled. Bằng chứng giai đoạn triển khai gồm [truy vấn Prometheus và snapshot health](../artifacts/performance/evidence/live-monitoring-2026-12-20.json) và [xác nhận dashboard và rule Grafana](../artifacts/performance/evidence/grafana-shop-live-2026-12-20.json). Tài liệu triển khai và bảo mật Phần 2/3 vẫn theo [bàn giao release](p5/BAN_GIAO_RELEASE_P2_P3.md). Khi trình chiếu, giữ timestamp và che credential, cookie/token, địa chỉ quản trị cùng dữ liệu nhận diện.
+**FULL_MONITORING_INTEGRATION_PASS** · Kiểm tra cuối lúc 00:03 ngày 21/12/2026 xác nhận 11 rule có lần đánh giá gần nhất thành công và đang Normal. Cả 16 truy vấn Shop trả dữ liệu, target scrape ở trạng thái up, textfile scrape error bằng 0 và timer active/enabled. Bằng chứng giai đoạn triển khai gồm [truy vấn Prometheus và snapshot health](../artifacts/performance/monitoring/live-monitoring-2026-12-20.json) và [xác nhận dashboard và rule Grafana](../artifacts/performance/monitoring/grafana-shop-live-2026-12-20.json). Tài liệu triển khai và bảo mật Phần 2/3 vẫn theo [bàn giao release](p5/BAN_GIAO_RELEASE_P2_P3.md). Khi trình chiếu, giữ timestamp và che credential, cookie/token, địa chỉ quản trị cùng dữ liệu nhận diện.
 
 ### Nghiệm thu Nginx và runner production trước reset
 
@@ -456,7 +456,7 @@ Bảng này giữ phạm vi lịch sử. Kết quả sau reset và trạng thái
 | EXISTING_SERVICE_REGRESSION | **PASS** · Bốn probe Shop trả 200, unit và target Lab kiểm tra hoạt động. 11 rule cũ, Host Dashboard và policy chung so khớp bản sao trước triển khai. |
 | DOCUMENTATION_UPDATE | **PASS** tại đợt lịch sử · Hướng dẫn có pipeline, rollback và DEMO_SAFE. |
 
-Trong cùng cửa sổ journal, Shop collector dùng trung bình 1,77% CPU và RSS đỉnh 23,88 MiB. So sánh bộ đếm `cpu.stat` của cùng ba tiến trình monitoring qua 8 giờ 25 phút cho CPU trung bình 0,32% ở Node Exporter, 0,90% ở Prometheus và 2,42% ở Grafana, tính theo một vCPU. Không có OOM mới ở ba tiến trình trong khoảng này. Bộ nhớ cgroup lấy từ các snapshot có sẵn. Mẫu bộ nhớ có gián đoạn, còn chênh lệch CPU qua các cửa sổ chịu ảnh hưởng của tải nền. Bằng chứng gồm số đo gốc, truy vấn, trạng thái rule, snapshot health và phạm vi kiểm thử. [Bằng chứng Nginx live](../artifacts/performance/evidence/nginx-live-2026-12-21.json)
+Trong cùng cửa sổ journal, Shop collector dùng trung bình 1,77% CPU và RSS đỉnh 23,88 MiB. So sánh bộ đếm `cpu.stat` của cùng ba tiến trình monitoring qua 8 giờ 25 phút cho CPU trung bình 0,32% ở Node Exporter, 0,90% ở Prometheus và 2,42% ở Grafana, tính theo một vCPU. Không có OOM mới ở ba tiến trình trong khoảng này. Bộ nhớ cgroup lấy từ các snapshot có sẵn. Mẫu bộ nhớ có gián đoạn, còn chênh lệch CPU qua các cửa sổ chịu ảnh hưởng của tải nền. Bằng chứng gồm số đo gốc, truy vấn, trạng thái rule, snapshot health và phạm vi kiểm thử. [Bằng chứng Nginx live](../artifacts/performance/monitoring/nginx-live-2026-12-21.json)
 
 ## 9. Bàn giao tích hợp Windows cuối đợt
 
@@ -558,7 +558,7 @@ python3 -B loadtest/safety-controller.py --check-telemetry --sudo-telemetry \
   --ssh "$VPS_SSH_TARGET" --ssh-port 8686 --identity "$VPS_IDENTITY" --release "$VPS_RELEASE"
 ```
 
-Các test local xác nhận gate dừng ở HTTP 403/challenge, 429, 503, lỗi mạng, cảnh báo CPU/RAM, OOM mới và lỗi telemetry. Báo cáo giữ số liệu 23 lượt lịch sử, kết quả 50 VU và soak ở phạm vi fixture, bốn workload k6 loopback và các giới hạn lấy mẫu. [Báo cáo và ma trận Phần 7](reports/FINAL_REPORT_P5_P7.md#ma-trận-phần-7-và-đóng-phạm-vi)
+Các test local xác nhận gate dừng ở HTTP 403/challenge, 429, 503, lỗi mạng, cảnh báo CPU/RAM, OOM mới và lỗi telemetry. Báo cáo giữ số liệu 23 lượt lịch sử, kết quả 50 VU và soak ở phạm vi fixture, bốn workload k6 loopback và các giới hạn lấy mẫu. [Báo cáo và ma trận Phần 7](reports/PART7_PERFORMANCE_REPORT.md)
 
 ### Lượt DEMO_SAFE Origin 22/12/2026 · ABORTED, phục hồi VERIFIED
 
@@ -576,10 +576,10 @@ Ngưỡng production giữ nguyên. Archive nguyên gốc được giữ trong `
 
 ### Lượt DEMO_SAFE Origin 22/12/2026 lúc 22:45 · PASS_RUNTIME
 
-Run p7-20261222-2245-demo-safe-origin bắt đầu 22:45:37 UTC+7. WSL chạy một VU với đúng 15 GET danh mục ở khoảng 1 req/s trên release 9a02cd7. Avg/P95/P99 lần lượt 83,30/122,26/153,34 ms. Bốn mẫu trong tải ghi CPU host trung bình 13,17%, đỉnh mẫu 14,75% và MemAvailable thấp nhất 1.261,75 MiB. Hai mẫu preflight và hai mẫu cooldown khỏe, delta OOM/restart 0. Lượt PASS cung cấp mốc đọc trong 15 giây. [CSV và phân tích](../artifacts/performance/part7-vps-performance-summary.md) · [Nguồn và checksum](../artifacts/performance/evidence/p7-demo-safe-origin-2245.md)
+Run p7-20261222-2245-demo-safe-origin bắt đầu 22:45:37 UTC+7. WSL chạy một VU với đúng 15 GET danh mục ở khoảng 1 req/s trên release 9a02cd7. Avg/P95/P99 lần lượt 83,30/122,26/153,34 ms. Bốn mẫu trong tải ghi CPU host trung bình 13,17%, đỉnh mẫu 14,75% và MemAvailable thấp nhất 1.261,75 MiB. Hai mẫu preflight và hai mẫu cooldown khỏe, delta OOM/restart 0. Lượt PASS cung cấp mốc đọc trong 15 giây. [CSV và phân tích](reports/PART7_PERFORMANCE_REPORT.md) · [Nguồn và checksum](../artifacts/performance/evidence/p7-demo-safe-origin-2245.md)
 
 ### Đóng phạm vi production
 
-Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã dùng cho lượt ABORTED và hết hạn. Slot 22:30–22:35 đã hủy. Slot 22:45–23:00 đã dùng cho lượt DEMO_SAFE PASS. Giữ ledger, manifest, script và archive gốc theo từng phiên. Smoke Origin 30 giây trên release hiện hành, Smoke E2E và production Stress vẫn NOT_RUN. [Sổ kế hoạch lịch sử](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
+Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã dùng cho lượt ABORTED và hết hạn. Slot 22:30–22:35 đã hủy. Slot 22:45–23:00 đã dùng cho lượt DEMO_SAFE PASS. Giữ ledger, manifest, script và archive gốc theo từng phiên. Phiên 14:30 ngày 23/12 hoàn thành cả bốn stage danh mục tại Origin. Smoke E2E và production Stress vẫn NOT_RUN. [Sổ kế hoạch lịch sử](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
 
 Việc tích hợp qua PR sau này cần review lại diff với `origin/main`, CI và điều kiện triển khai trước khi đề nghị merge. Workflow có thể deploy khi chạy trên `main` với sự kiện được phép và `DEPLOY_ENABLED=true`. [Roadmap tích hợp](BAN_GIAO_SNEAKERSTORE.md#5-bàn-giao-phần-5-và-phần-7)

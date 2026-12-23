@@ -59,6 +59,9 @@ PROD_STAGES = {"smoke": (1, 30), "baseline": (2, 60), "low": (3, 60),
                "controlled": (5, 60), "demo-safe": (1, 15)}
 PROD_TARGETS = {"VPS_ORIGIN_PERFORMANCE": VPS_FORWARD,
                 "PRODUCTION_E2E_PERFORMANCE": "https://" + PUBLIC_SHOP_HOST}
+CATALOG_READ = "/api/products?limit=12"
+PRODUCTION_CASES_PATH = ROOT / "loadtest/production-cases.json"
+PRODUCTION_CASES = json.loads(PRODUCTION_CASES_PATH.read_text(encoding="utf-8"))
 
 
 class TelemetryError(ValueError):
@@ -454,12 +457,18 @@ def validate_production(approval, args):
             or (plan != ["demo-safe"] and plan != list(BENCHMARK_STAGES[:len(plan)]))
             or args.stage not in plan):
         raise ValueError("stage requires explicit production approval")
+    read_path = approval.get("read_path", CATALOG_READ)
+    if (read_path != CATALOG_READ and
+            (read_path not in PRODUCTION_CASES or scope != "VPS_ORIGIN_PERFORMANCE" or plan != ["demo-safe"])):
+        raise ValueError("production Search requires its own allowlisted Origin DEMO_SAFE approval")
     cap_rps, cap_seconds = PROD_STAGES[args.stage]
     cap = approval.get("max_requests")
     if (type(cap) is not int or not 1 <= cap <= 630
             or not 1 <= args.rps <= cap_rps or not 5 <= args.duration <= cap_seconds
             or args.duration * args.rps > cap or not 1 <= args.vus <= 5):
         raise ValueError("stage exceeds the production request budget")
+    if read_path in PRODUCTION_CASES and (cap != 5 or args.duration != 5 or approval.get("max_duration_s") != 5):
+        raise ValueError("Detail/Search case requires exactly five approved GETs")
     if args.stage == "demo-safe" and (args.vus != 1 or cap > 15):
         raise ValueError("DEMO_SAFE allows one VU and no more than 15 requests")
     return args.duration * args.rps
@@ -495,6 +504,15 @@ def prepare_production(args):
         "dataset_id": "production-readonly", "lab_probes": list(LAB_PROBES),
         "docker_root": args.docker_root, "telemetry_host": args.ssh, "telemetry_port": args.ssh_port,
     }
+    if getattr(args, "read_path", None):
+        case = args.read_path in PRODUCTION_CASES
+        duration = 5 if case else 15
+        if case:
+            manifest.update(max_duration_s=duration, max_requests=duration)
+        validate_production(dict(manifest, read_path=args.read_path), argparse.Namespace(
+            ssh=args.ssh, ssh_port=args.ssh_port, stage="demo-safe", vus=1, rps=1, duration=duration,
+        ))
+        manifest["read_path"] = args.read_path
     dest = Path(args.prepare_production).expanduser()
     with os.fdopen(os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as output:
         json.dump(manifest, output, indent=2)
@@ -504,12 +522,25 @@ def prepare_production(args):
 
 
 def confirm_production(approval, args, request_cap):
-    name = "DEMO_SAFE" if args.stage == "demo-safe" else args.stage
-    print(f"Production {approval['measurement_scope']} · {name} · {approval['origin']}\n"
+    name = args.stage.upper().replace("-", "_")
+    print(f"Production {approval['measurement_scope']} · Stage {name} · "
+          f"{approval['origin']}{approval.get('read_path', CATALOG_READ)}\n"
+          f"Run ID: {args.run_id} · Release: {approval.get('release', '—')}\n"
           f"Approved window {approval['window_start']} → {approval['window_end']}\n"
           f"{args.vus} VU, {args.rps} req/s, {args.duration} s, at most {request_cap} GET requests.",
           flush=True)
-    if not sys.stdin.isatty() or input(f"Type the Run ID {args.run_id} to start: ").strip() != args.run_id:
+    if not sys.stdin.isatty():
+        raise ValueError("interactive production confirmation is required")
+    try:
+        if getattr(args, "confirm_stage_choice", False):
+            confirmed = input(
+                f"Cho phép chạy stage {name} (Run ID {args.run_id})? [Có/Không, mặc định Không]: "
+            ).strip().casefold() in {"có", "co"}
+        else:
+            confirmed = input(f"Type the Run ID {args.run_id} to start: ").strip() == args.run_id
+    except EOFError:
+        confirmed = False
+    if not confirmed:
         raise ValueError("interactive production confirmation is required")
 
 
@@ -556,6 +587,8 @@ def run(args):
     if not isinstance(approval, dict) or any(key not in approval for key in required):
         raise ValueError("approval manifest is incomplete")
     production = args.profile == "prod-read"
+    if getattr(args, "confirm_stage_choice", False) and not production:
+        raise ValueError("stage choice is only supported for production read-only runs")
     if getattr(args, "sudo_telemetry", False) and not production:
         raise ValueError("sudo telemetry is only supported for production read-only runs")
     valid_task = (approval["task"] == "TASK-VPS-READ" if production
@@ -614,6 +647,8 @@ def run(args):
         if wait_for_start:
             wait_for_window(start, end)
         confirm_production(approval, args, request_cap)
+        if not start <= time.time() < end:
+            raise ValueError("the approved window expired while awaiting confirmation")
     smoke_run_id = baseline_smoke_evidence(approval) if approval["task"] == "TASK-709" else None
 
     thresholds = json.loads((MONITORING / "thresholds.json").read_text())
@@ -635,6 +670,7 @@ def run(args):
     env["SUMMARY_PATH"] = str(artifacts / "summary.json")
     if production:
         env["PROD_REQUEST_CAP"] = str(request_cap)
+        env["PROD_READ_PATH"] = approval.get("read_path", CATALOG_READ)
         env = {key: value for key, value in env.items()
                if key.lower() not in {"all_proxy", "http_proxy", "https_proxy", "no_proxy"}}
     k6_config = artifacts / "k6-config.json"
@@ -642,13 +678,17 @@ def run(args):
     workload = ROOT / "loadtest" / (SCENARIOS[args.profile] + ".js")
     command = [args.k6, "run", "--config", str(k6_config), str(workload)]
     digest = hashlib.sha256()
-    for source in (workload, *sorted((ROOT / "loadtest/lib").glob("*.js"))):
+    sources = [workload, *sorted((ROOT / "loadtest/lib").glob("*.js"))]
+    if production:
+        sources.append(PRODUCTION_CASES_PATH)
+    for source in sources:
         digest.update(source.name.encode() + b"\0" + source.read_bytes() + b"\0")
     version = subprocess.run([args.k6, "version"], check=True, capture_output=True, text=True, timeout=5).stdout.strip()
     metadata = {key: approval[key] for key in required}
     if production:
         metadata.update(production_stage=args.stage, request_cap=request_cap, telemetry_host="approved-vps",
-                        monitoring_layout=monitoring_layout, sudo_telemetry=getattr(args, "sudo_telemetry", False))
+                        monitoring_layout=monitoring_layout, sudo_telemetry=getattr(args, "sudo_telemetry", False),
+                        read_path=approval.get("read_path", CATALOG_READ))
     if smoke_run_id:
         metadata["smoke_run_id"] = smoke_run_id
     if args.profile in ("cart", "checkout"):
@@ -709,6 +749,9 @@ def run(args):
                                 raise ValueError(f"invalid {percentile}")
                         if production and summary["http_requests"] != request_cap:
                             raise ValueError("production stage did not complete its request schedule")
+                        if production and approval.get("read_path") in PRODUCTION_CASES:
+                            if summary.get("business_success_count") != request_cap:
+                                raise ValueError("production case did not verify the expected data")
                     except (OSError, ValueError, TypeError, KeyError):
                         state, result = "SUMMARY_INVALID", 1
                 recovered = verify_cooldown(telemetry, alerts, output, thresholds, end,
@@ -747,9 +790,12 @@ if __name__ == "__main__":
     parser.add_argument("--docker-root", default="/var/lib/docker", help="Verified Docker root")
     parser.add_argument("--approval")
     parser.add_argument("--run-id")
+    parser.add_argument("--confirm-stage-choice", action="store_true",
+                        help="Ask for interactive Có/Không confirmation of the displayed production stage and Run ID")
     parser.add_argument("--profile", choices=SCENARIOS)
     parser.add_argument("--stage", choices=PROD_STAGES)
     parser.add_argument("--prepare-production", metavar="PATH", help="Create an unapproved manifest draft without network access")
+    parser.add_argument("--read-path", choices=tuple(PRODUCTION_CASES), help="Draft an independent Origin DEMO_SAFE product approval")
     parser.add_argument("--plan", choices=("demo-safe", "smoke", "benchmark"), default="demo-safe")
     parser.add_argument("--measurement-scope", choices=PROD_TARGETS)
     parser.add_argument("--wait-for-window", action="store_true", help="Wait locally for an approved read-only run window before prompting")
@@ -764,6 +810,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", default="artifacts/performance/runs")
     try:
         args = parser.parse_args()
+        if args.read_path and not args.prepare_production:
+            parser.error("--read-path applies only when creating an unapproved draft")
         if args.check_windows:
             if args.check_telemetry or args.prepare_production or args.profile or args.approval or args.sudo_telemetry:
                 parser.error("--check-windows is a standalone read-only check")

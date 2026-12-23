@@ -51,7 +51,7 @@
 
 ## 5. Bàn giao Phần 5 và Phần 7
 
-Hai phần được chốt **COMPLETED_WITH_LIMITATIONS** tại `60b04ba`. DEMO_SAFE Origin **ABORTED / PARTIAL_RUNTIME**, cooldown **VERIFIED**. Chi tiết nghiệm thu, 23 lượt benchmark local và kịch bản bảo vệ 6 phút 30 giây có trong [báo cáo tổng kết](reports/FINAL_REPORT_P5_P7.md).
+Phần 5 Monitoring và Phần 7 Performance Testing còn tiêu chí mở. Phiên VPS ngày 23/12 có Smoke và Baseline PASS_RUNTIME. Các lượt tiếp theo chờ phê duyệt. [Báo cáo Phần 5](reports/PART5_MONITORING_REPORT.md) · [Báo cáo Phần 7](reports/PART7_PERFORMANCE_REPORT.md) · [Kế hoạch](PART7_PRODUCTION_TEST_PLAN.md)
 
 ### Lấy nhánh bàn giao
 
@@ -79,7 +79,7 @@ Bản bàn giao tích hợp snapshot đã lọc từ `60b04ba` lên `main` tại
 - **Grafana.** Mở `http://localhost:3000`, dùng nguồn dữ liệu Prometheus tên `prometheus`. Xem Host Monitoring và Shop Telemetry. Chọn đúng exporter instance trên dashboard. Khi nhóm cần cài hoặc phục hồi, dùng thứ tự `check`, `stage`, `enable`, `verify` trong [runbook Windows](MONITORING_PERFORMANCE_GUIDE.md#phase-c--windows-powershell). `stage` tạo rule ở trạng thái paused, `enable` kiểm freshness trước khi bật, `verify` kiểm health và trạng thái scheduler. Nhập token tại prompt local. Các bộ thu Linux và timer chỉ được nhóm áp dụng trong đợt bảo trì riêng. [Runbook collector](MONITORING_PERFORMANCE_GUIDE.md#áp-dụng-collector-sau-phê-duyệt)
 - **Uptime Kuma.** Trên máy Windows có Docker Desktop, dùng `docker compose -f infra/uptime-kuma/compose.yml up -d kuma` nếu cài mới. Với instance đã có, dùng đúng container và volume hiện tại. Mở `http://localhost:13001` để xem Website Public và Backend Health trong cấu hình được cấp. Buổi demo dùng màn hình sẵn có hoặc bằng chứng đã lưu.
 - **k6 local.** Chạy `python3 -B loadtest/tests/local_k6.py` để thử Browse, Login, Cart và Checkout qua fixture loopback. Để tái lập staging Docker, làm theo [cách tạo cấu hình, migrate và seed](MONITORING_PERFORMANCE_GUIDE.md#3-docker-local-staging), rồi dùng [runner và profile k6](MONITORING_PERFORMANCE_GUIDE.md#4-chạy-kiểm-thử-trên-docker-local-staging) với gateway `127.0.0.1:18188` và dữ liệu synthetic. Tài khoản, đơn và giỏ hàng của profile ghi thuộc fixture local.
-- **Trình bày.** Mở dashboard, Targets, rule và Kuma ở chế độ xem. Dùng CSV/SVG để trình bày benchmark rồi mở timeline DEMO_SAFE để giải thích 8/15 GET, trạng thái ABORTED và cooldown VERIFIED. [Kịch bản chi tiết](reports/FINAL_REPORT_P5_P7.md#kịch-bản-bảo-vệ-đồ-án--6-phút-30-giây)
+- **Trình bày.** Mở dashboard, Targets, rule và Kuma ở chế độ xem. Dùng CSV/SVG để trình bày benchmark rồi mở timeline DEMO_SAFE để giải thích 8/15 GET, trạng thái ABORTED và cooldown VERIFIED. [Kịch bản chi tiết](reports/PART7_PERFORMANCE_REPORT.md#kịch-bản-bảo-vệ-đồ-án--6-phút-30-giây)
 
 ### Tạo Pull Request và kiểm tra pipeline
 

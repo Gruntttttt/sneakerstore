@@ -34,6 +34,23 @@ PROBES = controller.SHOP_PROBES
 
 
 class ProductionApprovalTests(unittest.TestCase):
+    def test_public_product_cases_require_exact_own_five_get_origin_approval(self):
+        args = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, stage="demo-safe",
+                               rps=1, duration=5, vus=1)
+        approval = dict(origin=controller.VPS_FORWARD, measurement_scope="VPS_ORIGIN_PERFORMANCE",
+                        telemetry_host=args.ssh, telemetry_port=8686, stages=["demo-safe"],
+                        max_requests=5, max_duration_s=5, monitoring_layout="windows")
+        self.assertEqual(len(controller.PRODUCTION_CASES), 4)
+        for route in controller.PRODUCTION_CASES:
+            self.assertEqual(controller.validate_production(dict(approval, read_path=route), args), 5)
+            with self.assertRaises(ValueError):
+                controller.validate_production(dict(approval, read_path=route, max_requests=15), args)
+            with self.assertRaises(ValueError):
+                controller.validate_production(dict(approval, read_path=route + "&limit=48"), args)
+            with self.assertRaises(ValueError):
+                controller.validate_production(dict(approval, read_path=route),
+                                               SimpleNamespace(**{**vars(args), "rps": 2, "vus": 2}))
+
     def test_scope_and_stage_caps(self):
         args = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, stage="smoke", rps=1, duration=30, vus=1)
         approval = {"origin": controller.VPS_FORWARD, "measurement_scope": "VPS_ORIGIN_PERFORMANCE",
@@ -134,6 +151,29 @@ class ProductionApprovalTests(unittest.TestCase):
                     controller.confirm_production(approval,args,15)
             with patch("builtins.input",return_value="demo-test"):
                 controller.confirm_production(approval,args,15)
+
+    def test_stage_choice_is_interactive_and_bound_to_the_displayed_run(self):
+        args = SimpleNamespace(run_id="campaign-baseline", stage="baseline", vus=2, rps=2,
+                               duration=45, confirm_stage_choice=True)
+        approval = {"measurement_scope": "VPS_ORIGIN_PERFORMANCE", "origin": controller.VPS_FORWARD,
+                    "window_start": "start", "window_end": "end", "release": "example"}
+        with patch("builtins.print"), patch.object(controller.sys.stdin, "isatty", return_value=False):
+            with patch("builtins.input", return_value="Có") as prompt:
+                with self.assertRaises(ValueError):
+                    controller.confirm_production(approval, args, 90)
+                prompt.assert_not_called()
+        with patch("builtins.print"), patch.object(controller.sys.stdin, "isatty", return_value=True):
+            for response in ("", "Không", "campaign-smoke", "yes"):
+                with self.subTest(response=response), patch("builtins.input", return_value=response):
+                    with self.assertRaises(ValueError):
+                        controller.confirm_production(approval, args, 90)
+            with patch("builtins.input", side_effect=EOFError):
+                with self.assertRaises(ValueError):
+                    controller.confirm_production(approval, args, 90)
+            with patch("builtins.input", return_value=" Có ") as prompt:
+                controller.confirm_production(approval, args, 90)
+                self.assertIn("BASELINE", prompt.call_args.args[0])
+                self.assertIn("campaign-baseline", prompt.call_args.args[0])
 
 
 def sample(ts=None):

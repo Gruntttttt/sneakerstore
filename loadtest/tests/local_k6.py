@@ -1,5 +1,6 @@
 """Exercise the actual k6 binary against an isolated loopback API model."""
 
+import argparse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -96,10 +97,53 @@ class Fixture(BaseHTTPRequestHandler):
             self.reply(404, {})
 
 
+def search_fixture(binary):
+    requests = []
+
+    class SearchFixture(Fixture):
+        def dispatch(self):
+            requests.append((self.command, self.path))
+            self.reply(200 if self.path == "/api/products?q=Nike&limit=12" else 404,
+                       {"products": [PRODUCT]})
+
+    # Bind the fixture before k6 starts. A real SSH tunnel occupying the
+    # approved loopback port makes the test fail before it sends requests.
+    with ThreadingHTTPServer(("127.0.0.1", 18189), SearchFixture) as server, tempfile.TemporaryDirectory() as tmp:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            origin = "http://127.0.0.1:18189"
+            summary = Path(tmp) / "summary.json"
+            config = Path(tmp) / "config.json"
+            config.write_text("{}")
+            env = {k: v for k, v in os.environ.items() if not k.startswith("K6_") and not k.lower().endswith("_proxy")}
+            env.update(BASE_URL=origin, SAFETY_APPROVED_ORIGIN=origin, TEST_VUS="1", TEST_RPS="1",
+                       TEST_DURATION_S="5", PROD_REQUEST_CAP="5", PROD_READ_PATH="/api/products?q=Nike&limit=12",
+                       SUMMARY_PATH=str(summary), K6_NO_USAGE_REPORT="true")
+            proc = subprocess.run([binary, "run", "--quiet", "--config", str(config),
+                                   str(ROOT / "loadtest/production-read.js")],
+                                  env=env, text=True, capture_output=True, timeout=20)
+            if proc.returncode:
+                raise AssertionError(proc.stderr + "\n" + proc.stdout)
+            result = json.loads(summary.read_text())
+            assert requests == [("GET", env["PROD_READ_PATH"])] * 5 and result["http_requests"] == 5
+            assert result["http_status"]["2xx"] == 5 and result["error_rate"] == 0
+            assert result["dropped_iterations"] == 0 and result["http_timeout"] == 0
+            print(json.dumps(dict(environment="Loopback fixture", fixture_status="PASS_LOCAL", planned_vus=1,
+                                  planned_rate_req_s=1, planned_duration_s=5, **result), indent=2))
+        finally:
+            server.shutdown()
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--production-search-fixture", action="store_true")
+    args = parser.parse_args()
     binary = shutil.which(os.environ.get("K6", "k6"))
     if not binary:
         raise SystemExit("k6 is required for the loopback fixture")
+    if args.production_search_fixture:
+        search_fixture(binary)
+        return
     with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.TemporaryDirectory() as tmp:
         server_thread = threading.Thread(target=server.serve_forever, daemon=True)
         server_thread.start()
@@ -128,6 +172,9 @@ def main():
                 assert any("p(99)" in values for values in result["route_metrics_ms"].values()), profile
                 assert result["metrics"]["requests"]["rate"] > 0, profile
                 assert result["metrics"]["business_success"]["rate"] == 1, profile
+                if profile == "browse":
+                    for step in ("listing", "detail", "search"):
+                        assert result["transaction_metrics"][f"shop_business_success{{transaction:{step}}}"]["rate"] == 1, step
                 assert all(not cart for cart in carts), profile
                 expected = 2 if profile == "checkout" else 0
                 assert len(orders) == expected and all(order["status"] == "CANCELLED" for order in orders.values())

@@ -30,8 +30,12 @@ def manifest_time(manifest, key):
 
 
 def read_samples(path):
+    return parse_samples(path.read_text().splitlines())
+
+
+def parse_samples(lines):
     samples = []
-    for line in path.read_text().splitlines():
+    for line in lines:
         if not line.strip():
             continue
         value = json.loads(line)
