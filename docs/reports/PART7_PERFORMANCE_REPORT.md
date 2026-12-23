@@ -1,6 +1,6 @@
 # SneakerStore · Phần 7 Performance Testing
 
-**Nghiệm thu còn mở.** Chiến dịch kiểm thử danh mục nhiều mức đã hoàn thành **PASS_RUNTIME**. Báo cáo ghi số đo đến phiên 14:30 ngày 23/12/2026. [Kế hoạch và cổng phê duyệt](../PART7_PRODUCTION_TEST_PLAN.md)
+**Nghiệm thu còn mở.** Chiến dịch kiểm thử danh mục nhiều mức đã hoàn thành **PASS_RUNTIME**. Báo cáo ghi chiến dịch danh mục 14:30 và lượt Login 14:55 ngày 23/12/2026. [Kế hoạch và cổng phê duyệt](../PART7_PRODUCTION_TEST_PLAN.md)
 
 Phiên 09:00–09:10 UTC+7 ngày 23/12 hoàn thành hai stage đọc danh mục `GET /api/products?limit=12` qua Origin SSH trên release `9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73`. Smoke và Baseline đều **PASS_RUNTIME**, cooldown **VERIFIED**. Phiên 14:00–14:10 có riêng Smoke **PASS_RUNTIME**. Phiên 14:30–14:40 hoàn thành đủ Smoke, Baseline, Low và Controlled trên cùng release.
 
@@ -191,7 +191,7 @@ Commit `f273366` tắt echo sau sudo, đóng stdin phía collector và bỏ qua 
 
 Staging giới hạn stack ở 1 CPU/560 MiB và không cấp swap cho container. VPS dùng chung 1 vCPU/2 GB, với slice Shop tối đa 85% một core và 624 MiB. VM Docker ARM64, phân bổ CPU từng container, dataset nhỏ, cache warm và đường loopback làm kết quả nhạy với cấu hình. Các điểm đo làm mốc cho workload đọc đã thử, chưa xác định tải bão hòa. Với 10/25/50 VU, các lượt load đạt 10,34/14,72/18,60 req/s, P95 22,02/23,98/4,94 ms và 0% lỗi HTTP. Mức 50 VU dùng pacing và cửa sổ khác, có 1.407 cache HIT trên 1.488 request. Soak 30 phút xác nhận 10,37 req/s trên fixture. [Kết quả local](../../artifacts/performance/local/evidence/results.csv) · [Cache theo lượt](../../artifacts/performance/local/evidence/gateway-browse.json)
 
-Login đồng thời và SSR cache MISS là hai điểm cần theo dõi khi tải ghi hoặc tỷ lệ MISS tăng. Trial chuyển quota sang backend giảm P95 Login hai đồng thời từ 733,88 xuống 207,01 ms nhưng tăng P95 SSR MISS lên 510,21 ms, vượt guard 160,72 ms, nên đã rollback. Trong các cửa sổ đến ngày 22/12, VPS ghi khoảng 1 req/s đọc danh mục qua Origin. Lượt 19:57 sau reset dừng sớm. Mốc 2 req/s ngày 23/12 được ghi riêng bên dưới. Khả năng tải ghi, Cloudflare E2E, sức chứa dài hạn và điểm bão hòa VPS đều **NOT_TESTED**. [Đối chứng Login/SSR](../../artifacts/performance/local/login-remediation/comparison.json)
+Login đồng thời và SSR cache MISS là hai điểm cần theo dõi khi tải ghi hoặc tỷ lệ MISS tăng. Trial chuyển quota sang backend giảm P95 Login hai đồng thời từ 733,88 xuống 207,01 ms nhưng tăng P95 SSR MISS lên 510,21 ms, vượt guard 160,72 ms, nên đã rollback. Trong các cửa sổ đến ngày 22/12, VPS ghi khoảng 1 req/s đọc danh mục qua Origin. Lượt 19:57 sau reset dừng sớm. Chiến dịch 14:30 ngày 23/12 ghi mốc cao nhất 4 req/s qua Origin trong 45 giây. Khả năng tải ghi, Cloudflare E2E, sức chứa dài hạn và điểm bão hòa VPS đều **NOT_TESTED**. [Đối chứng Login/SSR](../../artifacts/performance/local/login-remediation/comparison.json)
 
 | Hạng mục | Tín hiệu để xem xét mở rộng | Phương án khi có nhu cầu |
 |---|---|---|

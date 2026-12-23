@@ -49,6 +49,12 @@ Bổ sung phiên 14:30 ngày 23/12: cả **53 snapshot host** trong preflight, t
 
 Audit SSH chỉ đọc lúc **14:42–14:43 UTC+7** xác nhận backend vẫn là `9a02cd7` và limiter bật. Node Exporter ghi scrape error 0, Nginx collector ghi 1.954 request tích lũy, 0 HTTP 429, 0 parser error, 0 gap và 5 dòng error log đã lọc. Số dòng error log không phải số HTTP 5xx. Host logrotate có kết quả success lúc 07:00:14, journald active và báo 11,4 MiB. Journal nhìn thấy dưới tài khoản SSH chỉ gồm boot hiện hành. Phiên này thiếu sudo không tương tác, quyền Docker socket và quyền đọc logrotate state. Do đó chưa xác nhận rotation tự nhiên, retention hiệu lực hoặc nội dung 5 dòng error log. [Phạm vi thu thập để chốt](../PART7_PRODUCTION_TEST_PLAN.md#sáu-nhóm-còn-mở-và-điều-kiện-duyệt)
 
+## Audit đặc quyền lúc 15:06 UTC+7
+
+Logrotate timer active, lần gần nhất chạy lúc 07:00:13 và thoát thành công lúc 07:00:14 UTC+7. Logrotate state có 0 mục khớp SneakerStore. Journald có 2 file đang ghi và 14 file archive. Tổng kích thước logic là 160 MiB, còn `journalctl --disk-usage` báo 85,5 MiB dung lượng chiếm trên đĩa. Số file archive xác nhận journald đã xoay log. Audit chưa xác định được thời gian giữ log hiệu lực và chưa thu được metadata segment Docker trong lượt này.
+
+Nginx trên release `9a02cd7` xác nhận TTL 10 giây cho phản hồi 200 của danh mục, bypass khi có session, gzip bật và limiter API 20 req/s/IP với mã từ chối 429. Backend bật limiter và `API_RATE_LIMIT=240`. Audit ghi inventory service và 30 tiến trình theo RSS. Mẫu SSH lúc 15:01 trước đó ghi root inode dùng 7%, textfile scrape error 0, Shop up và Nginx collector có 2.228 request tích lũy, 0 HTTP 429, 0 parser error, 0 gap cùng 7 dòng error log đã lọc. Dòng error log là bộ đếm riêng với HTTP 5xx. [Bằng chứng audit](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
+
 ## Nghiệm thu Phần 5
 
 **PASS_RUNTIME** là hành vi đã quan sát trên môi trường đang chạy trong cửa sổ ghi nhận. **PASS_CONFIG** là cấu hình hiệu lực đã kiểm tra. **PASS_LOCAL** áp dụng cho fixture. **PARTIAL** là đã có bằng chứng nhưng thiếu phần cần xác nhận. **NOT_TESTED** là chưa thực hiện phép thử đó. **NOT_RUN** dùng cho workload chưa chạy.
@@ -59,7 +65,7 @@ Audit SSH chỉ đọc lúc **14:42–14:43 UTC+7** xác nhận backend vẫn l�
 | REQ-5.2 | Access/error log, latency, request/status, cache, freshness và cảnh báo | **PARTIAL** · Parser/gap 0 ở cửa sổ verify, 53 truy vấn, 163 series theo người vận hành. Nginx 5xx/P95 thiếu traffic đủ điều kiện; chưa xác minh Firing/Resolved thật. |
 | REQ-5.3 | Cấu hình hiệu lực Nginx và PostgreSQL | **PARTIAL** · Audit lịch sử ghi directive, quota DB, tối đa 20 connection, 40 MiB shared buffers, 2 MiB work_mem. Audit WSL bổ sung worker/FD, timeout, giới hạn kết nối, checkpoint, JIT và log chậm. Pool, WAL và thông số bộ nhớ hiện hành vẫn thiếu. |
 | REQ-5.4 | Cache, gzip, WebP, cache riêng tư và hiệu quả tải | **PARTIAL** · Fixture đạt, Origin có HIT/MISS, Window B có đối chứng trình duyệt lịch sử. Theo dõi riêng cache edge, byte và độ trễ trên release hiện hành. |
-| REQ-5.5 | Driver, rotation và retention | **PARTIAL** · Audit WSL 13:34 xác nhận Docker local 8 MiB × 3 cho gateway, 3 MiB × 2 cho app/DB, logrotate timer active và fixture xoay log đạt. Chưa có bằng chứng vòng xoay tự nhiên và retention thực tế trên VPS sau reset. |
+| REQ-5.5 | Driver, rotation và retention | **PARTIAL** · Audit WSL 13:34 xác nhận Docker local 8 MiB × 3 cho gateway, 3 MiB × 2 cho app/DB, logrotate timer active và fixture xoay log đạt. Journald có 14 file archive. Vòng xoay Docker và thời gian giữ log hiệu lực còn mở. |
 | REQ-5.6 | Kiểm kê tiến trình, service, Lab và overhead | **PARTIAL** · Có audit stack, Node Exporter và overhead từng collector. Có inventory ngoài stack và snapshot ba Lab inactive. Còn thiếu đối chứng tài nguyên quanh thay đổi Lab và overhead toàn tuyến. |
 
 [Ma trận và cách vận hành Windows](../MONITORING_PERFORMANCE_GUIDE.md#9-bàn-giao-tích-hợp-windows-cuối-đợt) · [Bằng chứng Verify, scheduler, freshness](../../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json)

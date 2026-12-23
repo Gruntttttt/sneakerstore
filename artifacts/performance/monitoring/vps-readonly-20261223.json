@@ -222,5 +222,38 @@
       "mysql.service": "inactive"
     },
     "bind_addresses_omitted": true
+  },
+  "sudo_audit_1506": {
+    "observed_at_utc": "2026-12-23T08:06:02Z",
+    "source_sha256": "12799187479f82a3acac55e6d82a2bf3207d4f7861236fb38251d93bbbd2147e",
+    "logrotate": {
+      "active": true,
+      "result": "success",
+      "last_exit_utc": "2026-12-23T00:00:14Z",
+      "sneakerstore_state_matches": 0
+    },
+    "journal": {
+      "active_files": 2,
+      "archived_files": 14,
+      "logical_bytes": 167772160,
+      "disk_usage_as_reported": "85.5M",
+      "explicit_retention_observed": false
+    },
+    "nginx": {
+      "catalog_success_ttl_s": 10,
+      "catalog_session_bypass": true,
+      "gzip_enabled": true,
+      "api_rate_limit_per_ip_req_s": 20,
+      "limit_status": 429
+    },
+    "express": {
+      "rate_limit_enabled": true,
+      "api_limit": 240
+    },
+    "limits": [
+      "Effective journald retention window not confirmed",
+      "Docker log segments not returned by initial audit",
+      "PostgreSQL query not reached in initial audit"
+    ]
   }
 }

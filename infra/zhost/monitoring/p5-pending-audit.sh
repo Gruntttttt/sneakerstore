@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only private evidence. Run only on the authorized VPS from the operator terminal.
 set -euo pipefail
-export LC_ALL=C TZ=UTC
+export LC_ALL=C TZ=UTC SYSTEMD_PAGER=cat SYSTEMD_COLORS=0
 
 date -u +'%FT%TZ'
 systemctl list-units --type=service --state=running --no-legend --no-pager |
