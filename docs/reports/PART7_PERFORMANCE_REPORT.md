@@ -63,6 +63,12 @@ Lỗi HTTP của Login **0/1**. Danh tính customer khớp và backend xác nh�
 
 Trong cửa sổ từ mẫu trước Login tới mẫu sau cleanup, CPU host trung bình **18,21%** theo chênh bộ đếm. RAM dùng **724,12 → 744,11 MiB**, MemAvailable **1.244,04 → 1.224,04 MiB**. OOM/restart không đổi, release và limiter xác minh lại đạt. Đây là số đo host quanh lượt, có hoạt động nền và request phụ. Bộ telemetry có **724 dòng**, gồm 721 dòng danh mục và ba mẫu host của Login. [CSV kết quả](../../artifacts/performance/production/performance-results.csv) · [Telemetry](../../artifacts/performance/production/telemetry.csv)
 
+## Product Detail và Search · Phạm vi đã duyệt ngày 23/12
+
+Cửa sổ 15:20–15:35 UTC+7 trên release `9a02cd7` bao gồm bốn ca Origin. Product Detail kiểm tra Adidas Forum Low Cream. Search kiểm tra tên chính xác, thương hiệu Adidas và từ khóa không có kết quả. Mỗi ca 1 VU, 1 req/s, 5 giây, tối đa 20 GET cả phiên. Controller giữ xác nhận từng ca, ledger, preflight và cooldown. k6 đạt 20/20 HTTP 200 và 20/20 assertion trên máy chủ giả lập loopback của Mac.
+
+Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Người vận hành được yêu cầu hoãn xác nhận ca tiếp theo để đối chiếu nguyên nhân. Chưa nhận CSV và ledger WSL của phiên này, nên giữ trạng thái production **chưa xác minh** cho cả bốn ca. [Phạm vi URL](../../loadtest/production-cases.json) · [Audit Grafana](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
+
 ## Rate Limiting và trước/sau tối ưu
 
 | Bằng chứng | Kết quả | Phạm vi |
