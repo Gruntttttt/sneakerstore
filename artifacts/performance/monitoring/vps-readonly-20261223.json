@@ -255,5 +255,23 @@
       "Docker log segments not returned by initial audit",
       "PostgreSQL query not reached in initial audit"
     ]
+  },
+  "grafana_scheduler_authenticated": {
+    "observed_at_utc": "2026-12-23T08:19:49+00:00",
+    "scheduler": {
+      "http": 200,
+      "rules": 12,
+      "state_counts": {
+        "inactive": 12
+      },
+      "health_counts": {
+        "error": 12
+      }
+    },
+    "provisioned": {
+      "http": 200,
+      "rules": 12,
+      "paused": 0
+    }
   }
 }

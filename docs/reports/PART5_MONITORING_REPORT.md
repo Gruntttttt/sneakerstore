@@ -55,14 +55,18 @@ Logrotate timer active, lần gần nhất chạy lúc 07:00:13 và thoát thàn
 
 Nginx trên release `9a02cd7` xác nhận TTL 10 giây cho phản hồi 200 của danh mục, bypass khi có session, gzip bật và limiter API 20 req/s/IP với mã từ chối 429. Backend bật limiter và `API_RATE_LIMIT=240`. Audit ghi inventory service và 30 tiến trình theo RSS. Mẫu SSH lúc 15:01 trước đó ghi root inode dùng 7%, textfile scrape error 0, Shop up và Nginx collector có 2.228 request tích lũy, 0 HTTP 429, 0 parser error, 0 gap cùng 7 dòng error log đã lọc. Dòng error log là bộ đếm riêng với HTTP 5xx. [Bằng chứng audit](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
+## Grafana scheduler lúc 15:19 UTC+7
+
+Audit xác thực chỉ đọc trả HTTP 200 từ scheduler và API provisioning. Có **12 rule, 0 rule bị pause**. Cả 12 rule trả `state=inactive` và `health=error`. Health HTTP và Grafana database vẫn đã đạt trong các lần kiểm trước đó. Trạng thái đánh giá rule hiện hành đang lỗi, cần phân loại nguyên nhân trước khi kiểm thử Firing/Resolved và đối chiếu Telegram. [Kết quả audit đã lọc](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
+
 ## Nghiệm thu Phần 5
 
 **PASS_RUNTIME** là hành vi đã quan sát trên môi trường đang chạy trong cửa sổ ghi nhận. **PASS_CONFIG** là cấu hình hiệu lực đã kiểm tra. **PASS_LOCAL** áp dụng cho fixture. **PARTIAL** là đã có bằng chứng nhưng thiếu phần cần xác nhận. **NOT_TESTED** là chưa thực hiện phép thử đó. **NOT_RUN** dùng cho workload chưa chạy.
 
 | Mã | Yêu cầu chính thức | Bằng chứng và phạm vi còn thiếu |
 |---|---|---|
-| REQ-5.1 | Node Exporter, Prometheus, Grafana, collector, cảnh báo và Kuma | **PARTIAL** · Host, Shop/Nginx collector, Windows scrape và tám rule bổ sung đã nghiệm thu runtime. Ghi 12 rule trong đợt Windows. Health cả bốn thành phần đạt lúc 13:33 và trong Smoke. Đối chiếu đủ 14 rule và lifecycle Kuma/TLS/Telegram hiện hành còn thiếu. |
-| REQ-5.2 | Access/error log, latency, request/status, cache, freshness và cảnh báo | **PARTIAL** · Parser/gap 0 ở cửa sổ verify, 53 truy vấn, 163 series theo người vận hành. Nginx 5xx/P95 thiếu traffic đủ điều kiện; chưa xác minh Firing/Resolved thật. |
+| REQ-5.1 | Node Exporter, Prometheus, Grafana, collector, cảnh báo và Kuma | **PARTIAL** · Host, Shop/Nginx collector, Windows scrape và tám rule bổ sung đã nghiệm thu runtime. Ghi 12 rule trong đợt Windows. Health cả bốn thành phần đạt lúc 13:33 và trong Smoke. Audit 15:19 xác nhận 12 rule đang bật, cả 12 có health error. Cần đối chiếu hai rule còn thiếu và lifecycle Kuma/TLS/Telegram. |
+| REQ-5.2 | Access/error log, latency, request/status, cache, freshness và cảnh báo | **PARTIAL** · Parser/gap 0 ở cửa sổ verify, 53 truy vấn, 163 series theo người vận hành. Nginx 5xx/P95 còn thiếu traffic đủ điều kiện. Grafana cần khôi phục đánh giá rule và kiểm chứng Firing/Resolved cùng receipt. |
 | REQ-5.3 | Cấu hình hiệu lực Nginx và PostgreSQL | **PARTIAL** · Audit lịch sử ghi directive, quota DB, tối đa 20 connection, 40 MiB shared buffers, 2 MiB work_mem. Audit WSL bổ sung worker/FD, timeout, giới hạn kết nối, checkpoint, JIT và log chậm. Pool, WAL và thông số bộ nhớ hiện hành vẫn thiếu. |
 | REQ-5.4 | Cache, gzip, WebP, cache riêng tư và hiệu quả tải | **PARTIAL** · Fixture đạt, Origin có HIT/MISS, Window B có đối chứng trình duyệt lịch sử. Theo dõi riêng cache edge, byte và độ trễ trên release hiện hành. |
 | REQ-5.5 | Driver, rotation và retention | **PARTIAL** · Audit WSL 13:34 xác nhận Docker local 8 MiB × 3 cho gateway, 3 MiB × 2 cho app/DB, logrotate timer active và fixture xoay log đạt. Journald có 14 file archive. Vòng xoay Docker và thời gian giữ log hiệu lực còn mở. |
