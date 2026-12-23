@@ -1,2 +1,7 @@
 **/http-metrics.ndjson
 /.run.lock
+
+# Intermediate output produced by infra/perf-local/results.py
+/evidence/results.csv
+/evidence/results.json
+/evidence/telemetry.csv

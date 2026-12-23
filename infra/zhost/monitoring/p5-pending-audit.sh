@@ -12,6 +12,11 @@ systemctl show logrotate.service -p Result -p ExecMainStatus -p ExecMainExitTime
 systemd-analyze cat-config systemd/journald.conf |
   awk -F= '/^[[:space:]]*(Storage|SystemMaxUse|RuntimeMaxUse|SystemKeepFree|RuntimeKeepFree|SystemMaxFileSize|MaxRetentionSec|MaxFileSec|Compress)=/ {print}'
 journalctl -q --disk-usage --no-pager
+journalctl --no-pager --utc --list-boots |
+  awk '$1 ~ /^-?[0-9]+$/ && $4 ~ /^[0-9-]+$/ {
+         if (++boots == 1) first=$4 "T" $5 "Z"; last=$8 "T" $9 "Z"
+       }
+       END {if (boots) printf "journal_boot_coverage boots=%d first=%s last=%s\n", boots, first, last}'
 find /var/log/journal /run/log/journal -type f \( -name '*.journal' -o -name '*.journal~' \) \
   -printf '%f %s\n' 2>/dev/null |
   awk '{size+=$2; if ($1 ~ /@/) archived++; else active++}

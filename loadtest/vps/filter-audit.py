@@ -17,6 +17,7 @@ FIELDS = re.compile(
     r"Log segments for (?:gateway|backend|frontend|postgres)|"
     r"Log segment metadata unavailable for (?:gateway|backend|frontend|postgres)|"
     r"docker_log_totals service=(?:gateway|backend|frontend|postgres) files=\d+ rotated=\d+ bytes=\d+|"
+    r"journal_boot_coverage boots=\d+ first=[0-9T:Z-]+ last=[0-9T:Z-]+|"
     r"journal_file_totals active=\d+ archived=\d+ bytes=\d+|"
     r"\d+ [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+(?:\.\d+)?Z|"
     r"(?:worker_processes|worker_connections|worker_rlimit_nofile|keepalive|keepalive_timeout|proxy_connect_timeout|proxy_read_timeout|gzip|gzip_min_length|gzip_comp_level|limit_req|limit_req_zone|limit_req_status|proxy_cache_valid|proxy_cache_bypass|proxy_no_cache)"

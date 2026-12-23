@@ -85,7 +85,7 @@ npm run build       # Build production cả backend & frontend standalone
 
 ## 5. Bàn giao Phần 5 và Phần 7
 
-**Phần 5 và Phần 7 còn các tiêu chí cần xác minh.** Xem ma trận riêng trong hai báo cáo và kế hoạch duyệt lượt tiếp theo. [Kế hoạch production](docs/PART7_PRODUCTION_TEST_PLAN.md)
+**Phần 5 COMPLETED với 6/6 yêu cầu chính thức. Phần 7 IN_PROGRESS với 3/6, còn REQ-7.2, REQ-7.4 và REQ-7.6 một phần.** Xem ma trận riêng trong hai báo cáo. [Kế hoạch production](docs/PART7_PRODUCTION_TEST_PLAN.md)
 
 Nhánh bàn giao `feature/p5-p7-monitoring-performance` tích hợp kết quả review tại `60b04ba`. VPS Linux xuất Node Exporter qua Tailscale với địa chỉ do nhóm vận hành cấp. Prometheus `:9090`, Grafana `:3000` và Uptime Kuma Docker `:13001` chạy trên Windows. Prometheus dùng job `linux-vps`.
 
@@ -93,8 +93,8 @@ Nhánh bàn giao `feature/p5-p7-monitoring-performance` tích hợp kết quả 
 |---|---|
 | Host monitoring | Nhóm xác nhận CPU/RAM/Disk/Network, bốn rule CPU/RAM/Disk/Node Exporter Down và Grafana Telegram Firing/Resolved. Đọc trực tiếp exporter thấy phiên bản 1.7.0 và scrape error bằng 0. |
 | Uptime Kuma | Nhóm xác nhận hai monitor HTTP 200 và Telegram Test. Diễn tập DOWN/UP thật nằm ngoài phạm vi nghiệm thu đợt này. |
-| Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Dashboard và tám rule chuyên biệt qua Windows Stage/Enable/Verify. Hai rule Nginx 5xx và P95 còn thiếu quan sát để thử vòng đời cảnh báo thật. |
-| Audit và P7 | Preflight tích hợp từ WSL đạt trên 9a02cd7. Lượt 19:57 **ABORTED / PARTIAL** sau 8/15 GET do telemetry, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Phiên 14:30 ngày 23/12 hoàn thành Smoke, Baseline, Low và Controlled với 435/435 HTTP 2xx và cooldown VERIFIED. Mốc cao nhất là 4 req/s trong 45 giây qua Origin. Search, Login, Checkout, kiểm ngưỡng 429 và A/B k6 máy chủ production vẫn NOT_RUN. |
+| Shop/Nginx | Hai collector đạt ba chu kỳ trên VPS. Dashboard và tám rule chuyên biệt qua Windows Stage/Enable/Verify. Audit 15:58 ghi 12/12 rule có health OK. Hai rule Nginx 5xx và P95 còn thiếu quan sát để thử vòng đời cảnh báo thật. |
+| Audit và P7 | Preflight tích hợp từ WSL đạt trên 9a02cd7. Lượt 19:57 **ABORTED / PARTIAL** sau 8/15 GET do telemetry, cooldown VERIFIED. Lượt 22:45 trên 9a02cd7 đạt **PASS_RUNTIME**, 15/15 HTTP 2xx, 1 VU và 1 req/s, P95 122,26 ms, cooldown VERIFIED. Phiên 14:30 ngày 23/12 hoàn thành Smoke, Baseline, Low và Controlled với 435/435 HTTP 2xx và cooldown VERIFIED. Mốc cao nhất là 4 req/s trong 45 giây qua Origin. Login một lượt đã PASS_RUNTIME. Detail/Search 15:20 chờ ledger, còn checkout và thử ngưỡng 429 trên release hiện hành chưa có bằng chứng. |
 
 Gói Windows hỗ trợ cài lại qua stage paused, kiểm PromQL qua datasource Grafana rồi mới enable. Lần nghiệm thu 22/12 đã xong, chỉ dùng quy trình import khi cần khôi phục lại. Cách vận hành và rollback theo [bàn giao tích hợp Windows](docs/MONITORING_PERFORMANCE_GUIDE.md#9-bàn-giao-tích-hợp-windows-cuối-đợt).
 

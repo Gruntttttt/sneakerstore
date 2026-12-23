@@ -1,6 +1,8 @@
 # SneakerStore · Phần 7 Performance Testing
 
-**Nghiệm thu còn mở.** Chiến dịch kiểm thử danh mục nhiều mức đã hoàn thành **PASS_RUNTIME**. Báo cáo ghi chiến dịch danh mục 14:30 và lượt Login 14:55 ngày 23/12/2026. [Kế hoạch và cổng phê duyệt](../PART7_PRODUCTION_TEST_PLAN.md)
+**Trạng thái bàn giao IN_PROGRESS.**
+
+**Kiểm toán 23/12/2026 · 3/6 yêu cầu chính thức đã hoàn thành, 3 còn một phần.** Chiến dịch kiểm thử danh mục nhiều mức đã hoàn thành **PASS_RUNTIME**. Báo cáo ghi chiến dịch danh mục 14:30 và lượt Login 14:55 ngày 23/12/2026. [Kế hoạch và cổng phê duyệt](../PART7_PRODUCTION_TEST_PLAN.md)
 
 Phiên 09:00–09:10 UTC+7 ngày 23/12 hoàn thành hai stage đọc danh mục `GET /api/products?limit=12` qua Origin SSH trên release `9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73`. Smoke và Baseline đều **PASS_RUNTIME**, cooldown **VERIFIED**. Phiên 14:00–14:10 có riêng Smoke **PASS_RUNTIME**. Phiên 14:30–14:40 hoàn thành đủ Smoke, Baseline, Low và Controlled trên cùng release.
 
@@ -8,7 +10,7 @@ Phiên 09:00–09:10 UTC+7 ngày 23/12 hoàn thành hai stage đọc danh mục 
 |---|---|---|---:|---:|---:|---|---|---:|
 | 21/12 14:10 · DEMO_SAFE trước reset | `9399888` | PASS_RUNTIME lịch sử | 1 | 15/15 | 1,00 | — / 146,36 / 273,17 / 276,01 | 30,01 / — | 1.036,64 |
 | 21/12 14:11 · Smoke trước reset | `9399888` | PASS_RUNTIME lịch sử | 1 | 30/30 | 1,00 | — / 89,06 / 200,91 / 338,81 | 23,49 / — | 1.038,08 |
-| 22/12 19:57 · DEMO_SAFE | `9a02cd7` | ABORTED / PARTIAL_RUNTIME | 1 | 8/15 | 1,04 | 74,12 / 59,16 / 134,10 / 135,06 | 14,66 / — | 1.259,38 |
+| 22/12 19:57 · DEMO_SAFE | `9a02cd7` | ABORTED | 1 | 8/15 | 1,04 | 74,12 / 59,16 / 134,10 / 135,06 | 14,66 / — | 1.259,38 |
 | 22/12 22:45 · DEMO_SAFE | `9a02cd7` | PASS_RUNTIME | 1 | 15/15 | 1,00 | 83,30 / 84,56 / 122,26 / 153,34 | 13,17 / 14,75 | 1.261,75 |
 | **23/12 09:01 · Smoke** | `9a02cd7` | **PASS_RUNTIME** | 1 | 30/30 | 1,00 | 61,77 / 58,87 / 69,45 / 125,54 | 16,32 / 38,24 | 1.239,59 |
 | **23/12 09:03 · Baseline** | `9a02cd7` | **PASS_RUNTIME** | 2 | 90/90 | 2,00 | 61,11 / 58,73 / 65,18 / 111,91 | 19,15 / 43,52 | 1.244,68 |
@@ -18,7 +20,7 @@ Phiên 09:00–09:10 UTC+7 ngày 23/12 hoàn thành hai stage đọc danh mục 
 | 23/12 14:33 · Low | `9a02cd7` | **PASS_RUNTIME** | 3 | 135/135 | 3,00 | 53,41 / 55,89 / 62,23 / 73,77 | 21,71 / 39,61 | 1.223,81 |
 | 23/12 14:34 · Controlled | `9a02cd7` | **PASS_RUNTIME** | 4 | 180/180 | 4,00 | 40,92 / 33,42 / 66,22 / 125,99 | 21,97 / 42,45 | 1.223,48 |
 
-Tổng 11 lượt có 653 phản hồi, đều 2xx, và cooldown đều VERIFIED. ABORTED lúc 19:57 do `telemetry_unavailable` sau 8/15 GET, với một mẫu host trong tải. Hai lượt trước reset lấy từ bản bàn giao lịch sử, với Kuma dừng trong cửa sổ đo. Dấu gạch biểu thị thiếu số liệu nguồn. [CSV 11 lượt](../../artifacts/performance/production/performance-results.csv) · [Ma trận nghiệm thu](#ma-trận-req-71-đến-req-76) · [Bằng chứng 22/12 lúc 22:45](../../artifacts/performance/evidence/p7-demo-safe-origin-2245.md)
+Tổng 11 lượt danh mục có 653 phản hồi 2xx. Cooldown đều VERIFIED, gồm cả lượt ABORTED. ABORTED lúc 19:57 do `telemetry_unavailable` sau 8/15 GET, với một mẫu host trong tải. Hai lượt trước reset lấy từ bản bàn giao lịch sử, với Kuma dừng trong cửa sổ đo. Dấu gạch biểu thị thiếu số liệu nguồn. [CSV chính thức, gồm cả Login](../../artifacts/performance/production/performance-results.csv) · [Ma trận nghiệm thu](#ma-trận-req-71-đến-req-76) · [Nguồn DEMO_SAFE 22:45](#nguồn-demo_safe-2245)
 
 ## Smoke và Baseline ngày 23/12
 
@@ -67,13 +69,13 @@ Trong cửa sổ từ mẫu trước Login tới mẫu sau cleanup, CPU host tru
 
 Cửa sổ 15:20–15:35 UTC+7 trên release `9a02cd7` bao gồm bốn ca Origin. Product Detail kiểm tra Adidas Forum Low Cream. Search kiểm tra tên chính xác, thương hiệu Adidas và từ khóa không có kết quả. Mỗi ca 1 VU, 1 req/s, 5 giây, tối đa 20 GET cả phiên. Controller giữ xác nhận từng ca, ledger, preflight và cooldown. k6 đạt 20/20 HTTP 200 và 20/20 assertion trên máy chủ giả lập loopback của Mac.
 
-Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Người vận hành được yêu cầu hoãn xác nhận ca tiếp theo để đối chiếu nguyên nhân. Chưa nhận CSV và ledger WSL của phiên này, nên giữ trạng thái production **chưa xác minh** cho cả bốn ca. [Phạm vi URL](../../loadtest/production-cases.json) · [Audit Grafana](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
+Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Audit sau đó lúc 15:58 ghi cả 12 rule đã trở lại `health=ok`. Người vận hành được yêu cầu hoãn xác nhận ca tiếp theo để đối chiếu nguyên nhân. Chưa nhận CSV và ledger WSL của phiên này, nên giữ trạng thái production **chưa xác minh** cho cả bốn ca. [Phạm vi URL](../../loadtest/production-cases.json) · [Audit Grafana](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
 ## Rate Limiting và trước/sau tối ưu
 
 | Bằng chứng | Kết quả | Phạm vi |
 |---|---|---|
-| Origin ngày 23/12 | 0 HTTP 429 trên 585 GET | Pacing 1–4 req/s. Thử ngưỡng production hiện hành **NOT_TESTED**. |
+| Origin ngày 23/12 | 0 HTTP 429 trên 585 GET | Pacing 1–4 req/s. Thử ngưỡng production hiện hành **NOT_RUN**. |
 | VPS public 16/12 · Login invalid-body | 4 HTTP 429 trên 15 request, 11 request còn lại được xử lý | Quan sát lịch sử. Tầng trả 429 chưa xác định. |
 | Docker Local Staging · Nginx | 280 HTTP 429 trên 720 request, 0 HTTP 5xx | Test limiter có chủ đích, **PASS_LOCAL**. |
 | Docker Local Staging · Express | 120 HTTP 429 trên 360 request, 0 HTTP 5xx | Test limiter có chủ đích, **PASS_LOCAL**. |
@@ -84,7 +86,9 @@ Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Người
 | Danh mục | 4.576 | 3.960 | 5 / 5 |
 | Chi tiết | 3.240 | 2.224 | 5 / 4 |
 
-A/B trình duyệt lịch sử dùng cache trình duyệt lạnh và CDN warm. Cặp chi tiết có một timeout sau tối ưu. A/B k6 cùng điều kiện trên release hiện hành **NOT_TESTED**. Bốn stage 14:30 là các mức tải cùng một đợt đo. [CSV Rate Limiting](../../artifacts/performance/production/rate-limit-results.csv) · [CSV trước/sau](../../artifacts/performance/production/before-after.csv) · [Bằng chứng 429 local](../../artifacts/performance/local/evidence/gateway-429.json)
+Window B là tối ưu ảnh và frontend. LCP giảm lần lượt 61,4%, 13,5% và 31,4% so với trước, với cache trình duyệt lạnh và CDN warm. Cặp chi tiết có một timeout sau tối ưu. Phép đo tính trên bốn mẫu sau hợp lệ.
+
+Window A là thay đổi cấu hình **máy chủ** áp dụng trên VPS ngày 16/12: giản lược và giãn healthcheck, thêm cache WebP. CPU trung bình slice Shop **3,667% → 2,067%**, giảm **43,6%** tương đối. CPU healthcheck **95,4 → 47,9 giây CPU/giờ**, giảm **49,8%**. Hai cửa sổ không phát tải đo của nhóm, dài lần lượt 1.132 và 1.947 giây. Cloudflared không đổi cấu hình cũng dao động −11,2%. RAM khả dụng 979–984 → 991–1.050 MiB và chịu ảnh hưởng của việc khởi động lại. Đây là bằng chứng trước/sau tối ưu cấu hình thật, chưa đo tác động dưới cùng một workload k6 trên release hiện hành. Bốn stage 14:30 là các mức tải của một chiến dịch. [Đối chứng VPS Window A](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#43-kết-quả-trên-vps) [CSV Rate Limiting](../../artifacts/performance/production/rate-limit-results.csv) · [CSV trước/sau](../../artifacts/performance/production/before-after.csv) · [Bằng chứng 429 local](../../artifacts/performance/local/evidence/gateway-429.json)
 
 ![HTTP 429 lịch sử và LCP trước/sau Window B](../../artifacts/performance/production/charts/historical-comparison.svg)
 
@@ -93,6 +97,19 @@ A/B trình duyệt lịch sử dùng cache trình duyệt lạnh và CDN warm. C
 Controlled xác nhận **4,00 req/s trong 45 giây** trên route danh mục qua Origin với 4 VU cấu hình và 175/180 cache HIT. P95 66,22 ms, P99 125,99 ms, CPU host trung bình 21,97%, đỉnh 42,45% và MemAvailable thấp nhất 1.223,48 MiB. P95 qua bốn mức nằm trong 62,23–72,69 ms. Số mẫu và tỷ lệ HIT cao giới hạn kết luận về nghẽn DB hoặc năng lực tối đa. Login đã đạt ở một lượt đơn lẻ qua SSH Origin. Detail, Search, Cart, Checkout, Cloudflare E2E, tải dài và điểm bão hòa vẫn thiếu phép đo trên release này. Mốc 50 VU và 18,60 req/s đã đo trên Docker Local Staging với fixture và quota riêng. [Phân tích năng lực](#năng-lực-đã-quan-sát)
 
 Bộ gốc xuất từ `runs/p7-20261223-0900/` được giữ nguyên trong kho riêng ngoài Git trên máy bàn giao. Bản CSV trong Git chuẩn hóa đường dẫn tunnel loopback thành method và route, giữ nguyên các cột số đo và dữ liệu thiếu.
+
+### Nguồn DEMO_SAFE 22:45
+
+WSL ghi `PREVIOUS_SLOT_CLEAR`, preflight có hai mẫu khỏe lúc 22:40:20 UTC+7, bốn probe monitoring đạt và không có alert Pending/Firing. Lượt chạy có hai mẫu preflight mới, bốn mẫu trong tải và hai mẫu cooldown. Bốn tệp dưới đây giữ nguyên trong kho ngoài Git theo thư mục lịch sử `runs/p7-20261222-2245-demo-safe-origin/originals/`.
+
+| Tệp gốc | SHA-256 |
+|---|---|
+| `part7-vps-performance-results.csv` | `98728f8c21538f875db54ceb8492df23b909c179cefc58e369e2c3a0dcba76c3` |
+| `part7-vps-telemetry.csv` | `fdd9769d92a9ba44bcb46d3d051f705bbfc6cb98ee0db64b60dd88461689cc20` |
+| `part7-performance-results (1).csv` | `b90ed87d88728d9d2bf702c7de769f8bef44a835a5c2d748030fb430936ba859` |
+| `part7-vps-performance-summary.md` | `c8f7f4f91a02f7ecdeaa1b0845bb4b159716eb6734f3bb71da7737071b45d971` |
+
+Checksum manifest/summary/telemetry phía runner là `7883248af19a0e3e463e1f82810a24617ae5e8c1523a5bcf7e23501cdd3192c1`. Lần hợp nhất đầu giữ 62 dòng local và bốn lượt Origin sau loại dữ liệu trùng. Các mức concurrency của Login vẫn là những dòng riêng. [CSV VPS](../../artifacts/performance/production/performance-results.csv)
 
 ### SHA-256 của bộ gốc
 
@@ -138,7 +155,7 @@ Bắt đầu bằng Smoke Browse, Login, Cart và Checkout, sau đó đo baselin
 | spike-peak | spike | 50 / 20 / 60 | PASS | 808 | 2,73 / 6,22 / 36,81 | 12,63 | 0,00 | 8,64 / 196,88 |
 | stress-steps | stress | 50 / 20 / 60 | PASS | 733 | 2,64 / 12,22 / 33,35 | 11,28 | 0,00 | 9,48 / 197,40 |
 
-**23 lượt, 21 PASS, 2 FAIL, 31.516 request cộng dồn.** `base5-1` bị từ chối ở setup vì run ID dài 7 ký tự, phát 0 request. `regress-login` có 4 request và P95 3.438,75 ms, vượt ngưỡng lịch sử 2.000 ms. Hai lượt được giữ nguyên trong dữ liệu. Cột lỗi HTTP thể hiện k6 `http_req_failed`. Rate limiting có 120/360 HTTP 429 từ Express và 280/720 HTTP 429 do Nginx từ chối, cả hai có 0 HTTP 5xx. [CSV k6 và mã trạng thái](../../artifacts/performance/local/evidence/results.csv) · [Đối chứng 429](../../artifacts/performance/local/evidence/gateway-429.json)
+**23 lượt, 21 PASS, 2 FAIL, 31.516 request cộng dồn.** `base5-1` bị từ chối ở setup vì run ID dài 7 ký tự, phát 0 request. `regress-login` có 4 request và P95 3.438,75 ms, vượt ngưỡng lịch sử 2.000 ms. Hai lượt được giữ nguyên trong dữ liệu. Cột lỗi HTTP thể hiện k6 `http_req_failed`. Rate limiting có 120/360 HTTP 429 từ Express và 280/720 HTTP 429 do Nginx từ chối, cả hai có 0 HTTP 5xx. [CSV k6 và mã trạng thái](../../artifacts/performance/local/performance-results.csv) · [Đối chứng 429](../../artifacts/performance/local/evidence/gateway-429.json)
 
 - **Load 50 VU** đo 1.488 GET, 18,60 req/s, P95 4,94 ms và P99 18,32 ms. Nginx ghi 1.407 HIT, 30 STALE và 51 UPDATING. [Summary k6](../../artifacts/performance/local/load/load-50-1/summary.json) · [Cache gateway](../../artifacts/performance/local/evidence/gateway-browse.json)
 - **Soak 30 phút** đo 18.710 request, P95 17,66 ms, 10,37 req/s. 519 mẫu telemetry không ghi OOM/restart mới. PostgreSQL có 5 kết nối đầu và cuối cửa sổ. Trung vị RAM hai cửa sổ đầu/cuối từ 199,21 lên 204,74 MiB. [Summary k6](../../artifacts/performance/local/soak/soak-30min/summary.json) · [Telemetry và tài nguyên](../../artifacts/performance/local/evidence/soak-30min-summary.json)
@@ -161,7 +178,7 @@ Bắt đầu bằng Smoke Browse, Login, Cart và Checkout, sau đó đo baselin
 | express-rate | 4,16 | 4,90 | 0 | 0 | 2,044 |
 | nginx-rate | 2,45 | 3,24 | 0 | 0 | 2,044 |
 
-Cột cuối là thời gian runner ghi nhận lần probe khỏe đầu tiên trong bước kiểm tra sau khi k6 kết thúc. Bốn lượt Smoke đều có business success 100% trên dữ liệu fixture. Login chỉ có 2 request và Checkout có 10 request, nên các phân vị của hai lượt này có ít mẫu. [CSV đủ 23 lượt](../../artifacts/performance/local/evidence/results.csv)
+Cột cuối là thời gian runner ghi nhận lần probe khỏe đầu tiên trong bước kiểm tra sau khi k6 kết thúc. Bốn lượt Smoke đều có business success 100% trên dữ liệu fixture. Login chỉ có 2 request và Checkout có 10 request, nên các phân vị của hai lượt này có ít mẫu. [CSV hợp nhất, lọc 23 lượt lịch sử](../../artifacts/performance/local/performance-results.csv)
 
 ## Browse, Search và ma trận theo mức tải
 
@@ -195,9 +212,9 @@ Commit `f273366` tắt echo sau sudo, đóng stdin phía collector và bỏ qua 
 
 ## Điều kiện mở rộng
 
-Staging giới hạn stack ở 1 CPU/560 MiB và không cấp swap cho container. VPS dùng chung 1 vCPU/2 GB, với slice Shop tối đa 85% một core và 624 MiB. VM Docker ARM64, phân bổ CPU từng container, dataset nhỏ, cache warm và đường loopback làm kết quả nhạy với cấu hình. Các điểm đo làm mốc cho workload đọc đã thử, chưa xác định tải bão hòa. Với 10/25/50 VU, các lượt load đạt 10,34/14,72/18,60 req/s, P95 22,02/23,98/4,94 ms và 0% lỗi HTTP. Mức 50 VU dùng pacing và cửa sổ khác, có 1.407 cache HIT trên 1.488 request. Soak 30 phút xác nhận 10,37 req/s trên fixture. [Kết quả local](../../artifacts/performance/local/evidence/results.csv) · [Cache theo lượt](../../artifacts/performance/local/evidence/gateway-browse.json)
+Staging giới hạn stack ở 1 CPU/560 MiB và không cấp swap cho container. VPS dùng chung 1 vCPU/2 GB, với slice Shop tối đa 85% một core và 624 MiB. VM Docker ARM64, phân bổ CPU từng container, dataset nhỏ, cache warm và đường loopback làm kết quả nhạy với cấu hình. Các điểm đo làm mốc cho workload đọc đã thử, chưa xác định tải bão hòa. Với 10/25/50 VU, các lượt load đạt 10,34/14,72/18,60 req/s, P95 22,02/23,98/4,94 ms và 0% lỗi HTTP. Mức 50 VU dùng pacing và cửa sổ khác, có 1.407 cache HIT trên 1.488 request. Soak 30 phút xác nhận 10,37 req/s trên fixture. [Kết quả local](../../artifacts/performance/local/performance-results.csv) · [Cache theo lượt](../../artifacts/performance/local/evidence/gateway-browse.json)
 
-Login đồng thời và SSR cache MISS là hai điểm cần theo dõi khi tải ghi hoặc tỷ lệ MISS tăng. Trial chuyển quota sang backend giảm P95 Login hai đồng thời từ 733,88 xuống 207,01 ms nhưng tăng P95 SSR MISS lên 510,21 ms, vượt guard 160,72 ms, nên đã rollback. Trong các cửa sổ đến ngày 22/12, VPS ghi khoảng 1 req/s đọc danh mục qua Origin. Lượt 19:57 sau reset dừng sớm. Chiến dịch 14:30 ngày 23/12 ghi mốc cao nhất 4 req/s qua Origin trong 45 giây. Khả năng tải ghi, Cloudflare E2E, sức chứa dài hạn và điểm bão hòa VPS đều **NOT_TESTED**. [Đối chứng Login/SSR](../../artifacts/performance/local/login-remediation/comparison.json)
+Login đồng thời và SSR cache MISS là hai điểm cần theo dõi khi tải ghi hoặc tỷ lệ MISS tăng. Trial chuyển quota sang backend giảm P95 Login hai đồng thời từ 733,88 xuống 207,01 ms nhưng tăng P95 SSR MISS lên 510,21 ms, vượt guard 160,72 ms, nên đã rollback. Trong các cửa sổ đến ngày 22/12, VPS ghi khoảng 1 req/s đọc danh mục qua Origin. Lượt 19:57 sau reset dừng sớm. Chiến dịch 14:30 ngày 23/12 ghi mốc cao nhất 4 req/s qua Origin trong 45 giây. Khả năng tải ghi, Cloudflare E2E, sức chứa dài hạn và điểm bão hòa VPS đều **NOT_RUN**. [Đối chứng Login/SSR](../../artifacts/performance/local/login-remediation/comparison.json)
 
 | Hạng mục | Tín hiệu để xem xét mở rộng | Phương án khi có nhu cầu |
 |---|---|---|
@@ -212,11 +229,49 @@ Các ngưỡng CPU/RAM/đĩa ở đây dùng để bắt đầu điều tra theo
 
 ## Ma trận REQ-7.1 đến REQ-7.6
 
-| Mã | Yêu cầu chính thức | Docker Local Staging | VPS production và phần còn thiếu |
+Nguyên văn sáu yêu cầu lấy từ đề bài do người dùng cung cấp trong phiên kiểm toán. **3/6 = 50%** hoàn thành đầy đủ, **3** yêu cầu một phần, **0** yêu cầu hoàn toàn chưa thực hiện. Kết quả local, các ca bổ sung và chỉ số nâng cao không được tính thêm vào mẫu số.
+
+| Mã yêu cầu | Yêu cầu chính thức | Công việc đã làm | Bằng chứng local | Bằng chứng VPS | Kết quả | Còn thiếu | File minh chứng |
+|---|---|---|---|---|---|---|---|
+| REQ-7.1 | Sử dụng k6 hoặc JMeter để mô phỏng nhiều người dùng truy cập website đồng thời. | k6 ngoài VPS, pacing, ledger và xác nhận từng stage. | Smoke, load, stress, spike, soak. | 14:30 đủ 4 stage, 1–4 VU cấu hình và 435/435 HTTP 2xx, cooldown VERIFIED. | **PASS_RUNTIME** | Phạm vi hiện có đủ yêu cầu. Có thể bổ sung VU thực nếu cần nghiên cứu chuyên sâu. | [CSV](../../artifacts/performance/production/performance-results.csv) · [Controller](../../loadtest/safety-controller.py) |
+| REQ-7.2 | Kiểm thử các chức năng xem sản phẩm, tìm kiếm, đăng nhập và đặt hàng dưới nhiều mức tải khác nhau. | Workload chức năng có assertion dữ liệu và cleanup. | Browse/Search/Detail nhiều mức; Login có cả FAIL lịch sử và trial; Cart/Checkout COD 1–2 VU. | List đủ 1–4 VU; Login đạt một lượt; Detail từng có browser E2E lịch sử. Phiên Detail/Search 15:20 chưa xác minh. | **PARTIAL** | Các chức năng còn lại cần bằng chứng dưới ít nhất hai mức được duyệt. Cần ledger 15:20 và fixture ghi tách biệt trước khi lập phiên. | [Local](../../artifacts/performance/local/performance-results.csv) · [Phạm vi 15:20](../../loadtest/production-cases.json) |
+| REQ-7.3 | Đánh giá thời gian phản hồi, số lượng request xử lý mỗi giây, tỷ lệ lỗi và mức sử dụng CPU, RAM của VPS. | Xuất k6 và telemetry host theo pha, ghép theo run. | Có chỉ số ứng dụng, cgroup và recovery trên local. | 14:30 có Avg/P50/P95/P99, req/s, lỗi, CPU TB/đỉnh, RAM dùng/khả dụng, OOM/restart, cache và health. | **PASS_RUNTIME** | P90, VU thực và delta I/O/mạng trống ở một số lượt. Đây là chỉ số mở rộng. | [Kết quả VPS](../../artifacts/performance/production/performance-results.csv) · [Telemetry](../../artifacts/performance/production/telemetry.csv) |
+| REQ-7.4 | Kiểm thử hiệu quả của cơ chế Rate Limiting khi xuất hiện lưu lượng truy cập bất thường. | Phân tầng dựa trên log, tách 429/5xx. | 280/720 HTTP 429 từ Nginx, 120/360 từ Express, 0 HTTP 5xx trong cả hai test. | Lịch sử public 4/15 HTTP 429 chưa quy tầng. Origin 23/12 có 0/585 HTTP 429 ở tải hợp lệ. | **PARTIAL** | Correlate trace lịch sử nếu còn log; nếu thiếu, xác minh chủ động trên ingress cô lập đã duyệt. Không dùng trạng thái bật limiter làm bằng chứng hiệu quả. | [Local 429](../../artifacts/performance/local/evidence/gateway-429.json) · [VPS 429](../../artifacts/performance/production/rate-limit-results.csv) |
+| REQ-7.5 | So sánh hiệu năng hệ thống trước và sau khi tối ưu cấu hình máy chủ. | Window A đổi healthcheck/cache máy chủ; Window B đổi ảnh/frontend. | Trial Login/SSR và rollback có bằng chứng độc lập. | Window A so CPU và RAM VPS trước/sau; Window B so LCP E2E lịch sử. | **PASS_RUNTIME** | A/B TTL bằng k6 trên release hiện hành là phần mở rộng. Window A có biến động nền, chưa xác lập tác động riêng dưới tải. | [Window A/B](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md) · [CSV LCP](../../artifacts/performance/production/before-after.csv) |
+| REQ-7.6 | Xác định giới hạn chịu tải của VPS và đề xuất phương án mở rộng tài nguyên theo nhu cầu thực tế. | Phân tích theo mức, cache, CPU/RAM và đề xuất CPU, RAM, DB, cache/CDN. | 50 VU, 18,60 req/s đọc; soak 10,37 req/s trên staging. | 4 req/s trong 45 s, P95 66,22 ms, 175/180 HIT. Chưa quan sát suy giảm có thể dùng để xác định giới hạn. | **PARTIAL** | Đo ngưỡng vận hành theo SLO và dừng an toàn. Nếu trần cho phép đến trước dấu hiệu suy giảm, chỉ báo mức ổn định cao nhất và giới hạn phép đo. | [Mốc VPS](#năng-lực-đã-quan-sát) · [Mở rộng](#điều-kiện-mở-rộng) |
+
+### Phạm vi theo chức năng
+
+| Chức năng | Local | VPS hiện có | Việc cần bổ sung |
 |---|---|---|---|
-| REQ-7.1 | Công cụ k6, phiên bản, environment, manifest và Safety Controller chạy ngoài VPS | **PASS_LOCAL** · Runner, manifest, cấu hình và gate có bằng chứng fixture. | **PASS_RUNTIME** · Phiên 14:30 hoàn thành đủ Smoke, Baseline, Low và Controlled với 1–4 VU cấu hình, bốn reservation hợp lệ và cooldown VERIFIED. Không cần lặp lại để nghiệm thu danh mục. |
-| REQ-7.2 | Browse, Search, Login, Cart, Checkout, Smoke, Load, Stress, Spike và Soak với dữ liệu cô lập | **PASS_LOCAL** cho phạm vi profile đã đo. Search có trong Browse, Cart và Checkout có 1/2 VU. Giữ FAIL Login 2 VU lịch sử. | **PARTIAL_RUNTIME** · Danh mục Origin đạt toàn bộ 435/435 GET trong chiến dịch 14:30. Login **PASS_RUNTIME** ở phạm vi một customer, một lượt, danh tính và logout đã xác minh. Detail, Search, Cart, Checkout, Stress, Spike, Soak và E2E trên release hiện hành **NOT_TESTED**. |
-| REQ-7.3 | Latency TB/P50/P95/P99, throughput, lỗi, business, CPU/RAM/swap/đĩa/mạng, OOM/restart và recovery đồng bộ | **PASS_LOCAL** · k6, telemetry Docker/cgroup và probe hồi phục theo run. | **PARTIAL_RUNTIME** · Bốn stage 14:30 có tổng 53 snapshot, thống kê HTTP, CPU/RAM, swap, đĩa trống, delta OOM/restart và cooldown. Business theo chức năng, VU thực, P90 và delta I/O/mạng vẫn thiếu. |
-| REQ-7.4 | Xác định tầng Nginx/Express/Cloudflare trả 429 và phân biệt với 5xx, timeout, lỗi kết nối | **PASS_LOCAL** · 280 HTTP 429 từ Nginx, 120 từ Express, 0 HTTP 5xx trong hai test limiter. | **PARTIAL_RUNTIME** theo bằng chứng lịch sử · 4/15 HTTP 429 qua VPS public ngày 16/12, chưa xác định tầng. 0/585 HTTP 429 qua Origin ngày 23/12, gồm 0/435 ở 14:30. Thử ngưỡng hoặc xác định tầng trên release hiện hành **NOT_TESTED**. |
-| REQ-7.5 | Đối chứng tối ưu trước/sau với release, dataset, workload, quota, cache và thời lượng phù hợp | **PASS_LOCAL** cho trial Login/SSR có điều kiện đo và quyết định rollback. Lượt Browse lặp cùng cấu hình là control. | **PARTIAL_RUNTIME** · A/B LCP Window B lịch sử có ba cặp đo. k6 A/B cùng điều kiện trên release hiện hành **NOT_TESTED**. |
-| REQ-7.6 | Mức tải đã kiểm chứng, điểm nghẽn và đề xuất mở rộng | **PASS_LOCAL** cho mốc đọc 50 VU/18,60 req/s, soak 10,37 req/s và đối chứng Login/SSR. | **PARTIAL_RUNTIME** · Origin đạt 4,00 req/s trong 45 giây với 4 VU cấu hình và 175/180 HIT. Điểm bão hòa, tải hỗn hợp, tăng cấp tài nguyên và đường edge trên release hiện hành **NOT_TESTED**. |
+| Danh sách sản phẩm | **PASS_LOCAL** nhiều mức. | **PASS_RUNTIME**, 1–4 VU trên Origin. | Dùng lại 14:30. |
+| Chi tiết sản phẩm | **PASS_LOCAL** trong Browse, 150/150 assertion ở bài 50 VU. | **PASS_RUNTIME** lịch sử với browser E2E Window B. 15:20 chưa xác minh, chưa có tải nhiều mức trên VPS. | Đọc ledger 15:20 trước khi chọn ca. |
+| Tìm kiếm | **PASS_LOCAL** trong Browse và fixture kết quả. | Chưa xác minh 15:20. | Kiểm tên, thương hiệu và rỗng theo scope được duyệt rồi đo nhiều mức. |
+| Đăng nhập | **PASS_LOCAL** phạm vi thử; giữ nguyên **FAIL** của lần hồi quy. | **PASS_RUNTIME** một lần trên Origin, chưa có tải Login nhiều mức. | Gộp phép đo Login vào luồng có tài khoản thử riêng cho từng VU nếu phù hợp. |
+| Thêm giỏ hàng | **PASS_LOCAL** ở 1 và 2 VU. | **NOT_RUN** trong bộ tải VPS. | Dùng fixture đã cách ly. |
+| Cập nhật số lượng giỏ hàng | Benchmark hiện có thêm, đọc và dọn giỏ; phép đo riêng cập nhật số lượng **NOT_RUN**. | **NOT_RUN** trong bộ tải VPS. | Thêm assertion cập nhật số lượng vào luồng giỏ nếu được duyệt. |
+| Checkout | **PASS_LOCAL** COD, 1 và 2 VU. | **NOT_RUN** trong bộ tải VPS. | Gộp với tạo đơn và cleanup sau phê duyệt. |
+| Đặt hàng | **PASS_LOCAL** tạo/hủy đơn COD và đối chiếu tồn kho. | **NOT_RUN** trong bộ tải VPS. | Cần phương án cô lập đơn, fulfillment và hoàn tồn kho. |
+
+[Summary 50 VU](../../artifacts/performance/local/load/load-50-1/summary.json) · [Mã Cart/Checkout](../../loadtest/auth-and-checkout.js) · [Cart 2 VU](../../artifacts/performance/local/p7-supplement/p7-cart-02-20261222/summary.json) · [Checkout 2 VU](../../artifacts/performance/local/p7-supplement/p7-checkout-02-20261222/summary.json)
+
+### Đối chiếu chất lượng dữ liệu và bàn giao
+
+- CSV performance có **12 lượt Origin**, gồm **11 PASS, 0 FAIL, 1 ABORTED**, **654/654 HTTP 2xx**, lỗi HTTP gộp **0%**. Trong đó 653 GET danh mục và 1 POST Login. Hai request xác minh/dọn phiên Login nằm ở bằng chứng gốc. 15 request Rate Limiting public và mẫu trình duyệt Window B được lưu riêng, không tính vào 654. Trạng thái ABORTED phản ánh mất telemetry dù 8 request đã gửi đều 2xx.
+- CSV telemetry có **724 dòng và 106 dòng host**, gồm 53 snapshot host của 14:30. Bốn CSV đúng header, không trùng khóa. Các bản ghi trả về 14:30 khớp từng cột với bộ chính thức. Bản chính thức thêm một Login và ba dòng telemetry. Biểu đồ stage khớp nguyên byte với archive 14:30; biểu đồ lịch sử khớp số 429 và LCP trong CSV. Bản 09:00 khớp bảy SHA đã ghi. Bản 14:00 khớp tám checksum trong gói. Các giá trị thiếu vẫn để trống.
+- Ledger 09:00 ghi Smoke/Baseline COMPLETE. Nhánh ledger trong archive 14:00 vẫn là bản 09:00. Trạng thái 14:00 dựa trên audit WSL do người vận hành cung cấp. Bản 14:30 ghi đúng một reservation và cooldown VERIFIED cho cả bốn stage. Phiên 15:20 chỉ có scope và gói chạy ở Mac. Chưa có ledger/kết quả đã lọc để phân loại từng ca hoặc lập kế hoạch chạy bù.
+- Đợt bàn giao bắt đầu từ remote feature `7e40123` và main `9a02cd7`. So sánh SHA worktree bàn giao với remote feature trước và sau push. Dùng [nhánh bàn giao](https://github.com/Gruntttttt/sneakerstore/tree/feature/p5-p7-monitoring-performance) để xem commit mới nhất. Workflow hiện có kích hoạt push trên main và `feature/cicd`; GitHub feature bàn giao nằm ngoài hai ref đó. Giữ nguyên workflow và kiểm tra lại trigger trước bàn giao. [Workflow CI/CD](../../.github/workflows/ci-cd.yml)
+
+### Công việc còn thiếu thực sự
+
+| Nhóm | Mục đích và điều kiện | Cách làm và môi trường | Quyền | Ước lượng | Tiêu chí |
+|---|---|---|---|---|---|
+| A · REQ-7.2 | Bổ sung luồng còn thiếu theo nhiều mức. List đã đủ, Login chỉ có một lần. | Sau khi đọc ledger, gom ca Detail/Search còn thiếu và luồng Login–Cart–Checkout–Order theo hai mức nhỏ trong WSL, trên VPS qua Origin. | Duyệt cửa sổ, trần request và dữ liệu ghi. Cần tài khoản theo VU, SKU tách khỏi giao dịch thật, cleanup đã duyệt. | 20–35 phút khi fixture sẵn | Assertion và cooldown đạt ở các mức đã duyệt. Cập nhật giỏ, tạo/hủy đơn và tồn kho có log đã lọc. |
+| A · REQ-7.4 | Chứng minh tầng hạn chế dưới lưu lượng bất thường. | Đọc lại trace 429 lịch sử. Nếu thiếu, chạy hai ca giới hạn trên ingress/replica cô lập trên VPS từ WSL. | Quyền đọc log và duyệt nguồn tải, scope, cap riêng. | 15–25 phút khi có ingress | Trace gán được tầng Nginx/Express liên quan, đếm 429/5xx, latency, CPU/RAM và hồi phục. |
+| A · REQ-7.6 | Xác định ngưỡng chịu tải theo SLO để gắn đề xuất mở rộng với số đo. | Dùng mốc 4 req/s đã đạt. Tăng bậc nhỏ từ WSL trong phạm vi đã duyệt, dừng ở dấu hiệu suy giảm hoặc trần. Dùng tải đại diện và tách cache. | Duyệt bậc tải và gate, có giám sát độc lập. | 20–40 phút cho một cửa sổ an toàn | Có mốc đạt và dấu hiệu suy giảm nếu quan sát được, ghi điều kiện và tài nguyên. Nếu chỉ đạt trần an toàn, tiếp tục đánh dấu **PARTIAL** đối với giới hạn thực. |
+| B · Bằng chứng | Biết ca 15:20 nào đã thực hiện. | Đọc ledger/manifest và CSV WSL, nhập đúng các ca đã chạy vào bộ hiện có. | Quyền đọc thư mục kết quả trên WSL. | 5–10 phút | Đối chiếu từng Run ID, reservation, mã lỗi và cooldown. |
+| C · Nâng cao | A/B TTL, Cloudflare E2E, stress/spike/soak VPS và chỉ số chi tiết. | Nếu cần, đo A/B TTL trên replica cùng release, workload và quota; giữ snapshot/rollback. Dùng riêng phạm vi E2E cho bài qua edge. | Duyệt riêng tải, cấu hình replica và rollback. | A/B 15–25 phút khi replica đã sẵn | Báo P95/P99, throughput, cache, CPU/RAM và tỷ lệ thay đổi. |
+
+**Mức tối thiểu còn lại:** ba đợt nghiệm thu chính cho Phần 7 và một đối chiếu ledger chỉ đọc. Ca 429 có thể đóng bằng log hiện hữu nếu đủ để quy tầng. Số lượt cụ thể của chức năng và tải tăng dần phụ thuộc kết quả ledger, fixture và giới hạn an toàn. Phần 5 có thể nộp theo đúng sáu yêu cầu hiện tại. Một audit sudo tổng hợp và một đối chiếu lịch sử thông báo giúp hoàn thiện hồ sơ nâng cao.
+
+**Gói nộp:** hai báo cáo chính thức, bốn CSV VPS, CSV local hợp nhất, hai biểu đồ production, artifact fixture/summary có dẫn trong báo cáo, snapshot Monitoring đã lọc và Safety Controller/workload. Giữ archive, manifest/ledger gốc và checksum ở kho riêng để truy vết. Ưu tiên dùng lại 14:30, lượt Login đúng phạm vi một lần, bộ benchmark local và Window A/B. Các lần re-import Grafana hoặc chạy lại Smoke/Baseline/Low/Controlled chỉ cần khi có lý do vận hành hoặc scope mới được duyệt. [Chỉ mục artifact](../../artifacts/performance/README.md) · [Báo cáo Phần 5](PART5_MONITORING_REPORT.md)

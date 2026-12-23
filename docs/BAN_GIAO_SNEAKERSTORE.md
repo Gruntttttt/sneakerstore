@@ -51,7 +51,7 @@
 
 ## 5. Bàn giao Phần 5 và Phần 7
 
-Phần 5 Monitoring và Phần 7 Performance Testing còn tiêu chí mở. Phiên VPS ngày 23/12 có Smoke và Baseline PASS_RUNTIME. Các lượt tiếp theo chờ phê duyệt. [Báo cáo Phần 5](reports/PART5_MONITORING_REPORT.md) · [Báo cáo Phần 7](reports/PART7_PERFORMANCE_REPORT.md) · [Kế hoạch](PART7_PRODUCTION_TEST_PLAN.md)
+Phần 5 **COMPLETED** với 6/6 yêu cầu chính thức. Phần 7 **IN_PROGRESS** với 3/6. Phiên VPS lúc 14:30 ngày 23/12 hoàn thành bốn stage danh mục, đạt 435/435 HTTP 2xx. Ledger Detail/Search 15:20 chưa có trong hồ sơ. [Báo cáo Phần 5](reports/PART5_MONITORING_REPORT.md) · [Báo cáo Phần 7](reports/PART7_PERFORMANCE_REPORT.md) · [Kế hoạch](PART7_PRODUCTION_TEST_PLAN.md)
 
 ### Lấy nhánh bàn giao
 
@@ -71,7 +71,7 @@ Bản bàn giao tích hợp snapshot đã lọc từ `60b04ba` lên `main` tại
 |---|---|
 | 5 · Monitoring | [Collector Shop/Nginx, dashboard, rule, verifier và bộ import Windows](../infra/zhost/monitoring/) · [Unit systemd](../infra/zhost/systemd/) · [Compose Uptime Kuma](../infra/uptime-kuma/compose.yml) |
 | 7 · Performance Testing | [Workload k6, Safety Controller và test fixture](../loadtest/) · [Runner staging và kiểm tra hồi phục](../infra/perf-local/) · [Compose staging loopback](../docker-compose.perf-local.yml) |
-| Bằng chứng | [Windows, collector, preflight và DEMO_SAFE](../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json) · [Trạng thái các lượt production đã đóng](../artifacts/performance/evidence/windows-recovery-p7-plans.json) · [CSV k6 local](../artifacts/performance/local/evidence/results.csv) · [Biểu đồ benchmark](../artifacts/performance/local/evidence/local-benchmark.svg) |
+| Bằng chứng | [Windows, collector, preflight và DEMO_SAFE](../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json) · [Trạng thái các lượt production đã đóng](../artifacts/performance/README.md#kho-ngoài-repository) · [CSV k6 local](../artifacts/performance/local/performance-results.csv) · [Biểu đồ benchmark](../artifacts/performance/local/evidence/local-benchmark.svg) |
 
 ### Vận hành và demo
 

@@ -273,5 +273,208 @@
       "rules": 12,
       "paused": 0
     }
+  },
+  "prometheus_direct_followup": {
+    "observed_at_utc": "2026-12-23T08:43:52+00:00",
+    "source": "repository generated PromQL queried directly on Windows Prometheus",
+    "results": {
+      "memory-high": {
+        "http": 200,
+        "format": "vector",
+        "series": 5,
+        "nonfinite": 0
+      },
+      "service-down": {
+        "http": 200,
+        "format": "vector",
+        "series": 8,
+        "nonfinite": 0
+      },
+      "restart": {
+        "http": 200,
+        "format": "vector",
+        "series": 5,
+        "nonfinite": 0
+      },
+      "oom": {
+        "http": 200,
+        "format": "vector",
+        "series": 1,
+        "nonfinite": 0
+      },
+      "stale": {
+        "http": 200,
+        "format": "vector",
+        "series": 1,
+        "nonfinite": 0
+      },
+      "ss-windows-nginx-5xx": {
+        "http": 200,
+        "format": "vector",
+        "series": 0,
+        "nonfinite": 0
+      },
+      "ss-windows-nginx-latency": {
+        "http": 200,
+        "format": "vector",
+        "series": 0,
+        "nonfinite": 0
+      },
+      "ss-windows-nginx-stale": {
+        "http": 200,
+        "format": "vector",
+        "series": 1,
+        "nonfinite": 0
+      }
+    },
+    "windows_peer_online": true,
+    "grafana_health_http": 200,
+    "grafana_version": "13.4.0",
+    "target_up": 1,
+    "textfile_scrape_error": 0
+  },
+  "grafana_scheduler_recheck": {
+    "observed_at_utc": "2026-12-23T08:58:12+00:00",
+    "source_sha256": "71adc805588196d6cbfea93509cfa792c784e982541f448347a3a00ca34a9185",
+    "grafana_version": "13.4.0",
+    "auth_http": 200,
+    "api_http": {
+      "datasources": 200,
+      "rules": 200,
+      "scheduler": 200,
+      "contact_points": 200
+    },
+    "datasource_health": "OK",
+    "same_prometheus_uid_in_all_primary_queries": true,
+    "provisioned_rules": 12,
+    "paused_rules": 0,
+    "scheduler_health": {
+      "ok": 12
+    },
+    "scheduler_state": {
+      "inactive": 12
+    },
+    "rules": [
+      {
+        "title": "VPS High CPU",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:10+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": false,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "VPS High RAM",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:10+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": false,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "VPS High Disk Usage",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:10+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": false,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "VPS Node Exporter Down",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:10+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": false,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Nginx HTTP 5xx Error Rate High",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:20+07:00",
+        "promql_http": 200,
+        "promql_series": 0,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Nginx Request Latency High",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:20+07:00",
+        "promql_http": 200,
+        "promql_series": 0,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Nginx Log Collector Stale",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:20+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Container Memory High",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:58:20+07:00",
+        "promql_http": 200,
+        "promql_series": 5,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Service Down",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:57:50+07:00",
+        "promql_http": 200,
+        "promql_series": 8,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Container Restart",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:57:50+07:00",
+        "promql_http": 200,
+        "promql_series": 5,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "OOM Detected",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:57:50+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      },
+      {
+        "title": "Collector Stale",
+        "health": "ok",
+        "state": "inactive",
+        "evaluation_timestamp": "2026-12-23T15:57:50+07:00",
+        "promql_http": 200,
+        "promql_series": 1,
+        "model_uid_present": true,
+        "telegram_route_and_resolve_enabled": true
+      }
+    ]
   }
 }

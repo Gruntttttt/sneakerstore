@@ -133,7 +133,64 @@ python3 loadtest/safety-controller.py --check-telemetry \
 
 Preflight và workload production dừng từ lần đầu thấy cảnh báo. Resource Guard có ngưỡng riêng. [Ngưỡng Safety Controller](../infra/zhost/monitoring/thresholds.json) · [Resource Guard](../infra/zhost/guard.sh)
 
-Runner production và workload đọc được giữ để truy vết và cho phạm vi được duyệt riêng sau này. Các gate hiện có kiểm release, ngân sách, thời gian, limiter, telemetry và cooldown. Bất kỳ HTTP ngoài kỳ vọng như 403/challenge, 429, 5xx hoặc lỗi mạng đều dừng workload. Phê duyệt đã dùng thuộc lượt lịch sử, các stage còn lại chờ phê duyệt trong kế hoạch Phần 7. [Workload đọc](../loadtest/production-read.js) · [Sổ kế hoạch đã đóng](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
+Runner production và workload đọc được giữ để truy vết và cho phạm vi được duyệt riêng sau này. Các gate hiện có kiểm release, ngân sách, thời gian, limiter, telemetry và cooldown. Bất kỳ HTTP ngoài kỳ vọng như 403/challenge, 429, 5xx hoặc lỗi mạng đều dừng workload. Phê duyệt đã dùng thuộc lượt lịch sử, các stage còn lại chờ phê duyệt trong kế hoạch Phần 7. [Workload đọc](../loadtest/production-read.js) · [Sổ kế hoạch đã lưu trữ](../artifacts/performance/README.md#kho-ngoài-repository)
+
+### Gói WSL và kết xuất bằng chứng
+
+Dùng từ root checkout của repo trên Windows WSL mirrored. Lưu ledger và artifact gốc dưới `~/.local/state/sneakerstore/p7-runs`. Chỉ chuyển CSV đã lọc sang Git. [Kế hoạch, ngân sách và phê duyệt](PART7_PRODUCTION_TEST_PLAN.md)
+
+Đối với phiên Detail/Search 15:20 ngày 23/12/2026, chạy đối chiếu bốn Run ID với ledger riêng trước khi đề xuất bất kỳ lượt bổ sung nào.
+
+```sh
+python3 -B loadtest/vps/ledger-audit.py --campaign p7-20261223-1520 --product-suite
+```
+
+Khi có phê duyệt một chiến dịch danh mục mới, dùng Bash trong WSL từ repo đã đồng bộ và nạp `P7_VPS_SSH_TARGET`, `P7_SSH_IDENTITY` và `P5_NODE_EXPORTER_INSTANCE` từ cấu hình riêng. Khối khởi động dưới đây thu audit trước, tạo draft `approved: false` và chỉ chuyển sang chế độ phát tải khi có đường dẫn manifest đã được duyệt riêng. Luồng ghi, A/B cấu hình và thử ngưỡng 429 nằm ngoài phạm vi khối này.
+
+```bash
+set -e
+: "${P7_RELEASE:?Set the verified release SHA}"
+: "${P7_CAMPAIGN:?Set the new campaign ID}"
+: "${P7_WINDOW_START:?Set the approved start with timezone}"
+: "${P7_WINDOW_END:?Set the approved end with timezone}"
+release=$P7_RELEASE
+campaign=(--campaign "$P7_CAMPAIGN" --release "$release"
+          --start "$P7_WINDOW_START" --end "$P7_WINDOW_END")
+bash loadtest/vps/session.sh audit "$release" p7-20261223-1400
+bash loadtest/vps/session.sh prepare "${campaign[@]}"
+if [[ -n "${P7_APPROVED_MANIFEST:-}" ]]; then
+  bash loadtest/vps/session.sh run "${campaign[@]}" --approval "$P7_APPROVED_MANIFEST"
+fi
+```
+
+Nếu audit thất bại hoặc lệch release, chuỗi dừng. Audit và prepare không chạy k6 workload. Khi đã chuẩn bị xong và manifest được duyệt, có thể chạy riêng dòng `session.sh run` với cùng bộ tham số. Wrapper truyền Run ID tương ứng; Safety Controller hỏi **Có/Không** đúng một lần cho mỗi stage và hiển thị ngân sách. Chọn **Không** hoặc bỏ trống sẽ dừng chuỗi. Nhập sudo tại Terminal. Controller tiếp tục quản lý ledger, ngân sách, cooldown và điều kiện dừng. Các CSV và biểu đồ sau mỗi lượt nằm ở `~/.local/state/sneakerstore/p7-results/<campaign>/`.
+
+Lệnh kết xuất dùng bằng chứng hiện có và không phát tải.
+
+```sh
+python3 -B loadtest/vps/export_full.py --release RELEASE_SHA --run /private/run-dir --out /private/review
+python3 -B loadtest/vps/chart.py /private/review p7-YYYYMMDD-HHMM
+```
+
+Bốn đầu ra là `performance-results.csv`, `telemetry.csv`, `rate-limit-results.csv` và `before-after.csv`. CSV nền ở [production](../artifacts/performance/production). Trường trống biểu thị dữ liệu thiếu. Cột tỷ lệ từ 0 đến 1. Không nhập vào CSV dữ liệu fixture, stage dự thảo, credential hoặc raw log.
+
+### Kiểm fixture và log 429 chỉ đọc
+
+Từ máy đã được cấp quyền, chạy truy vấn fixture bằng role PostgreSQL chỉ đọc. Nhập mã tài khoản, SKU và tag đã duyệt qua biến. Kết quả chỉ có boolean và số đếm cho bản chụp trước/sau.
+
+```bash
+psql -X -qAt -v ON_ERROR_STOP=1 \
+  -v fixture_user_id="$FIXTURE_USER_ID" -v fixture_sku="$FIXTURE_SKU" \
+  -v run_tag="$FIXTURE_RUN_TAG" -f loadtest/vps/fixture-audit.sql
+```
+
+Trên máy có quyền đọc log, nối cửa sổ access log cần đối chiếu vào bộ phân loại. Chỉ chuyển JSON tổng hợp đã lọc về máy bàn giao khi cả pipeline thành công. Nếu không có bản ghi Shop, cửa sổ đó thiếu bằng chứng. Ghi `upstream_429` cho tới khi ghép được bằng chứng với tầng ứng dụng cụ thể.
+
+```bash
+set -o pipefail
+docker logs --since "$AUDIT_FROM_UTC" --until "$AUDIT_TO_UTC" "$GATEWAY_CONTAINER" 2>/dev/null |
+  python3 -B loadtest/vps/rate-log-audit.py
+```
 
 ## 3. Docker Local Staging
 
@@ -356,7 +413,7 @@ Các số đo bên dưới là bằng chứng lịch sử của lab local hoặc
 | Rate Limit local | 280 HTTP 429 ở Nginx (REJECTED, không thấy upstream status); 120 HTTP 429 từ Express (gateway PASSED, upstream 429). Hai profile có 0 HTTP 5xx. | [Đối chứng tầng xử lý](../artifacts/performance/local/evidence/gateway-429.json) · [Nginx](../artifacts/performance/local/rate-limit/nginx-rate/summary.json) · [Express](../artifacts/performance/local/rate-limit/express-rate/summary.json) |
 | Login Remediation và SSR | Login warm hai đồng thời có P95 Before/Trial 733,88/207,01 ms. SSR MISS P95 110,72/510,21 ms, vượt guard 160,72 ms. Candidate đã rollback về 0,30 CPU backend và 0,38 CPU frontend. | [So sánh](../artifacts/performance/local/login-remediation/comparison.json) · [Quyết định](../artifacts/performance/local/login-remediation/candidate-decision.json) · [Runtime sau rollback](../artifacts/performance/local/login-remediation/post-profile-runtime.txt) |
 
-Đợt benchmark có 23 manifest k6, 21 PASS và 2 FAIL. Hai FAIL là lỗi setup với 0 request và lượt Login 2 VU lịch sử vượt ngưỡng latency. Login Remediation là bộ riêng, gồm 3 Before và 3 Trial, 168 POST Login và 48 SSR MISS. Login PASS áp dụng cho cấu hình gốc, warm, hai request đồng thời và 60 mẫu POST thuộc nhóm đó. [CSV k6](../artifacts/performance/local/evidence/results.csv) · [Baseline lock](../artifacts/performance/local/evidence/baseline-lock.json) · [Login Before freeze](../artifacts/performance/local/login-remediation/before-freeze.json)
+Đợt benchmark có 23 manifest k6, 21 PASS và 2 FAIL. Hai FAIL là lỗi setup với 0 request và lượt Login 2 VU lịch sử vượt ngưỡng latency. Login Remediation là bộ riêng, gồm 3 Before và 3 Trial, 168 POST Login và 48 SSR MISS. Login PASS áp dụng cho cấu hình gốc, warm, hai request đồng thời và 60 mẫu POST thuộc nhóm đó. [CSV k6](../artifacts/performance/local/performance-results.csv) · [Baseline lock](../artifacts/performance/local/evidence/baseline-lock.json) · [Login Before freeze](../artifacts/performance/local/login-remediation/before-freeze.json)
 
 Browse Baseline và control cùng cấu hình đo biến thiên giữa lượt. Login/SSR trial thay quota trong cùng ngân sách và bị loại do hồi quy SSR. [Biểu đồ benchmark](../artifacts/performance/local/evidence/local-benchmark.svg) · [Đối chứng Browse](../artifacts/performance/local/evidence/local-before-after.svg) · [Biểu đồ Trial](../artifacts/performance/local/login-remediation/login-cpu-trial.svg)
 
@@ -464,7 +521,7 @@ Trong cùng cửa sổ journal, Shop collector dùng trung bình 1,77% CPU và R
 
 **Audit sudo ngày 22/12/2026 lúc 10:35 giờ Việt Nam.** Docker 29.10.2 dùng cgroup v2/systemd và root `/var/lib/docker`. Gateway, backend, frontend và postgres đều healthy, trong scope `sneakerstore.slice`, không restart theo snapshot. Các giới hạn từng container khớp Compose. VPS còn 1.302 MiB RAM và 15.095 MiB đĩa root, slice dùng khoảng 232 MiB trên trần 624 MiB, CPU quota 85% và host/slice không dùng swap. Release trong snapshot này là `a26f7cb`.
 
-Nginx 1.30.6 dùng non-TTY, log `shop escape=json` qua stdout và warn qua stderr, driver `local` 8 MiB × 3. Các directive cache, bypass session, gzip level 2 với ngưỡng 1.024 byte, đường dẫn WebP và limiter khớp cấu hình repo. PostgreSQL 17.12 đang chạy với 20 connections, 40 MiB shared buffers, 2 MiB work_mem, JIT và parallel workers tắt, log chậm 500 ms. Exporter 1.7.0 đọc thư mục `0755 root:root` và báo scrape error 0. Đây là **PASS_CONFIG** cho khả năng tương thích collector. Log audit gốc nằm ở `artifacts/performance/evidence/vps-sudo-audit.log`. [Artifact tổng hợp](../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json)
+Nginx 1.30.6 dùng non-TTY, log `shop escape=json` qua stdout và warn qua stderr, driver `local` 8 MiB × 3. Các directive cache, bypass session, gzip level 2 với ngưỡng 1.024 byte, đường dẫn WebP và limiter khớp cấu hình repo. PostgreSQL 17.12 đang chạy với 20 connections, 40 MiB shared buffers, 2 MiB work_mem, JIT và parallel workers tắt, log chậm 500 ms. Exporter 1.7.0 đọc thư mục `0755 root:root` và báo scrape error 0. Đây là **PASS_CONFIG** cho khả năng tương thích collector. Log audit gốc giữ theo member `artifacts/performance/evidence/vps-sudo-audit.log` trong [kho riêng](../artifacts/performance/README.md#kho-ngoài-repository). [Artifact tổng hợp](../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json)
 
 Chỉ chạy khối sau nếu audit xác nhận đủ bốn service Compose `sneakerstore` healthy, scope đúng trong `sneakerstore.slice`, gateway loopback 8188, log JSON `shop` qua stdout/stderr và gateway không bật TTY. Kiểm tra Docker root, RAM và đĩa đạt ngưỡng Safety Controller, Node Exporter đang UP, textfile path thuộc root và chưa có xung đột unit hoặc file. Installer chỉ sao riêng collector và unit, mỗi lượt ghi atomic mode 0644, chạy 30 giây, CPU quota 25% và RAM tối đa 32 MiB mỗi service.
 
@@ -576,10 +633,10 @@ Ngưỡng production giữ nguyên. Archive nguyên gốc được giữ trong `
 
 ### Lượt DEMO_SAFE Origin 22/12/2026 lúc 22:45 · PASS_RUNTIME
 
-Run p7-20261222-2245-demo-safe-origin bắt đầu 22:45:37 UTC+7. WSL chạy một VU với đúng 15 GET danh mục ở khoảng 1 req/s trên release 9a02cd7. Avg/P95/P99 lần lượt 83,30/122,26/153,34 ms. Bốn mẫu trong tải ghi CPU host trung bình 13,17%, đỉnh mẫu 14,75% và MemAvailable thấp nhất 1.261,75 MiB. Hai mẫu preflight và hai mẫu cooldown khỏe, delta OOM/restart 0. Lượt PASS cung cấp mốc đọc trong 15 giây. [CSV và phân tích](reports/PART7_PERFORMANCE_REPORT.md) · [Nguồn và checksum](../artifacts/performance/evidence/p7-demo-safe-origin-2245.md)
+Run p7-20261222-2245-demo-safe-origin bắt đầu 22:45:37 UTC+7. WSL chạy một VU với đúng 15 GET danh mục ở khoảng 1 req/s trên release 9a02cd7. Avg/P95/P99 lần lượt 83,30/122,26/153,34 ms. Bốn mẫu trong tải ghi CPU host trung bình 13,17%, đỉnh mẫu 14,75% và MemAvailable thấp nhất 1.261,75 MiB. Hai mẫu preflight và hai mẫu cooldown khỏe, delta OOM/restart 0. Lượt PASS cung cấp mốc đọc trong 15 giây. [CSV và phân tích](reports/PART7_PERFORMANCE_REPORT.md) · [Nguồn và checksum](reports/PART7_PERFORMANCE_REPORT.md#nguồn-demo_safe-2245)
 
 ### Đóng phạm vi production
 
-Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã dùng cho lượt ABORTED và hết hạn. Slot 22:30–22:35 đã hủy. Slot 22:45–23:00 đã dùng cho lượt DEMO_SAFE PASS. Giữ ledger, manifest, script và archive gốc theo từng phiên. Phiên 14:30 ngày 23/12 hoàn thành cả bốn stage danh mục tại Origin. Smoke E2E và production Stress vẫn NOT_RUN. [Sổ kế hoạch lịch sử](../artifacts/performance/evidence/windows-recovery-p7-plans.json)
+Cửa sổ 19:40–19:45 ngày 22/12/2026 đã hủy. Cửa sổ 19:55–20:00 đã dùng cho lượt ABORTED và hết hạn. Slot 22:30–22:35 đã hủy. Slot 22:45–23:00 đã dùng cho lượt DEMO_SAFE PASS. Giữ ledger, manifest, script và archive gốc theo từng phiên. Phiên 14:30 ngày 23/12 hoàn thành cả bốn stage danh mục tại Origin. Smoke E2E và production Stress vẫn NOT_RUN. [Kho kế hoạch lịch sử](../artifacts/performance/README.md#kho-ngoài-repository)
 
 Việc tích hợp qua PR sau này cần review lại diff với `origin/main`, CI và điều kiện triển khai trước khi đề nghị merge. Workflow có thể deploy khi chạy trên `main` với sự kiện được phép và `DEPLOY_ENABLED=true`. [Roadmap tích hợp](BAN_GIAO_SNEAKERSTORE.md#5-bàn-giao-phần-5-và-phần-7)

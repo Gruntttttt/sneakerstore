@@ -34,3 +34,7 @@ Thumbs.db
 
 # Build-time WebP variants (npm run images / prebuild)
 /frontend/public/images/_v/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

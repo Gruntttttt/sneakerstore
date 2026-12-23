@@ -1,6 +1,8 @@
 # SneakerStore · Phần 5 Monitoring và tối ưu tài nguyên
 
-**Cập nhật hồ sơ ngày 23/12/2026.** Các kết quả runtime dưới đây giữ mốc release của bằng chứng. Phạm vi thiếu cần đối chiếu bằng WSL và audit chỉ đọc.
+**Trạng thái bàn giao COMPLETED.**
+
+**Kiểm toán ngày 23/12/2026 · 6/6 yêu cầu chính thức có bằng chứng runtime.** Hồ sơ mở rộng vẫn còn thiếu minh chứng về vòng đời cảnh báo, pool PostgreSQL và rotation thực tế của Docker.
 
 ## Mục tiêu và kiến trúc
 
@@ -47,7 +49,7 @@ Lúc 14:16 UTC+7, từ Mac qua Tailscale, Grafana health trả HTTP 200 và data
 
 Bổ sung phiên 14:30 ngày 23/12: cả **53 snapshot host** trong preflight, tải và cooldown của bốn stage có tám probe đều khỏe, gồm Grafana, Prometheus, Node Exporter và Kuma. Guard không latch, delta OOM và restart bằng 0 cho cả bốn lượt. Dữ liệu xác nhận health khi tải danh mục tăng đến 4 req/s. Bằng chứng riêng về scheduler từng rule, vòng đời thông báo, Docker rotation và retention vẫn cần bổ sung. [Telemetry chính thức](../../artifacts/performance/production/telemetry.csv)
 
-Audit SSH chỉ đọc lúc **14:42–14:43 UTC+7** xác nhận backend vẫn là `9a02cd7` và limiter bật. Node Exporter ghi scrape error 0, Nginx collector ghi 1.954 request tích lũy, 0 HTTP 429, 0 parser error, 0 gap và 5 dòng error log đã lọc. Số dòng error log không phải số HTTP 5xx. Host logrotate có kết quả success lúc 07:00:14, journald active và báo 11,4 MiB. Journal nhìn thấy dưới tài khoản SSH chỉ gồm boot hiện hành. Phiên này thiếu sudo không tương tác, quyền Docker socket và quyền đọc logrotate state. Do đó chưa xác nhận rotation tự nhiên, retention hiệu lực hoặc nội dung 5 dòng error log. [Phạm vi thu thập để chốt](../PART7_PRODUCTION_TEST_PLAN.md#sáu-nhóm-còn-mở-và-điều-kiện-duyệt)
+Audit SSH chỉ đọc lúc **14:42–14:43 UTC+7** xác nhận backend vẫn là `9a02cd7` và limiter bật. Node Exporter ghi scrape error 0, Nginx collector ghi 1.954 request tích lũy, 0 HTTP 429, 0 parser error, 0 gap và 5 dòng error log đã lọc. Số dòng error log không phải số HTTP 5xx. Host logrotate có kết quả success lúc 07:00:14, journald active và báo 11,4 MiB. Journal nhìn thấy dưới tài khoản SSH chỉ gồm boot hiện hành. Phiên này thiếu sudo không tương tác, quyền Docker socket và quyền đọc logrotate state. Do đó chưa xác nhận rotation tự nhiên, retention hiệu lực hoặc nội dung 5 dòng error log. [Phạm vi thu thập để chốt](#việc-còn-mở-và-cách-nghiệm-thu)
 
 ## Audit đặc quyền lúc 15:06 UTC+7
 
@@ -57,22 +59,46 @@ Nginx trên release `9a02cd7` xác nhận TTL 10 giây cho phản hồi 200 củ
 
 ## Grafana scheduler lúc 15:19 UTC+7
 
-Audit xác thực chỉ đọc trả HTTP 200 từ scheduler và API provisioning. Có **12 rule, 0 rule bị pause**. Cả 12 rule trả `state=inactive` và `health=error`. Health HTTP và Grafana database vẫn đã đạt trong các lần kiểm trước đó. Trạng thái đánh giá rule hiện hành đang lỗi, cần phân loại nguyên nhân trước khi kiểm thử Firing/Resolved và đối chiếu Telegram. [Kết quả audit đã lọc](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
+Audit xác thực chỉ đọc trả HTTP 200 từ scheduler và API provisioning. Có **12 rule, 0 rule bị pause**. Cả 12 rule trả `state=inactive` và `health=error`. Health HTTP và Grafana database vẫn đã đạt trong các lần kiểm trước đó. Đây là snapshot lịch sử. Audit 15:58 cho thấy scheduler đã đánh giá thành công trở lại. Các bằng chứng hiện có chưa xác định nguyên nhân của sự cố 15:19 hoặc HTTP 401 lúc 15:22. [Kết quả audit đã lọc](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
-## Nghiệm thu Phần 5
+Từ MacBook lúc 15:43 UTC+7, peer Tailscale báo Windows online, Grafana 13.4.0 trả health HTTP 200 và database `ok`. Prometheus trên cùng peer trả `up{job="linux-vps"}=1`, textfile scrape error bằng 0 và mẫu Shop/Nginx mới khoảng 40 giây. Cả tám biểu thức PromQL Shop/Nginx trong repository chạy trực tiếp trên Prometheus thành công. Hai truy vấn Nginx 5xx và latency trả vector rỗng trong cửa sổ quan sát. Cần đối chiếu UID và biểu thức thực tế qua Grafana để xác định lỗi scheduler. [Kết quả đối chiếu](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
-**PASS_RUNTIME** là hành vi đã quan sát trên môi trường đang chạy trong cửa sổ ghi nhận. **PASS_CONFIG** là cấu hình hiệu lực đã kiểm tra. **PASS_LOCAL** áp dụng cho fixture. **PARTIAL** là đã có bằng chứng nhưng thiếu phần cần xác nhận. **NOT_TESTED** là chưa thực hiện phép thử đó. **NOT_RUN** dùng cho workload chưa chạy.
+### Kiểm tra lại Grafana lúc 15:58 UTC+7
 
-| Mã | Yêu cầu chính thức | Bằng chứng và phạm vi còn thiếu |
-|---|---|---|
-| REQ-5.1 | Node Exporter, Prometheus, Grafana, collector, cảnh báo và Kuma | **PARTIAL** · Host, Shop/Nginx collector, Windows scrape và tám rule bổ sung đã nghiệm thu runtime. Ghi 12 rule trong đợt Windows. Health cả bốn thành phần đạt lúc 13:33 và trong Smoke. Audit 15:19 xác nhận 12 rule đang bật, cả 12 có health error. Cần đối chiếu hai rule còn thiếu và lifecycle Kuma/TLS/Telegram. |
-| REQ-5.2 | Access/error log, latency, request/status, cache, freshness và cảnh báo | **PARTIAL** · Parser/gap 0 ở cửa sổ verify, 53 truy vấn, 163 series theo người vận hành. Nginx 5xx/P95 còn thiếu traffic đủ điều kiện. Grafana cần khôi phục đánh giá rule và kiểm chứng Firing/Resolved cùng receipt. |
-| REQ-5.3 | Cấu hình hiệu lực Nginx và PostgreSQL | **PARTIAL** · Audit lịch sử ghi directive, quota DB, tối đa 20 connection, 40 MiB shared buffers, 2 MiB work_mem. Audit WSL bổ sung worker/FD, timeout, giới hạn kết nối, checkpoint, JIT và log chậm. Pool, WAL và thông số bộ nhớ hiện hành vẫn thiếu. |
-| REQ-5.4 | Cache, gzip, WebP, cache riêng tư và hiệu quả tải | **PARTIAL** · Fixture đạt, Origin có HIT/MISS, Window B có đối chứng trình duyệt lịch sử. Theo dõi riêng cache edge, byte và độ trễ trên release hiện hành. |
-| REQ-5.5 | Driver, rotation và retention | **PARTIAL** · Audit WSL 13:34 xác nhận Docker local 8 MiB × 3 cho gateway, 3 MiB × 2 cho app/DB, logrotate timer active và fixture xoay log đạt. Journald có 14 file archive. Vòng xoay Docker và thời gian giữ log hiệu lực còn mở. |
-| REQ-5.6 | Kiểm kê tiến trình, service, Lab và overhead | **PARTIAL** · Có audit stack, Node Exporter và overhead từng collector. Có inventory ngoài stack và snapshot ba Lab inactive. Còn thiếu đối chứng tài nguyên quanh thay đổi Lab và overhead toàn tuyến. |
+API `/api/user` qua MacBook trả 200. API datasource, provisioning, scheduler và contact point đều trả 200. Prometheus datasource báo OK, có một series `linux-vps` với giá trị up = 1. Cả **12/12 rule** đang bật, có `health=ok`, `state=inactive` và đều lấy được kết quả PromQL HTTP 200 qua cùng UID datasource. Bốn rule host định danh datasource ở trường ngoài của truy vấn. Tám rule Shop/Nginx cũng khai báo UID trong model. Chỉ hai truy vấn Nginx 5xx và P95 trả vector rỗng trong cửa sổ quan sát. [Audit xác thực đã lọc](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
-[Ma trận và cách vận hành Windows](../MONITORING_PERFORMANCE_GUIDE.md#9-bàn-giao-tích-hợp-windows-cuối-đợt) · [Bằng chứng Verify, scheduler, freshness](../../artifacts/performance/evidence/windows-recovery-vps-2026-12-21.json)
+| Tầng xác minh | Bằng chứng |
+|---|---|
+| Rule đã cấu hình | 4 host (CPU, RAM, Disk, Node Exporter Down), 5 Shop (Memory High, Service Down, Restart, OOM, Collector Stale), 3 Nginx (5xx, latency, Collector Stale). Cả 12 định tuyến trực tiếp đến Telegram và bật gửi thông báo phục hồi. |
+| Rule đánh giá thành công | 12/12 lúc 15:58. Lưu snapshot 12 lỗi lúc 15:19 để phản ánh sự cố lịch sử. |
+| Rule chuyển trạng thái | Snapshot 15:58 chỉ xác minh `inactive`. Normal/Pending/Firing/Resolved của một vòng đời hoàn chỉnh chưa có chuỗi timestamp độc lập. |
+| Telegram phát và người nhận nhận | Fixture Prometheus đã kiểm Firing/Resolved. Verify lịch sử có xác nhận của người vận hành về Firing/Resolved giả lập và Kuma Telegram Test. Chưa có receipt để khớp với các timestamp scheduler hoặc xác minh Kuma DOWN/UP. |
 
+Danh mục 12 rule đã khớp cấu hình 4 host + 8 Shop/Nginx. Con số 14 rule trong ghi chú cũ không thuộc đề bài. [Verify lịch sử](../MONITORING_PERFORMANCE_GUIDE.md#kết-quả-đối-chiếu-bằng-chứng-ngày-2212)
 
-[Thu thập chỉ đọc và điều kiện nghiệm thu](../PART7_PRODUCTION_TEST_PLAN.md#rà-soát-phần-5)
+## Ma trận nghiệm thu chính thức Phần 5
+
+Nguyên văn sáu yêu cầu lấy từ đề bài do người dùng cung cấp trong phiên kiểm toán. Roadmap 59 task và ma trận lịch sử ngày 18/12 trong kho bàn giao được dùng để truy vết hồ sơ. Tên tệp gốc là `TASK_MONITORING_PERFORMANCE.md` và `reports/FINAL_ACCEPTANCE_MATRIX.md`. Các mục kỹ thuật mở rộng được đánh giá riêng.
+
+| Mã yêu cầu | Yêu cầu chính thức | Công việc đã làm | Bằng chứng local | Bằng chứng VPS | Kết quả | Còn thiếu | File minh chứng |
+|---|---|---|---|---|---|---|---|
+| REQ-5.1 | Giám sát mức sử dụng CPU, RAM, dung lượng ổ đĩa, lưu lượng mạng và trạng thái hoạt động của các dịch vụ. | Thu thập host/Docker, dashboard, probe readiness và lịch sử metric. | Fixture collector và healthcheck. | Node Exporter, Prometheus, Grafana và Kuma hoạt động. Có CPU/RAM/đĩa/mạng, health 4 container và restart/OOM theo mẫu. | **PASS_RUNTIME** | Phần mở rộng gồm dẫn xuất biểu đồ Load Average và lịch sử sự cố Kuma nếu cần trình bày. | [Snapshot VPS](../../artifacts/performance/monitoring/vps-readonly-20261223.json) · [Telemetry](../../artifacts/performance/production/telemetry.csv) |
+| REQ-5.2 | Theo dõi và phân tích nhật ký truy cập, nhật ký lỗi của Web Server để phát hiện sự cố và các hành vi truy cập bất thường. | Parse log Nginx JSON, phân nhóm status, RPS, cache, limiter, error và latency; phân tích sự cố 503 lịch sử. | Fixture parser, gap, cache, limiter và 429. | Collector đang đọc log; có số đếm request/error, phân loại HTTP và bằng chứng điều tra 503 trên VPS. | **PASS_RUNTIME** | Phần mở rộng gồm vòng đời Grafana/Telegram, phân tích riêng log backend/PG và đủ mẫu cửa sổ 5xx/P95. P50 hiện có trong k6, không xuất ở collector Nginx. | [Collector](../../infra/zhost/monitoring/nginx_stats.py) · [Sự cố 503](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#57-sự-cố-và-ghi-chú-trong-lúc-đo) |
+| REQ-5.3 | Tối ưu cấu hình Web Server và Database phù hợp với tài nguyên giới hạn của VPS (1 vCPU, 2 GB RAM, 20 GB SSD). | Nginx 1 worker, 2.048 connections, proxy/keepalive; PostgreSQL giới hạn bộ nhớ/kết nối, query chậm và quota riêng. | `nginx -t`, PostgreSQL fixture và kế hoạch lookup. | Audit hiệu lực Nginx và PostgreSQL. PostgreSQL có 20 kết nối, checkpoint 900 s, JIT tắt, truy vấn chậm từ 500 ms; bộ nhớ có snapshot lịch sử. Window A giảm CPU slice từ 3,667% xuống 2,067%. | **PASS_RUNTIME** | Phần mở rộng gồm xác minh pool/WAL và snapshot bộ nhớ hiện hành tại cùng mốc. Hạ tầng tạo secret trong Git khai báo pool ứng dụng 5 kết nối và pool timeout 10 giây. Các giá trị pool này chưa được đối chiếu trực tiếp trên VPS. | [PostgreSQL config](../../infra/postgres/postgresql.conf) · [Window A](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#43-kết-quả-trên-vps) |
+| REQ-5.4 | Sử dụng bộ nhớ đệm, nén dữ liệu và tối ưu hình ảnh sản phẩm nhằm giảm tải cho máy chủ và cải thiện tốc độ truy cập website. | Microcache công khai, bypass session, gzip và WebP responsive có hash. | Fixture private no-store, cache, gzip và WebP. | Origin ghi HIT/MISS, gzip/Vary, WebP immutable; Window B đo LCP trình duyệt production và dữ liệu ảnh. | **PASS_RUNTIME** | Phần mở rộng gồm đo lại edge trên release hiện hành nếu cần so sánh mới. | [Window B](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#56-kết-quả-production-trước-và-sau-window-b) · [Probe Origin](../../artifacts/performance/monitoring/vps-readonly-20261223.json) |
+| REQ-5.5 | Thiết lập cơ chế xoay vòng nhật ký (Log Rotation) để tránh tình trạng đầy ổ đĩa. | Docker `local` có giới hạn size/file, host logrotate timer, journald quản lý archive. | Fixture rotation và ghi tiếp sau khi xoay. | Config gateway 8 MiB × 3, backend/frontend/DB 3 MiB × 2; host timer chạy thành công; journald có 14 file archive. | **PASS_RUNTIME** | Phần mở rộng gồm dấu vết Docker xoay tự nhiên, ghi tiếp sau đó và thời hạn lưu journald hiệu lực. | [Compose](../../docker-compose.prod.yml) · [Audit log](../../artifacts/performance/monitoring/vps-readonly-20261223.json) |
+| REQ-5.6 | Hạn chế các dịch vụ và tiến trình không cần thiết nhằm tiết kiệm tài nguyên hệ thống. | Chuyển Grafana/Prometheus/Kuma sang Windows; giảm healthcheck ngắn hạn và áp quota cgroup. | Fixture quota và đo chi phí healthcheck. | HAProxy/Apache/MySQL inactive trong inventory; cgroup có giới hạn/throttling. Window A giảm chi phí CPU healthcheck 95,4 xuống 47,9 giây CPU/giờ. | **PASS_RUNTIME** | Phần mở rộng gồm lượng hóa riêng tổng tài nguyên tiết kiệm do tách Monitoring và từng Lab. | [Inventory VPS](../../artifacts/performance/monitoring/vps-readonly-20261223.json) · [Đối chứng healthcheck](../p5/TOI_UU_ANH_VA_HIEU_NANG_WEB.md#43-kết-quả-trên-vps) |
+
+**Tiến độ đề bài:** 6 yêu cầu, 6 hoàn thành, 0 một phần, 0 chưa thực hiện. **6 ÷ 6 = 100%**. Tỷ lệ này đánh giá sáu yêu cầu chính thức. Nó không bao hàm nghiệm thu lifecycle Telegram/Kuma, thời hạn retention chi tiết hoặc kiểm chứng Docker xoay thật.
+
+## Việc còn mở và cách nghiệm thu
+
+| Nhóm | Mục đích và điều kiện hiện tại | Cách làm và môi trường | Quyền | Ước lượng | Tiêu chí |
+|---|---|---|---|---|---|
+| A · Bắt buộc | Sáu yêu cầu chính thức đã có bằng chứng runtime. | Dùng hồ sơ hiện có khi bảo vệ. | — | 0 phiên kiểm thử mới | Dẫn đúng snapshot, môi trường và phạm vi. |
+| B · Bằng chứng | Tập hợp receipt Telegram và lịch sử Kuma đã được người vận hành đề cập. | Đối chiếu log và receipt có sẵn trên Windows/WSL. | Đọc Grafana/Kuma và xem kênh Telegram. | 15–25 phút | Cùng rule/monitor, timestamp và trạng thái khớp. Ghi rõ kết quả do người vận hành xác nhận nếu thiếu receipt. |
+| B · Bằng chứng | Đóng các khoảng trống audit PostgreSQL pool/WAL, Docker log và journald. | Audit đặc quyền chỉ đọc trên VPS. Đối chiếu archive segment với log mới sau lần xoay tự nhiên. | sudo tương tác và quyền đọc PostgreSQL. | 15–25 phút thao tác, cộng thời gian chờ nếu chưa có vòng xoay | Báo settings hiệu lực, thông số pool đã lọc, timestamps segment và cửa sổ lưu đã quan sát. |
+| C · Nâng cao | Chứng minh lifecycle mới nếu lịch sử không đủ. | Rule synthetic cô lập trên Windows, theo dõi Normal → Pending → Firing → Resolved và hai receipt. | Cho phép tạo/xóa đúng rule thử và định tuyến đến kênh thử. | 15–30 phút | Tương quan bốn trạng thái và hai receipt, không gây sự cố website. |
+| C · Nâng cao | Chi tiết hóa Load Average, lịch sử sự cố và overhead. | Trích series và dữ liệu lịch sử qua WSL, không đổi Lab. | Chỉ đọc Monitoring. | 20–30 phút | Có mốc, đơn vị, cửa sổ và giới hạn phép đo. |
+
+Để nộp, giữ báo cáo này cùng snapshot Monitoring đã lọc, dashboard/rule nguồn, cấu hình collector/systemd/Compose và tài liệu Window A/B. Artifact thô và thông tin xác thực thuộc kho riêng. [Runbook](../MONITORING_PERFORMANCE_GUIDE.md) · [Phần 7](PART7_PERFORMANCE_REPORT.md)

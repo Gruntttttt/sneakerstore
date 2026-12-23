@@ -1,6 +1,6 @@
 {
   "method": "SSH read-only host counters and two reads of Node Exporter /metrics, no k6",
-  "host": "[redacted: internal VPS hostname]",
+  "host": "cloud-vps-311026-6828",
   "node_exporter_version": "1.7.0",
   "samples": [
     {
@@ -86,7 +86,10 @@
     ]
   },
   "follow_up_2026_12_22": {
-    "audit_log": "artifacts/performance/evidence/vps-sudo-audit.log",
+    "audit_log_archive": {
+      "member": "artifacts/performance/evidence/vps-sudo-audit.log",
+      "sha256": "95ce62081939469637e9d5006fbd31d1a1b8266487c890e9099b18574cdbb30c"
+    },
     "audit_utc": "2026-12-22T03:35:46Z",
     "privileged_audit": "PASS_RUNTIME",
     "release": "a26f7cbd762cff9734f41f333d8e40416665cda0",
