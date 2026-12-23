@@ -1,3 +1,4 @@
+const localFixtureOrigin = "http://127.0.0.1:18188";
 const summaryTrendStats = ["avg", "med", "p(90)", "p(95)", "p(99)", "max"];
 
 function integer(name, fallback, min, max) {
@@ -40,6 +41,7 @@ export function optionsFor(profile) {
       ? {login: ["login"], cart: ["login", "cart", "cart_cleanup"],
         checkout: ["login", "cart", "checkout", "cart_cleanup", "order_cleanup"]}[profile]
           .concat(__ENV.TEST_COUPON_CODE && profile !== "login" ? ["coupon_validation"] : [])
+          .concat(profile === "cart" && __ENV.TEST_CART_UPDATE === "true" ? ["cart_update"] : [])
       : profile === "rate-limit" ? [] : ["homepage", "listing", "search", "detail"])
       .map((name) => ["shop_business_success{transaction:" + name + "}", ["rate>=0.99"]])
   );
@@ -79,6 +81,12 @@ export function configFor(profile) {
   if (!/^[a-zA-Z0-9_-]{8,48}$/.test(runId)) throw new Error("RUN_ID must contain 8–48 safe characters");
 
   const config = { base, runId, slug: __ENV.PRODUCT_SLUG, product: __ENV.PRODUCT_ID, variant: __ENV.PRODUCT_VARIANT_ID };
+  if (__ENV.TEST_CART_UPDATE === "true") {
+    if (profile !== "cart" || base !== localFixtureOrigin) {
+      throw new Error("TEST_CART_UPDATE is restricted to the Docker Local Staging cart profile");
+    }
+    config.cartUpdate = true;
+  }
   if (!["login", "cart", "checkout"].includes(profile)) return config;
 
   const accounts = __ENV.TEST_ACCOUNTS_JSON

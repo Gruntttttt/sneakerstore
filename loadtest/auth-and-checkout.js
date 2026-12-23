@@ -13,7 +13,7 @@ export function setup() {
   const config = configFor(profile);
   if (profile === "cart" || profile === "checkout") {
     const variant = findFixture(config);
-    const planned = profile === "checkout" ? config.vus * config.iterations : 1;
+    const planned = profile === "checkout" ? config.vus * config.iterations : config.cartUpdate ? 2 : 1;
     if (!variant || variant.stock < config.stockReserve + planned) {
       throw new Error("Approved fixture has insufficient stock for the write budget");
     }
@@ -73,6 +73,18 @@ export default function () {
     const added = cart.status === 201 && Boolean(item?.id);
     transactions.add(added, { transaction: "cart" });
     if (!added) return;
+
+    if (config.cartUpdate) {
+      const quantity = 2;
+      const path = "/api/cart/" + encodeURIComponent(item.id);
+      const updated = variant.stock >= config.stockReserve + quantity &&
+        request("PATCH", config, path, "/api/cart/:itemId", { quantity });
+      const matched = updated && updated.status === 200 && body(updated)?.success === true &&
+        readCart(config)?.some((entry) =>
+          entry.id === item.id && entry.variantId === config.variant && entry.quantity === quantity);
+      transactions.add(Boolean(matched), { transaction: "cart_update" });
+      if (!matched) return;
+    }
     if (__ENV.TEST_COUPON_CODE) {
       const subtotal = body(cart)?.subtotal;
       const coupon = Number.isFinite(subtotal) && request("POST", config, "/api/coupons/validate",

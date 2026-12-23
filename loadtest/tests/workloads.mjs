@@ -43,6 +43,13 @@ const http = {
       carts.get(session).push(item);
       return reply(201, { items: [item] });
     }
+    if (route.startsWith("/api/cart/") && method === "PATCH") {
+      const id = decodeURIComponent(route.slice("/api/cart/".length));
+      const item = carts.get(session)?.find((entry) => entry.id === id);
+      assert(item, "only the current customer's own fixture item may be updated");
+      item.quantity = data.quantity;
+      return reply(200, { success: true });
+    }
     if (route.startsWith("/api/cart/") && method === "DELETE") {
       assert.equal(decodeURIComponent(route.slice("/api/cart/".length)), "cart-" + session);
       carts.set(session, []);
@@ -81,7 +88,7 @@ async function load(script, settings) {
     const exports = {
       "k6/http": { default: http },
       "k6/execution": { default: executions },
-      "k6/metrics": { Trend: class { add() {} }, Rate: class { constructor(name) { this.name = name; } add(value) { rates.push([this.name, value]); } }, Counter: class { add() {} } },
+      "k6/metrics": { Trend: class { add() {} }, Rate: class { constructor(name) { this.name = name; } add(value, tags) { rates.push([this.name, value, tags]); } }, Counter: class { add() {} } },
       k6: { sleep: () => {} },
     }[id];
     const value = exports
@@ -126,6 +133,29 @@ cart.default();
 assert.deepEqual(Array.from(carts.values()), [[], []]);
 const addCalls = calls.filter(([method, route]) => method === "POST" && route === "/api/cart");
 assert.deepEqual(addCalls.map((call) => call[2]), accounts.map((account) => account.email));
+assert(!calls.some(([method]) => method === "PATCH"));
+
+const updateSettings = {
+  ...settings, AUTH_PROFILE: "cart", ALLOW_WRITES: "true", TEST_CART_UPDATE: "true",
+};
+const updateWrongOrigin = await load("auth-and-checkout.js", updateSettings);
+assert.throws(() => updateWrongOrigin.setup(), /Docker Local Staging/);
+const updateCart = await load("auth-and-checkout.js", {
+  ...updateSettings, BASE_URL: "http://127.0.0.1:18188", FIXTURE_ORIGIN: "http://127.0.0.1:18188",
+});
+assert.deepEqual(Array.from(updateCart.options.thresholds["shop_business_success{transaction:cart_update}"]), ["rate>=0.99"]);
+updateCart.setup();
+const firstUpdateRate = rates.length;
+executions.vu.idInTest = 1;
+updateCart.default();
+executions.vu.idInTest = 2;
+updateCart.default();
+const patchCalls = calls.filter(([method]) => method === "PATCH");
+assert.deepEqual(patchCalls.map((call) => [call[2], call[3].quantity]), accounts.map((account) => [account.email, 2]));
+assert.deepEqual(rates.slice(firstUpdateRate)
+  .filter(([, , tags]) => tags?.transaction === "cart_update").map(([, value]) => value), [true, true]);
+assert.deepEqual(Array.from(carts.values()), [[], []]);
+
 
 const checkout = await load("auth-and-checkout.js", {
   ...settings, AUTH_PROFILE: "checkout", ALLOW_WRITES: "true", PLACE_ORDER: "true", TEST_RECEIVER_PHONE: "0900000000",

@@ -80,6 +80,9 @@ Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Audit sa
 | Docker Local Staging · Nginx | 280 HTTP 429 trên 720 request, 0 HTTP 5xx | Test limiter có chủ đích, **PASS_LOCAL**. |
 | Docker Local Staging · Express | 120 HTTP 429 trên 360 request, 0 HTTP 5xx | Test limiter có chủ đích, **PASS_LOCAL**. |
 
+Đối chiếu bổ sung tìm thấy dấu hiệu Nginx cho lượt lịch sử. Báo cáo Phần 2/3 ghi body `429 RATE_LIMITED`. Tại mã nguồn `6a38cdb`, chuỗi này thuộc response 429 của gateway Nginx. Hồ sơ Mac hiện thiếu `ratelimit-test.txt` và access log có `lr/us/rid` cùng thời điểm, nên vẫn giữ tầng `unattributed` trong CSV và REQ-7.4 ở **PARTIAL**. [Báo cáo phép thử](../p5/NGHIEM_THU_PHAN2_PHAN3.md#2-bảng-tổng-hợp) · [Cấu hình gateway](../../infra/nginx/shop/locations.conf)
+
+
 | Window B · LCP trung vị mobile4g (ms) | Trước | Sau | Mẫu trước / sau |
 |---|---:|---:|---:|
 | Trang chủ | 9.204 | 3.552 | 5 / 5 |
@@ -249,7 +252,7 @@ Nguyên văn sáu yêu cầu lấy từ đề bài do người dùng cung cấp 
 | Tìm kiếm | **PASS_LOCAL** trong Browse và fixture kết quả. | Chưa xác minh 15:20. | Kiểm tên, thương hiệu và rỗng theo scope được duyệt rồi đo nhiều mức. |
 | Đăng nhập | **PASS_LOCAL** phạm vi thử; giữ nguyên **FAIL** của lần hồi quy. | **PASS_RUNTIME** một lần trên Origin, chưa có tải Login nhiều mức. | Gộp phép đo Login vào luồng có tài khoản thử riêng cho từng VU nếu phù hợp. |
 | Thêm giỏ hàng | **PASS_LOCAL** ở 1 và 2 VU. | **NOT_RUN** trong bộ tải VPS. | Dùng fixture đã cách ly. |
-| Cập nhật số lượng giỏ hàng | Benchmark hiện có thêm, đọc và dọn giỏ; phép đo riêng cập nhật số lượng **NOT_RUN**. | **NOT_RUN** trong bộ tải VPS. | Thêm assertion cập nhật số lượng vào luồng giỏ nếu được duyệt. |
+| Cập nhật số lượng giỏ hàng | **PASS_LOCAL** ở test mô phỏng hai tài khoản độc lập. Workload opt-in PATCH 1 → 2, đọc lại và dọn giỏ. Benchmark k6 trên stack thật cho thao tác này chưa chạy. | **NOT_RUN** trong bộ tải VPS. | Dùng workload fixture đã chuẩn bị. Mở scope production chỉ sau khi tách dữ liệu và được duyệt riêng. |
 | Checkout | **PASS_LOCAL** COD, 1 và 2 VU. | **NOT_RUN** trong bộ tải VPS. | Gộp với tạo đơn và cleanup sau phê duyệt. |
 | Đặt hàng | **PASS_LOCAL** tạo/hủy đơn COD và đối chiếu tồn kho. | **NOT_RUN** trong bộ tải VPS. | Cần phương án cô lập đơn, fulfillment và hoàn tồn kho. |
 
