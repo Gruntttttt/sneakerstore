@@ -4,7 +4,7 @@
 
 ## Quick Start
 
-1. [Monitoring VPS](#2-monitoring-vps-qua-quyền-chỉ-đọc) — mở Grafana/Prometheus trên Windows và dùng SSH để kiểm tra VPS chỉ đọc.
+1. [Demo Phần 5](#demo-phần-5-trên-vps) — chạy một lượt chỉ đọc để xem monitoring Windows và VPS thật.
 2. [Docker Local Staging](#3-docker-local-staging) — trên macOS Apple Silicon, chuẩn bị ENV, khởi động project riêng và seed fixture một lần cho volume mới.
 3. [Chạy k6](#4-chạy-kiểm-thử-trên-docker-local-staging) — kiểm tra health, chạy Smoke Browse trước rồi chọn workload cần đo. Runner chỉ nhắm gateway loopback của staging.
 4. [Kết quả kiểm thử](#6-số-liệu-thực-nghiệm-đã-đối-chiếu) — mở số liệu và artifact đã lưu nếu chỉ cần xem kết quả.
@@ -22,6 +22,35 @@ Số VU và latency local chỉ áp dụng cho profile đã đo. Theo dõi lịc
 ## 2. Monitoring VPS qua quyền chỉ đọc
 
 Thay `node-exporter.example.invalid:9100` trong các ví dụ bằng target do nhóm cấp. Đặt `P5_NODE_EXPORTER_INSTANCE` bằng đúng nhãn `instance` trong Prometheus. Khi dùng runner WSL với SSH đã được cấp, đặt `P7_VPS_SSH_TARGET` bằng đúng giá trị `VPS_SSH_TARGET`.
+
+### Demo Phần 5 trên VPS
+
+Chạy bằng Python 3 từ thư mục gốc repo trên macOS hoặc Windows WSL. Trên macOS, đặt `P5_MONITOR_HOST` thành IPv4 Tailscale của máy Windows. Trên WSL có mạng mirrored, dùng mặc định `127.0.0.1` nếu WSL truy cập được cả ba cổng Windows. Lấy nhãn `instance` của job `linux-vps` từ **Prometheus → Status → Targets**. Dùng SSH target và khóa do nhóm cấp, với host key của VPS đã được xác minh trong `known_hosts`. [Script demo](../infra/zhost/monitoring/part5-demo.py)
+
+```sh
+: "${P5_NODE_EXPORTER_INSTANCE:?Đặt đúng nhãn instance từ Prometheus Targets}"
+: "${VPS_SSH_TARGET:?Đặt SSH target do nhóm cấp}"
+: "${VPS_IDENTITY:?Đặt đường dẫn tới SSH identity do nhóm cấp}"
+python3 -B infra/zhost/monitoring/part5-demo.py \
+  --monitor-host "${P5_MONITOR_HOST:-127.0.0.1}" \
+  --instance "$P5_NODE_EXPORTER_INSTANCE" \
+  --ssh-target "$VPS_SSH_TARGET" --ssh-key "$VPS_IDENTITY"
+```
+
+- Thêm `--sudo` trong terminal tương tác nếu tài khoản đã được cấp sudo và cần quyền đọc Docker. Nhập xác thực trực tiếp tại terminal. Project mặc định là `sneakerstore`. Script tìm đúng một container đang chạy cho mỗi Compose service `gateway`, `frontend`, `backend` và `postgres`, rồi in tên thực tế từ Docker.
+- Thêm `--grafana-user TEN_TAI_KHOAN` để nhập mật khẩu ẩn, hoặc `--grafana-token-file "$P5_GRAFANA_TOKEN_FILE"` với tệp token đã cấp quyền đọc scheduler. Script chỉ gửi xác thực đến loopback hoặc IPv4 Tailscale, qua kết nối trực tiếp. Mặc định dùng Prometheus `:9090/-/ready`, Grafana `:3000/api/health`, API scheduler `/api/prometheus/grafana/api/v1/rules` và Kuma `:13001/`. Nếu cổng Kuma chỉ mở trên Windows, kiểm tra hai monitor trực tiếp trên máy đó. Trạng thái scheduler và HTTP Kuma chỉ xác nhận snapshot tại thời điểm kiểm tra.
+- Thêm `--webp-path` kèm đường dẫn `/images/_v/…-<width>.<hash>.webp` lấy từ `srcset` của bản đang chạy. Script mặc định gửi một GET đến trang public và một GET đến `http://127.0.0.1:8188/api/products?limit=12` qua SSH. WebP thêm tối đa một GET. Dùng `--skip-public` để bỏ qua trang public. Các GET có thể tạo access log và điền cache. Demo không chạy tải, đổi cấu hình, khởi động lại service hay ghi dữ liệu nghiệp vụ.
+
+| Yêu cầu | Đối chiếu khi demo |
+|---|---|
+| 5.1 Monitoring | `up=1`, tuổi mẫu scrape dưới 60 giây, `node_textfile_scrape_error=0`, tuổi mẫu Shop/Nginx từ -2 đến dưới 90 giây. CPU và lưu lượng RX/TX dùng `rate(...[2m])`; RAM dùng `MemAvailable`; đĩa dùng mountpoint `/`. Trên VPS, xem tải nền và trạng thái Docker. |
+| 5.2 Nginx log | Tối đa 200 dòng trong 5 phút, đọc HTTP status từ `s` và cache status từ `uc` của JSON format `shop`. Chỉ in số đếm. |
+| 5.3 Cấu hình | Đối chiếu directive từ `nginx -T` với cấu hình production và `pg_settings` qua socket local trong phiên PostgreSQL chỉ đọc. |
+| 5.4 Cache/gzip/WebP | Xem `X-Cache`, `Content-Encoding` và `Vary` của catalog. Với ảnh versioned, kỳ vọng HTTP 200, `Content-Type: image/webp` và `Cache-Control` có `immutable`. Một lần đọc header chỉ cho biết trạng thái tại thời điểm demo. |
+| 5.5 Retention | Đối chiếu Docker driver `local`, gateway `8m × 3`, ba service còn lại `3m × 2`, cùng trạng thái logrotate và dung lượng journal đọc được. Xác minh rollover thực tế bằng metadata ở hai mốc tự nhiên nếu cần. |
+| 5.6 Inventory | Xem trạng thái `haproxy`, `apache2`, `mysql` và nhóm tiến trình có RSS cao. |
+
+`CHECK` báo giá trị hoặc HTTP ngoài kỳ vọng. `NOT_VERIFIED` báo thiếu quyền, thiếu kết nối hoặc thiếu mẫu. Vector PromQL rỗng được hiển thị là thiếu mẫu. Xem từng mục SSH, kể cả khi lệnh SSH kết thúc thành công.
 
 ### Kiểm tra VPS và Prometheus trên Windows
 
