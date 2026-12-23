@@ -203,6 +203,41 @@ python3 -B loadtest/vps/chart.py /private/review p7-YYYYMMDD-HHMM
 
 Bốn đầu ra là `performance-results.csv`, `telemetry.csv`, `rate-limit-results.csv` và `before-after.csv`. CSV nền ở [production](../artifacts/performance/production). Trường trống biểu thị dữ liệu thiếu. Cột tỷ lệ từ 0 đến 1. Không nhập vào CSV dữ liệu fixture, stage dự thảo, credential hoặc raw log.
 
+### Chiến dịch bổ sung Phần 7
+
+Chạy từ checkout trên WSL của máy Windows monitoring, với ba biến kết nối `P7_VPS_SSH_TARGET`, `P7_SSH_IDENTITY` và `P5_NODE_EXPORTER_INSTANCE` đã cấp. Chọn `P7_CAMPAIGN` khớp giờ bắt đầu UTC+7, `P7_RELEASE` là SHA đầy đủ và `P7_WINDOW_START`/`P7_WINDOW_END` là giờ ISO 8601 có múi giờ. Đặt `P7_GROUPS` thành `products`, `capacity` hoặc `products capacity` theo phạm vi. [Ngân sách, SLO và điều kiện](PART7_PRODUCTION_TEST_PLAN.md#phạm-vi-bổ-sung-đề-xuất--chờ-phê-duyệt)
+
+```bash
+(
+  set -e
+  python3 -B loadtest/vps/ledger-audit.py --campaign p7-20261223-1520 --product-suite
+  read -r -a groups <<< "${P7_GROUPS:-products capacity}"
+  scope=(--campaign "${P7_CAMPAIGN:?Đặt ID phiên UTC+7}"
+         --release "${P7_RELEASE:?Đặt SHA release đã xác minh}"
+         --start "${P7_WINDOW_START:?Đặt thời điểm bắt đầu có múi giờ}"
+         --end "${P7_WINDOW_END:?Đặt thời điểm kết thúc có múi giờ}"
+         --groups "${groups[@]}")
+  if [[ -n "${P7_APPROVED_MANIFEST:-}" ]]; then
+    python3 -B loadtest/vps/supplement.py run "${scope[@]}" --approval "$P7_APPROVED_MANIFEST"
+  else
+    python3 -B loadtest/vps/supplement.py prepare "${scope[@]}"
+  fi
+)
+```
+
+`prepare` đọc ledger gốc tại WSL, loại mức Detail/Search đã có bằng chứng hợp lệ, tạo draft `approved: false` và chạy preflight chỉ đọc. Draft nằm trong thư mục riêng `~/.local/state/sneakerstore/<campaign>-supplement/`. Sau khi chủ hệ thống duyệt đúng scope, người vận hành dùng bản sao manifest với `approved: true` và truyền đường dẫn qua `P7_APPROVED_MANIFEST`. Mọi trường khác phải khớp draft. Khi chạy, nhập xác thực Grafana admin và sudo tại terminal. Controller hỏi xác nhận từng stage, giữ reservation và dừng chuỗi nếu một stage không đạt hoặc cooldown chưa xác minh. Kết quả lọc nằm ở `~/.local/state/sneakerstore/p7-results/<campaign>/`. Giữ nguyên ledger gốc khi xuất và đối chiếu.
+
+### Demo Phần 7
+
+```bash
+python3 -B loadtest/vps/part7-demo.py
+python3 -B loadtest/vps/part7-demo.py --monitoring
+# Chỉ chạy nếu có manifest DEMO_SAFE đã duyệt riêng và đúng cửa sổ.
+python3 -B loadtest/vps/part7-demo.py --live "$P7_DEMO_APPROVAL" --run-id "$P7_DEMO_RUN_ID"
+```
+
+Mặc định script đọc CSV lịch sử. Chế độ monitoring kiểm bốn endpoint Windows. Chế độ live gửi tối đa 15 GET danh mục qua Origin bằng Safety Controller, giữ preflight, ledger và cooldown. Mở [Grafana](http://127.0.0.1:3000/) với dashboard **Host Monitoring** và **Shop Telemetry**. Chọn khoảng thời gian bắt đầu từ trước preflight. Quan sát CPU busy, MemAvailable, container restart, OOM và cache. Trong [Prometheus Targets](http://127.0.0.1:9090/targets), đối chiếu `up` cho đúng instance của `linux-vps`. Xem monitor trên [Kuma](http://127.0.0.1:13001/dashboard). Đọc HTTP 2xx/tổng, req/s, P95/P99 và cooldown từ phần tóm tắt k6.
+
 ### Kiểm fixture và log 429 chỉ đọc
 
 Từ máy đã được cấp quyền, chạy truy vấn fixture bằng role PostgreSQL chỉ đọc. Nhập mã tài khoản, SKU và tag đã duyệt qua biến. Kết quả chỉ có boolean và số đếm cho bản chụp trước/sau.

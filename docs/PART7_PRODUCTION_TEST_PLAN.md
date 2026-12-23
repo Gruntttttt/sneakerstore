@@ -18,6 +18,19 @@
 
 Audit Grafana 15:58 ghi 12/12 rule đánh giá thành công. Dùng preflight mới cho bất kỳ phiên được duyệt nào. Receipt Telegram/Kuma, PostgreSQL pool/WAL và Docker/journald retention là bằng chứng mở rộng của Phần 5. [Audit Monitoring](reports/PART5_MONITORING_REPORT.md)
 
+### Phạm vi bổ sung đề xuất · Chờ phê duyệt
+
+| Nhóm | Đích và ngân sách workload | Trình tự và điều kiện |
+|---|---|---|
+| Detail/Search · REQ-7.2 | VPS production qua Origin SSH. Bốn URL đã có trong allowlist. Mức 1 VU, 1 req/s × 5 s, tối đa 5 GET mỗi URL. Mức 2 VU, 2 req/s × 10 s, tối đa 20 GET mỗi URL. Trần cả nhóm **100 GET**. | Kiểm ledger 15:20 trước và dùng lại mức một đủ evidence trên cùng release. Với mỗi lượt, kiểm HTTP 200, kiểu JSON và assertion dữ liệu riêng của ca. |
+| Năng lực · REQ-7.6 | Chỉ danh mục Origin đã có đối chứng. Một bậc **5 VU, 5 req/s × 45 s, tối đa 225 GET** trên cùng release. | Dùng bậc 4 req/s từ 14:30 làm mốc. Ghi cache HIT/MISS và so sánh thông lượng, P95/P99, CPU, RAM và trạng thái phục hồi. Mức 5 req/s là trần được đề xuất cho cửa sổ này. |
+| Login/Cart/Checkout · REQ-7.2 | Chỉ replica VPS độc lập đã có, cùng release và dữ liệu synthetic. Một iteration cho mỗi VU, lần lượt 1 và 2 VU cho từng profile. Trần đề xuất **96 HTTP, tối đa 3 đơn COD thử**. | Xác minh trước DB, account theo VU, SKU/tồn kho, tách cookie và giỏ, thanh toán, fulfillment, thông báo, idempotency và quyền cleanup. So stock/sold count, giỏ, đơn và phiên sau từng lượt. Cart PATCH của workload hiện chỉ mở trên Docker Local Staging. Chưa có runner replica đã kiểm chứng khóa đích và ngân sách, nên chưa chạy nhóm này. |
+| Rate Limiting · REQ-7.4 | Ưu tiên log lịch sử. Nếu thiếu và đã có replica đủ điều kiện, hai ca cô lập 1 VU, 1 req/s, tối đa **8 GET**. | Dừng ở 429 đầu tiên của mỗi ca. Ghi HTTP 2xx/429/5xx, quy tầng theo trace và kiểm hồi phục. 429 dự kiến chỉ thuộc listener replica. Đối chiếu rule Cloudflare từ dashboard bằng phiên có quyền đọc. |
+
+Trần workload của hai nhóm Origin là **325 GET**. Trần cho cả hai đích nếu đáp ứng mọi điều kiện là **429 HTTP**, gồm cả thao tác nghiệp vụ và cleanup đã tính trong ngân sách replica. Probe health/telemetry theo lịch sẵn có của Controller. Cửa sổ WSL Origin 10–30 phút, ưu tiên 30 phút khi có đủ 9 lượt. Tách thời gian thực thi replica và xác minh từng lượt trong cùng quyết định phê duyệt. Giữ limiter, Cloudflare và giám sát hiện hành.
+
+Với Origin, chạy preflight WSL trước cửa sổ và kiểm Grafana scheduler ở đầu lượt. Controller kiểm hai mẫu trước mỗi stage, release, hết hạn, ledger, probe và cảnh báo tài nguyên. Dừng khi HTTP ngoài dự kiến, assertion lỗi, mất telemetry, có cảnh báo CPU/RAM, restart/OOM hoặc trượt SLO. SLO đọc yêu cầu đủ request 2xx, 0 lỗi hoặc dropped iteration, throughput ≥95% lịch, P95 ≤250 ms và P99 ≤500 ms. Giữa hai stage cần hai mẫu cooldown liên tiếp đạt trong cửa sổ 15 giây. Khi chạm trần trước dấu hiệu suy giảm, báo mức ổn định cao nhất đã đo với route, release và điều kiện cache. [Gói WSL bổ sung](MONITORING_PERFORMANCE_GUIDE.md#chiến-dịch-bổ-sung-phần-7)
+
 ### Fixture và cleanup
 
 Đã kiểm chức năng cập nhật số lượng trên máy chủ mô phỏng với hai tài khoản riêng. Trên Docker Local Staging `127.0.0.1:18188`, đặt `TEST_CART_UPDATE=true` cho profile `cart` để đo PATCH 1 → 2 và xác minh lại giỏ trước khi dọn. Cờ này chỉ dành cho staging. Luồng mặc định và ngân sách production hiện hành giữ nguyên. [Workload](../loadtest/auth-and-checkout.js) · [Fixture test](../loadtest/tests/workloads.mjs)

@@ -8,6 +8,7 @@ from datetime import datetime
 from unittest.mock import patch
 
 import campaign
+import supplement
 
 
 class CampaignTests(unittest.TestCase):
@@ -63,6 +64,25 @@ class CampaignTests(unittest.TestCase):
         self.child.assert_not_called()
         self.assertEqual((old / "manifest.json").read_text(), "fixture")
 
+
+
+class SupplementTests(unittest.TestCase):
+    def test_combined_budget_skips_only_verified_one_request_rate_cases(self):
+        args = type("Scope", (), {
+            "groups": ("products", "capacity"), "release": "9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73",
+            "campaign": "p7-20261224-0900", "start": "2026-12-24T09:00:00+07:00",
+            "end": "2026-12-24T09:30:00+07:00",
+        })()
+        with patch.object(supplement, "audit_history", return_value=({}, set())):
+            scope = supplement.build_scope(args, "operator@fixture")
+        self.assertIs(scope["approved"], False)
+        self.assertEqual(scope["max_requests"], 325)
+        self.assertEqual(len(scope["stages"]), 9)
+        with patch.object(supplement, "audit_history", return_value=({}, {"product-detail"})):
+            scope = supplement.build_scope(args, "operator@fixture")
+        self.assertEqual(scope["max_requests"], 320)
+        self.assertFalse(any(entry["run_id"].endswith("product-detail-one") for entry in scope["stages"]))
+        self.assertTrue(any(entry["run_id"].endswith("product-detail-two") for entry in scope["stages"]))
 
 
 if __name__ == "__main__":

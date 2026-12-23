@@ -56,7 +56,8 @@ PUBLIC_SHOP_HOST = "sneakerstore.duonghieuduc.id.vn"
 VPS_FORWARD = "http://127.0.0.1:18189"
 BENCHMARK_STAGES = ("smoke", "baseline", "low", "controlled")
 PROD_STAGES = {"smoke": (1, 30), "baseline": (2, 60), "low": (3, 60),
-               "controlled": (5, 60), "demo-safe": (1, 15)}
+               "controlled": (5, 60), "demo-safe": (1, 15),
+               "product-two": (2, 10), "capacity-five": (5, 45)}
 PROD_TARGETS = {"VPS_ORIGIN_PERFORMANCE": VPS_FORWARD,
                 "PRODUCTION_E2E_PERFORMANCE": "https://" + PUBLIC_SHOP_HOST}
 CATALOG_READ = "/api/products?limit=12"
@@ -453,22 +454,38 @@ def validate_production(approval, args):
             or approval["telemetry_host"] != args.ssh or approval["telemetry_port"] != args.ssh_port):
         raise ValueError("production target or telemetry mismatch")
     plan = approval.get("stages")
+    single_stage = [["demo-safe"], ["product-two"], ["capacity-five"]]
     if (not isinstance(plan, list) or not plan
-            or (plan != ["demo-safe"] and plan != list(BENCHMARK_STAGES[:len(plan)]))
+            or (plan not in single_stage and plan != list(BENCHMARK_STAGES[:len(plan)]))
             or args.stage not in plan):
         raise ValueError("stage requires explicit production approval")
     read_path = approval.get("read_path", CATALOG_READ)
-    if (read_path != CATALOG_READ and
-            (read_path not in PRODUCTION_CASES or scope != "VPS_ORIGIN_PERFORMANCE" or plan != ["demo-safe"])):
-        raise ValueError("production Search requires its own allowlisted Origin DEMO_SAFE approval")
+    product_case = read_path in PRODUCTION_CASES
+    if read_path != CATALOG_READ and (
+        not product_case or scope != "VPS_ORIGIN_PERFORMANCE" or plan not in (["demo-safe"], ["product-two"])
+    ):
+        raise ValueError("Detail/Search requires its own allowlisted Origin approval")
+    if args.stage == "product-two" and not product_case:
+        raise ValueError("PRODUCT_TWO requires an allowlisted Detail/Search path")
+    if args.stage == "capacity-five" and (scope != "VPS_ORIGIN_PERFORMANCE" or read_path != CATALOG_READ):
+        raise ValueError("CAPACITY_FIVE is restricted to the Origin catalog")
     cap_rps, cap_seconds = PROD_STAGES[args.stage]
     cap = approval.get("max_requests")
     if (type(cap) is not int or not 1 <= cap <= 630
             or not 1 <= args.rps <= cap_rps or not 5 <= args.duration <= cap_seconds
             or args.duration * args.rps > cap or not 1 <= args.vus <= 5):
         raise ValueError("stage exceeds the production request budget")
-    if read_path in PRODUCTION_CASES and (cap != 5 or args.duration != 5 or approval.get("max_duration_s") != 5):
-        raise ValueError("Detail/Search case requires exactly five approved GETs")
+    exact_schedule = {
+        "product-two": (2, 2, 10, 20),
+        "capacity-five": (5, 5, 45, 225),
+    }.get(args.stage)
+    if product_case and args.stage == "demo-safe":
+        exact_schedule = (1, 1, 5, 5)
+    if exact_schedule and (
+        (args.vus, args.rps, args.duration, cap) != exact_schedule
+        or approval.get("max_duration_s") != exact_schedule[2]
+    ):
+        raise ValueError("workload schedule does not match the exact approved budget")
     if args.stage == "demo-safe" and (args.vus != 1 or cap > 15):
         raise ValueError("DEMO_SAFE allows one VU and no more than 15 requests")
     return args.duration * args.rps
@@ -671,6 +688,9 @@ def run(args):
     if production:
         env["PROD_REQUEST_CAP"] = str(request_cap)
         env["PROD_READ_PATH"] = approval.get("read_path", CATALOG_READ)
+        env["PROD_STAGE"] = args.stage
+        read_slo = args.stage in {"product-two", "capacity-five"} or approval.get("read_slo") is True
+        env["PROD_READ_SLO"] = "true" if read_slo else "false"
         env = {key: value for key, value in env.items()
                if key.lower() not in {"all_proxy", "http_proxy", "https_proxy", "no_proxy"}}
     k6_config = artifacts / "k6-config.json"
@@ -752,6 +772,13 @@ def run(args):
                         if production and approval.get("read_path") in PRODUCTION_CASES:
                             if summary.get("business_success_count") != request_cap:
                                 raise ValueError("production case did not verify the expected data")
+                        if production and read_slo and (
+                            summary.get("http_status", {}).get("2xx") != request_cap
+                            or summary.get("dropped_iterations") != 0 or summary.get("error_rate") != 0
+                            or not args.rps * .95 <= summary["http_requests_per_second"] < float("inf")
+                            or latency["p95"] > 250 or latency["p99"] > 500
+                        ):
+                            state, result = "SLO_FAILED", 1
                     except (OSError, ValueError, TypeError, KeyError):
                         state, result = "SUMMARY_INVALID", 1
                 recovered = verify_cooldown(telemetry, alerts, output, thresholds, end,

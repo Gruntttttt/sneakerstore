@@ -67,6 +67,28 @@ class ProductionApprovalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             controller.validate_production({**approval, "monitoring_layout": "legacy-vps"}, args)
 
+    def test_supplement_schedules_are_exact_and_origin_only(self):
+        product = next(iter(controller.PRODUCTION_CASES))
+        for stage, path, vus, seconds in (
+            ("product-two", product, 2, 10), ("capacity-five", controller.CATALOG_READ, 5, 45)
+        ):
+            with self.subTest(stage=stage):
+                args = SimpleNamespace(ssh=controller.WINDOWS_SSH, ssh_port=8686, stage=stage,
+                                       rps=vus, vus=vus, duration=seconds)
+                approval = dict(origin=controller.VPS_FORWARD, measurement_scope="VPS_ORIGIN_PERFORMANCE",
+                                telemetry_host=args.ssh, telemetry_port=8686, stages=[stage],
+                                max_requests=vus * seconds, max_duration_s=seconds, monitoring_layout="windows",
+                                read_path=path)
+                self.assertEqual(controller.validate_production(approval, args), vus * seconds)
+                with self.assertRaises(ValueError):
+                    controller.validate_production(dict(approval, max_requests=vus * seconds + 1), args)
+                with self.assertRaises(ValueError):
+                    controller.validate_production(dict(approval, read_path="/api/private"), args)
+                with self.assertRaises(ValueError):
+                    controller.validate_production(
+                        dict(approval, measurement_scope="PRODUCTION_E2E_PERFORMANCE",
+                             origin=controller.PROD_TARGETS["PRODUCTION_E2E_PERFORMANCE"]), args)
+
     def test_windows_health_checks_allow_only_a_fresh_exporter_scrape(self):
         replies = {
             "/api/health": {"database": "ok"},

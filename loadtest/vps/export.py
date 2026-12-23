@@ -32,7 +32,7 @@ STOP_CODES = {
 }
 STOP_CODES.update("container_restart:" + service for service in SERVICES)
 STATES = {"COMPLETE": "PASS", "ABORTED": "ABORTED", "PRECHECK_FAILED": "FAIL",
-          "K6_FAILED": "FAIL", "SUMMARY_INVALID": "FAIL", "RECOVERY_UNVERIFIED": "FAIL"}
+          "K6_FAILED": "FAIL", "SUMMARY_INVALID": "FAIL", "RECOVERY_UNVERIFIED": "FAIL", "SLO_FAILED": "FAIL"}
 EXTRA = """
 measurement_scope runner_git_commit started_at_vn finished_at_vn workload_finished_at_vn
 actual_vus max_ms http3xx edge_cache_hit edge_cache_miss telemetry_samples
@@ -158,7 +158,7 @@ def consume(manifest, summary, events, source, digest):
         reason = "see_private_manifest"
     elif reason and "health:" in reason:
         reason = "health"
-    if not reason and states in {"PRECHECK_FAILED", "K6_FAILED", "SUMMARY_INVALID", "RECOVERY_UNVERIFIED"}:
+    if not reason and STATES[states] == "FAIL":
         reason = states.lower()
     state = STATES[states]
     recovery = manifest.get("recovery_state")

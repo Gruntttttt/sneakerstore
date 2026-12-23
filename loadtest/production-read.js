@@ -13,10 +13,18 @@ const searchPath = "/api/products?q=Nike&limit=12";
 const path = __ENV.PROD_READ_PATH || catalogPath;
 const cases = JSON.parse(open("./production-cases.json"));
 const productCase = Object.hasOwn(cases, path) ? cases[path] : null;
+const stage = __ENV.PROD_STAGE;
+const productSchedule = target === allowed[0] && (
+  (stage === "product-two" && vus === 2 && rate === 2 && seconds === 10 && cap === 20) ||
+  (stage !== "product-two" && vus === 1 && rate === 1 && seconds === 5 && cap === 5)
+);
 
 if (!allowed.includes(target) || target !== __ENV.BASE_URL ||
     (![catalogPath, searchPath].includes(path) && !productCase) ||
-    (productCase && (target !== allowed[0] || vus !== 1 || rate !== 1 || seconds !== 5 || cap !== 5)) ||
+    (productCase && !productSchedule) ||
+    (stage === "product-two" && !productCase) ||
+    (stage === "capacity-five" &&
+      (target !== allowed[0] || path !== catalogPath || vus !== 5 || rate !== 5 || seconds !== 45 || cap !== 225)) ||
     (path === searchPath && (target !== allowed[0] || vus !== 1 || rate !== 1 || cap > 15)) ||
     ![rate, seconds, vus, cap].every(Number.isSafeInteger) ||
     rate < 1 || rate > 5 || seconds < 5 || seconds > 60 ||
@@ -49,6 +57,10 @@ export const options = {
   thresholds: {
     http_req_failed: [{ threshold: "rate==0", abortOnFail: true }],
     dropped_iterations: ["count==0"],
+    ...(__ENV.PROD_READ_SLO === "true" ? { http_req_duration: [
+      { threshold: "p(95)<=250", abortOnFail: true, delayAbortEval: "5s" },
+      { threshold: "p(99)<=500", abortOnFail: true, delayAbortEval: "5s" },
+    ] } : {}),
   },
 };
 

@@ -71,6 +71,13 @@ Cửa sổ 15:20–15:35 UTC+7 trên release `9a02cd7` bao gồm bốn ca Origin
 
 Audit Grafana lúc 15:19 phát hiện 12/12 rule có lỗi đánh giá. Audit sau đó lúc 15:58 ghi cả 12 rule đã trở lại `health=ok`. Người vận hành được yêu cầu hoãn xác nhận ca tiếp theo để đối chiếu nguyên nhân. Chưa nhận CSV và ledger WSL của phiên này, nên giữ trạng thái production **chưa xác minh** cho cả bốn ca. [Phạm vi URL](../../loadtest/production-cases.json) · [Audit Grafana](../../artifacts/performance/monitoring/vps-readonly-20261223.json)
 
+### Audit bổ sung · 23/12/2026 lúc 20:59 UTC+7
+
+- Qua SSH, hai endpoint liveness của Origin trả trạng thái `ok` và cùng báo release `9a02cd7e089b53254eb1aaf8bc184ef3f45e0f73`. Backend báo `rateLimitEnabled=true`. VPS ghi MemAvailable khoảng **1.110 MiB**, load 1 phút **0,01** và Node Exporter có hai timestamp Shop/Nginx với lỗi textfile bằng **0**.
+- Từ Mac qua Tailscale, Prometheus readiness và Grafana health trả HTTP 200. Cổng Kuma từ chối kết nối qua đường này. Truy vấn Prometheus lúc 21:06 xác nhận `up=1`, tuổi mẫu Shop/Nginx lần lượt **6,38 / 4,86 giây**, lỗi textfile **0** và không ghi nhận tăng bộ đếm 429 Nginx trong giờ gần nhất. Đây là cửa sổ nền lúc audit. Kiểm tra Kuma qua loopback WSL và đối chiếu Grafana scheduler là điều kiện cho lượt bổ sung. Quyền đọc Docker qua SSH cần sudo tương tác.
+- Bản lưu Mac có ledger và evidence các lượt cũ, chưa tìm thấy ledger 15:20 hoặc trace gốc để quy tầng cho 4 phản hồi 429 lịch sử. Trên mã nguồn release, Nginx đặt zone web 30 req/s, API 20 req/s và auth 30 req/phút/IP. Express dùng mặc định 240 request/phút, có thể điều chỉnh bằng ENV. Cần sudo để xác nhận cấu hình hiệu lực. Dashboard Cloudflare hiện yêu cầu đăng nhập, nên cấu hình rule edge vẫn chưa được xác minh. [Zone Nginx](../../infra/nginx/shop/limits.conf) · [Limiter Express](../../backend/src/app.ts)
+- Đã chuẩn bị phạm vi Origin tối đa **100 GET Detail/Search + 225 GET cho bậc 5 req/s**. Luồng ghi và thử 429 chỉ đủ điều kiện sau audit replica riêng. Lượt audit không phát tải hoặc ghi dữ liệu ứng dụng. Bốn CSV và hai biểu đồ lịch sử giữ nguyên khi chưa có lượt đo mới. [Phạm vi bổ sung](../PART7_PRODUCTION_TEST_PLAN.md#phạm-vi-bổ-sung-đề-xuất--chờ-phê-duyệt) · [Demo Phần 7](../MONITORING_PERFORMANCE_GUIDE.md#demo-phần-7)
+
 ## Rate Limiting và trước/sau tối ưu
 
 | Bằng chứng | Kết quả | Phạm vi |
